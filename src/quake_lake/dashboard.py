@@ -40,18 +40,22 @@ MAX_MAGNITUDE = 10.0  # silver quarantines anything larger
 TABLES = ("fct_earthquakes", "dim_province")  # what QUERY reads
 
 
-def source() -> tuple[str, bool, int]:
-    """Gold's location, whether it's the Parquet folder, and a version that changes when
-    it's rebuilt (the newest mtime), so a rebuilt gold loads again."""
+def location() -> tuple[str, bool]:
+    """Where gold is read from, and whether it's the exported Parquet folder."""
     folder = os.environ.get("GOLD_PARQUET")
     if folder:
-        return folder, True, max((Path(folder) / f"{t}.parquet").stat().st_mtime_ns for t in TABLES)
-    path = os.environ.get("GOLD_DB", "lake/gold.duckdb")
-    return path, False, Path(path).stat().st_mtime_ns
+        return folder, True
+    return os.environ.get("GOLD_DB", "lake/gold.duckdb"), False
+
+
+def version(path: str, parquet: bool) -> tuple[int, ...]:
+    """Every file's mtime: a rebuilt (or re-exported, or copied-in) file loads again."""
+    files = [Path(path) / f"{t}.parquet" for t in TABLES] if parquet else [Path(path)]
+    return tuple(f.stat().st_mtime_ns for f in files)
 
 
 @st.cache_data(show_spinner=False, max_entries=1)  # a rebuilt gold replaces the old
-def load(path: str, parquet: bool, version: int) -> pd.DataFrame:
+def load(path: str, parquet: bool, version: tuple[int, ...]) -> pd.DataFrame:
     """Gold's earthquakes, from the DuckDB file or the exported marts."""
     if parquet:
         with duckdb.connect() as con:
@@ -92,15 +96,18 @@ def magnitudes(quakes: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     st.set_page_config(page_title="quake-lake: Indonesian earthquakes", layout="wide")
-    path = os.environ.get("GOLD_PARQUET") or os.environ.get("GOLD_DB", "lake/gold.duckdb")
+    path, parquet = location()
     try:
-        path, parquet, version = source()
-        quakes = load(path, parquet, version)
+        quakes = load(path, parquet, version(path, parquet))
     except (OSError, duckdb.Error) as e:
-        st.error(
-            f"Can't read gold at `{path}`: {e}\n\n"
-            "Build it with `make gold`; if dbt is writing it right now, reload in a few seconds."
+        hint = (
+            "Export it with `make gold` (or `quake-lake export-gold`); in the compose stack, the "
+            "DAG's `export_gold` task writes it after each run."
+            if parquet
+            else "Build it with `make gold`; if dbt is writing it right now, reload in a few "
+            "seconds."
         )
+        st.error(f"Can't read gold at `{path}`: {e}\n\n{hint}")
         st.stop()
     if quakes.magnitude.isna().all():  # no rows, or none with a magnitude to filter on
         st.info(f"Gold at `{path}` has no earthquakes with a magnitude yet.")

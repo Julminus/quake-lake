@@ -263,19 +263,19 @@ From empty volumes, with the images built (`scripts/measure_airflow.py`):
 
 ### Tests
 
-- **232 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 216 of them run, in about
+- **233 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 217 of them run, in about
   19 s (one run on 2026-12-12; 29 s with coverage); the other 16 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 2 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
   dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers
-  from the Terraform). 14 test the dashboard, 12 of them by running it headless with
+  from the Terraform). 15 test the dashboard, 13 of them by running it headless with
   Streamlit's `AppTest` on a small gold: the filters, read back from the metrics, the
   table, the map's points (one exactly: position, radius, colour, tooltip) and both charts'
   data; a one-year gold; events with no magnitude, no province or no place; a rebuilt,
-  missing or empty gold; the same page from the exported Parquet, and a missing export (4 s in
-  all). `scripts/mutate_dashboard.py` plants 33 bugs in the
+  missing or empty gold; the same page from the exported Parquet, a re-export, and a missing export
+  (5 s in all). `scripts/mutate_dashboard.py` plants 33 bugs in the
   dashboard one at a time: 32 fail a test; the one left is the cache's size limit, which
   changes memory, not the page ([`mutations-s12.txt`](docs/results/mutations-s12.txt)).
   Two reviews got there: the first tests let 8 of a reviewer's 11 bugs through, the second

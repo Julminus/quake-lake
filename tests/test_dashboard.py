@@ -7,6 +7,7 @@ with the marts.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
 
 import duckdb
@@ -261,11 +262,12 @@ def test_a_quiet_month_is_a_zero():
 
 @pytest.fixture
 def gold_parquet(gold, tmp_path, monkeypatch):
-    folder = tmp_path / "gold_parquet"
+    folder = tmp_path / "o'gold parquet"  # a quote and a space in the path
     folder.mkdir()
     with duckdb.connect(str(gold), read_only=True) as c:
         for t in dashboard.TABLES:
-            c.execute(f"copy {t} to '{(folder / f'{t}.parquet').as_posix()}' (format parquet)")
+            target = (folder / f"{t}.parquet").as_posix().replace("'", "''")
+            c.execute(f"copy {t} to '{target}' (format parquet)")
     monkeypatch.setenv("GOLD_PARQUET", str(folder))
     monkeypatch.setenv("GOLD_DB", str(tmp_path / "not-read.duckdb"))
     return folder
@@ -290,4 +292,20 @@ def test_a_missing_export_says_how_to_build_it(tmp_path, monkeypatch):
     at = app()
 
     assert not at.exception
-    assert "make gold" in at.error[0].value
+    assert str(tmp_path / "none") in at.error[0].value
+    assert "export-gold" in at.error[0].value
+
+
+def test_a_re_exported_mart_is_read_again(gold, gold_parquet):
+    at = app()
+    assert metrics(at)["Earthquakes"] == "4"
+
+    sql(gold, "delete from fct_earthquakes where event_id = 'a'")
+    fct = gold_parquet / "fct_earthquakes.parquet"
+    before = fct.stat().st_mtime_ns
+    target = fct.as_posix().replace("'", "''")
+    sql(gold, f"copy fct_earthquakes to '{target}' (format parquet)")
+    os.utime(fct, ns=(before - 10**9, before - 10**9))  # older than dim: a max() would miss it
+    at.run()
+
+    assert metrics(at)["Earthquakes"] == "3"
