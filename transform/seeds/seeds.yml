@@ -13,7 +13,7 @@ seeds:
               arguments:
                 values: [Sumatera, Jawa, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua]
       - name: time_zone
-        description: The province's clock, by Keppres No. 41/1987 (WIB, WITA, WIT).
+        description: The province's clock, by Keppres No. 41/1987 (WIB, WITA, WIT); provinces created later keep their parent's zone.
         data_tests:
           - not_null
           - accepted_values:

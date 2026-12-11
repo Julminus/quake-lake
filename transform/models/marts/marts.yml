@@ -94,7 +94,8 @@ models:
     description: >
       Indonesian earthquakes per local calendar day in each of Indonesia's three time zones
       (each earthquake on the clock of its nearest province), every day from the first to the
-      last, so a quiet day is a 0.
+      last, so a quiet day is a 0. Each zone's first and last day are partial: the data
+      starts and stops at UTC midnight.
     data_tests:
       - unique:
           arguments:

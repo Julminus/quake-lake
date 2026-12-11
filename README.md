@@ -305,9 +305,10 @@ flowchart LR
     PR --> SV["silver/events/year=…/month=…/part-0.parquet"]
     SV --> STG["dbt staging views"]
     STG --> INT["int_earthquakes<br/>classes, country of USGS's place"]
-    SEED["seeds: USGS regions → country,<br/>province → region"] --> INT
+    SEED["seeds: USGS regions → country,<br/>province → region, time zone"] --> INT
     INT --> FCT["fct_earthquakes<br/>(incremental)"]
-    FCT --> AGG["agg_daily_activity,<br/>agg_province_magnitude"]
+    FCT --> AGG["agg_daily_activity,<br/>agg_daily_activity_local,<br/>agg_province_magnitude"]
+    DIM --> AGG
     PT["provinces.csv"] --> DIM["dim_province"]
     SEED --> DIM
     FCT --> GD[("gold.duckdb")]
@@ -638,9 +639,11 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   `src/quake_lake/provinces.csv`, the file silver uses, as a dbt source, so the two can't
   drift apart; the regions come from a separate seed, and a `not_null` test on
   `dim_province.region` catches a province missing from it.
-- **Days are UTC days.** Indonesia spans three time zones (WIB, WITA, WIT), so a "local day"
-  would depend on the province; `agg_daily_activity` counts UTC days, as its description
-  says, and the fact's columns end in `_utc`.
+- **Days are UTC days, with a local-day mart beside them.** Indonesia spans three time
+  zones (WIB, WITA, WIT), so a "local day" depends on the province: the fact's columns end
+  in `_utc` and `agg_daily_activity` counts UTC days, while `agg_daily_activity_local` puts
+  each earthquake on its nearest province's clock (since 2026-12-11). Each zone's first and
+  last local days are partial, because the data starts and stops at UTC midnight.
 - **No dbt packages, no telemetry.** The one test dbt doesn't ship, `accepted_range`, is a
   few lines in `transform/tests/generic/`, so there is no `dbt deps` step that needs the
   network; dbt's anonymous usage statistics are off in `dbt_project.yml`. dbt Core 1.12 is

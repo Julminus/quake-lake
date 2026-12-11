@@ -28,7 +28,7 @@ select
     d.time_zone,
     d.activity_date_local,
     count(e.event_id) as earthquakes,
-    -- count(*) filter, not count_if: DuckDB's count_if returns a 128-bit integer.
+    -- count(...) filter, not count_if: DuckDB's count_if returns a 128-bit integer.
     count(e.event_id) filter (where e.magnitude >= 5) as m5_plus,
     max(e.magnitude) as max_magnitude
 from days as d
