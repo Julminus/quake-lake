@@ -902,8 +902,10 @@ AI agents. The results that most need a person:
 ## What's next
 
 - **The dashboard in the compose stack: done 2026-12-12** (see Airflow above). Not checked
-  yet: a whole `docker compose up` run ending with the page on the DAG's own export (CI checks
-  the two halves: the DAG task writes the marts, and the image starts).
+  yet: the page on the DAG's own export. A `docker compose up` on 2026-12-12 got as far as the
+  catch-up's `export_gold` writing the five marts to the gold volume, with the dashboard
+  healthy, before the stack was stopped for this PC's memory; CI checks the two halves (the
+  DAG task writes the marts, and the image starts).
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
   the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
