@@ -264,8 +264,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **236 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 219 of them run, in about
+- **238 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 221 of them run, in about
   19 s (one run on 2026-12-12; 31 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
@@ -406,8 +406,10 @@ dashboard's file lock below), and the shape Athena or BigQuery would load. With
 `--out s3://bucket/prefix` (added 2026-12-12) the same files go to S3 or MinIO instead, one
 `PutObject` per mart (S3 replaces an object whole, so no temp name is needed); checked on the
 local MinIO with the 2026-11-21 gold: 0.3 s, and every mart read back through DuckDB's
-httpfs equal to its table, rows and column types. CI does the same with small marts
-(`test_minio_export`). The DAG still exports to the gold volume, where the dashboard reads.
+httpfs equal to its table, rows and column types. CI puts small marts on its MinIO and
+checks their row counts (`test_minio_export`). Each mart is printed as it lands; if a put
+fails, the ones after it on S3 are still the last build's, so re-run the export. The DAG
+still exports to the gold volume, where the dashboard reads.
 
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
   http://127.0.0.1:8501. It reads `fct_earthquakes` joined to `dim_province` from `$GOLD_DB`

@@ -123,22 +123,26 @@ def _export_gold(args: argparse.Namespace, started: float) -> int:
     from quake_lake.export import export_gold
 
     try:
+        storage = open_storage(args.out)  # a folder or s3://...; refuses "" and other schemes
         if "://" not in args.out:
             done = export_gold(Path(args.gold), Path(args.out))
-            written = [(x.path.as_posix(), x.rows) for x in done]
+            for x in done:
+                print(f"{x.path.as_posix()}  {_count(x.rows, 'row')}")
         else:
-            storage = open_storage(args.out)  # s3://bucket[/prefix]; refuses any other scheme
-            with tempfile.TemporaryDirectory() as tmp:
+            # The cleanup can't fail an export whose marts are all on S3 (Windows: a scanner
+            # may hold a file for a moment).
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 done = export_gold(Path(args.gold), Path(tmp))
                 # One PUT per mart: S3 replaces an object whole, so no temp name is needed.
+                # Printed as each lands: if one fails, the rest on S3 are the last build's.
+                # shortcut: one put_object of the whole file, capped at 5 GB; use
+                # upload_file's multipart if a mart ever nears that (fct is 2.3 MB).
                 for x in done:
                     storage.put(x.path.name, x.path.read_bytes())
-            written = [(storage.uri + x.path.name, x.rows) for x in done]
+                    print(f"{storage.uri}{x.path.name}  {_count(x.rows, 'row')}", flush=True)
     except (*ERRORS, duckdb.Error) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    for where, rows in written:
-        print(f"{where}  {_count(rows, 'row')}")
     print(f"wrote {_count(len(done), 'mart')} in {time.perf_counter() - started:.1f} s")
     return 0
 

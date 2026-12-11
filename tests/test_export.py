@@ -7,11 +7,12 @@ import boto3
 import duckdb
 import pyarrow.parquet as pq
 import pytest
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from quake_lake.cli import main
 from quake_lake.export import MARTS, export_gold
-from quake_lake.storage import open_storage
+from quake_lake.storage import S3Storage, open_storage
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -137,3 +138,33 @@ def test_minio_export(tmp_path):
     assert store.list() == sorted(f"{t}.parquet" for t in MARTS)
     for i, table in enumerate(MARTS):
         assert pq.read_table(io.BytesIO(store.get(f"{table}.parquet"))).num_rows == i + 1
+
+
+def test_cli_refuses_an_empty_out(tmp_path, capsys, monkeypatch):
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    monkeypatch.chdir(tmp_path)
+    assert main(["export-gold", "--gold", str(gold), "--out", ""]) == 1
+    assert "empty storage URI" in capsys.readouterr().err
+    assert not list(tmp_path.glob("*.parquet"))
+
+
+def test_cli_names_the_marts_that_reached_s3_before_a_failure(tmp_path, capsys, monkeypatch):
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    real = S3Storage.put
+
+    def put(self, key, data):
+        if key.startswith(MARTS[2]):
+            raise ClientError({"Error": {"Code": "ExpiredToken"}}, "PutObject")
+        real(self, key, data)
+
+    monkeypatch.setattr(S3Storage, "put", put)
+    with mock_aws():
+        boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="lake")
+        assert main(["export-gold", "--gold", str(gold), "--out", "s3://lake/gold"]) == 1
+    out, err = capsys.readouterr()
+    assert [line.split()[0] for line in out.splitlines()] == [
+        f"s3://lake/gold/{t}.parquet" for t in MARTS[:2]
+    ]
+    assert "ExpiredToken" in err
