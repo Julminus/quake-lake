@@ -263,18 +263,19 @@ From empty volumes, with the images built (`scripts/measure_airflow.py`):
 
 ### Tests
 
-- **230 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 214 of them run, in about
+- **232 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 216 of them run, in about
   19 s (one run on 2026-12-12; 29 s with coverage); the other 16 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 2 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
   dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers
-  from the Terraform). 12 test the dashboard, 10 of them by running it headless with
+  from the Terraform). 14 test the dashboard, 12 of them by running it headless with
   Streamlit's `AppTest` on a small gold: the filters, read back from the metrics, the
   table, the map's points (one exactly: position, radius, colour, tooltip) and both charts'
   data; a one-year gold; events with no magnitude, no province or no place; a rebuilt,
-  missing or empty gold (3 s in all). `scripts/mutate_dashboard.py` plants 33 bugs in the
+  missing or empty gold; the same page from the exported Parquet, and a missing export (4 s in
+  all). `scripts/mutate_dashboard.py` plants 33 bugs in the
   dashboard one at a time: 32 fail a test; the one left is the cache's size limit, which
   changes memory, not the page ([`mutations-s12.txt`](docs/results/mutations-s12.txt)).
   Two reviews got there: the first tests let 8 of a reviewer's 11 bugs through, the second
@@ -404,7 +405,9 @@ dashboard's file lock below), and the shape Athena or BigQuery would load.
 
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
   http://127.0.0.1:8501. It reads `fct_earthquakes` joined to `dim_province` from `$GOLD_DB`
-  (else `lake/gold.duckdb`) and draws four views of the same filtered rows: a map with a
+  (else `lake/gold.duckdb`), or, with `$GOLD_PARQUET` set to a folder (`lake/gold_parquet`), from
+  the exported marts, so it never opens the file dbt writes (same page on the 2026-11-21 gold:
+  20,638 earthquakes, 2,170 M5+, 150 M6+, largest M7.8, either way), and draws four views of the same filtered rows: a map with a
   circle for each (size by magnitude, darker blue for deeper, a tooltip each), a province
   leaderboard (earthquakes, M5+, the largest), earthquakes per UTC month and per 0.1 of
   magnitude, under four headline numbers. The sidebar filters by year, minimum magnitude and
@@ -892,10 +895,10 @@ AI agents. The results that most need a person:
 
 ## What's next
 
-- **The dashboard in the compose stack**, on the Airflow volume's gold. It would compete
-  with the `gold` task for DuckDB's file lock (see the design decisions), so it should read
-  a copy the DAG writes after each build, or the marts as Parquet, which `export_gold` now
-  writes after each build.
+- **The dashboard in the compose stack**, on the Airflow volume's gold. Reading gold itself
+  would compete with the `gold` task for DuckDB's file lock (see the design decisions); since
+  2026-12-12 it can read the Parquet the DAG's `export_gold` writes instead (`$GOLD_PARQUET`).
+  What's left is a compose service on an image that carries the dashboard extra.
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
   the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.

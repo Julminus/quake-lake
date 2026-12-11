@@ -2,7 +2,9 @@
 
     make dashboard      (uv run streamlit run src/quake_lake/dashboard.py)
 
-Reads `$GOLD_DB`, else lake/gold.duckdb, from the repository root, as dbt writes it.
+Reads `$GOLD_DB`, else lake/gold.duckdb, from the repository root, as dbt writes it; or, with
+`$GOLD_PARQUET` set to a folder, the marts `quake-lake export-gold` writes there, so the
+dashboard never opens the file dbt writes.
 """
 
 from __future__ import annotations
@@ -35,9 +37,28 @@ SERIES = "#2a78d6"
 MAX_MAGNITUDE = 10.0  # silver quarantines anything larger
 
 
+TABLES = ("fct_earthquakes", "dim_province")  # what QUERY reads
+
+
+def source() -> tuple[str, bool, int]:
+    """Gold's location, whether it's the Parquet folder, and a version that changes when
+    it's rebuilt (the newest mtime), so a rebuilt gold loads again."""
+    folder = os.environ.get("GOLD_PARQUET")
+    if folder:
+        return folder, True, max((Path(folder) / f"{t}.parquet").stat().st_mtime_ns for t in TABLES)
+    path = os.environ.get("GOLD_DB", "lake/gold.duckdb")
+    return path, False, Path(path).stat().st_mtime_ns
+
+
 @st.cache_data(show_spinner=False, max_entries=1)  # a rebuilt gold replaces the old
-def load(path: str, version: int) -> pd.DataFrame:
-    """Gold's earthquakes; `version` is the file's mtime, so a rebuilt gold loads again."""
+def load(path: str, parquet: bool, version: int) -> pd.DataFrame:
+    """Gold's earthquakes, from the DuckDB file or the exported marts."""
+    if parquet:
+        with duckdb.connect() as con:
+            for t in TABLES:
+                file = str(Path(path) / f"{t}.parquet").replace("'", "''")
+                con.execute(f"create view {t} as select * from read_parquet('{file}')")
+            return con.sql(QUERY).df()
     # Read-only and closed at once: dbt can't write gold while another process has it open.
     with duckdb.connect(path, read_only=True) as con:
         return con.sql(QUERY).df()
@@ -71,9 +92,10 @@ def magnitudes(quakes: pd.DataFrame) -> pd.DataFrame:
 
 def main() -> None:
     st.set_page_config(page_title="quake-lake: Indonesian earthquakes", layout="wide")
-    path = os.environ.get("GOLD_DB", "lake/gold.duckdb")
+    path = os.environ.get("GOLD_PARQUET") or os.environ.get("GOLD_DB", "lake/gold.duckdb")
     try:
-        quakes = load(path, Path(path).stat().st_mtime_ns)
+        path, parquet, version = source()
+        quakes = load(path, parquet, version)
     except (OSError, duckdb.Error) as e:
         st.error(
             f"Can't read gold at `{path}`: {e}\n\n"

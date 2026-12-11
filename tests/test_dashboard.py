@@ -257,3 +257,37 @@ def test_a_quiet_month_is_a_zero():
 
     assert got.earthquakes.tolist() == [1, 0, 1]
     assert got.month.tolist() == [pd.Timestamp(f"2019-0{m}-01") for m in (1, 2, 3)]
+
+
+@pytest.fixture
+def gold_parquet(gold, tmp_path, monkeypatch):
+    folder = tmp_path / "gold_parquet"
+    folder.mkdir()
+    with duckdb.connect(str(gold), read_only=True) as c:
+        for t in dashboard.TABLES:
+            c.execute(f"copy {t} to '{(folder / f'{t}.parquet').as_posix()}' (format parquet)")
+    monkeypatch.setenv("GOLD_PARQUET", str(folder))
+    monkeypatch.setenv("GOLD_DB", str(tmp_path / "not-read.duckdb"))
+    return folder
+
+
+def test_the_exported_marts_give_the_same_page(gold, gold_parquet, monkeypatch):
+    from_parquet = app()
+    monkeypatch.delenv("GOLD_PARQUET")
+    monkeypatch.setenv("GOLD_DB", str(gold))
+    from_duckdb = app()
+
+    assert not from_parquet.exception
+    assert metrics(from_parquet) == metrics(from_duckdb)
+    assert metrics(from_parquet)["Earthquakes"] == "4"
+    assert points(from_parquet) == points(from_duckdb)
+    for i in (0, 1):
+        assert chart(from_parquet, i).equals(chart(from_duckdb, i))
+
+
+def test_a_missing_export_says_how_to_build_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("GOLD_PARQUET", str(tmp_path / "none"))
+    at = app()
+
+    assert not at.exception
+    assert "make gold" in at.error[0].value
