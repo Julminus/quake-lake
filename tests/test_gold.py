@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import collections
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -124,6 +125,26 @@ def test_gold_builds_from_the_recorded_feeds(lake):
     days = (datetime(2026, 11, 20) - datetime(2018, 9, 28)).days + 1
     assert query(lake, "select count(*), sum(earthquakes) from agg_daily_activity") == [(days, 95)]
     assert query(lake, "select count(*), count_if(region is null) from dim_province") == [(38, 0)]
+    assert query(
+        lake,
+        "select time_zone, utc_offset_hours, count(*) from dim_province group by all order by 2",
+    ) == [("WIB", 7, 18), ("WITA", 8, 12), ("WIT", 9, 8)]
+    # Local days: each earthquake on its nearest province's clock, recounted here from the fact.
+    local = collections.Counter(
+        (tz, (t + timedelta(hours=off)).date())
+        for t, tz, off in query(
+            lake,
+            "select e.origin_time_utc, p.time_zone, p.utc_offset_hours from fct_earthquakes e"
+            " join dim_province p using (province_code) where e.in_indonesia",
+        )
+    )
+    mart = query(
+        lake, "select time_zone, activity_date_local, earthquakes from agg_daily_activity_local"
+    )
+    assert {(tz, d): n for tz, d, n in mart if n} == dict(local)
+    assert (
+        sum(n for *_, n in mart) == 95
+    )  # every Indonesian earthquake once, as in agg_daily_activity
     # The dashboard computes from the fact; its province and month counts match the marts.
     with duckdb.connect(str(lake / "gold.duckdb")) as c:
         quakes = c.sql(dashboard.QUERY).df()
