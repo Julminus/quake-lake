@@ -26,7 +26,7 @@ help:
 	@echo "dashboard  Streamlit on gold (GOLD_DB) at http://127.0.0.1:8501"
 	@echo "minio      start MinIO (127.0.0.1:9000) and create the 'lake' bucket"
 	@echo "minio-run  bronze and silver as in run, inside a container, into s3://lake/ on MinIO"
-	@echo "airflow    MinIO + Airflow (http://127.0.0.1:8080); the daily DAG runs the whole pipeline"
+	@echo "airflow    MinIO + Airflow (http://127.0.0.1:8080) + dashboard (:8502); the daily DAG runs the whole pipeline"
 	@echo "docker     build the CLI image"
 	@echo "infra-check  Terraform in infra/: fmt, validate, tflint, terraform test (offline)"
 	@echo "plan       terraform plan of the AWS deployment, with no AWS account (never applied)"

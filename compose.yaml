@@ -1,8 +1,9 @@
 # MinIO (a local stand-in for S3), Airflow running the daily pipeline into it, and the
 # CLI as a one-off container.
 #
-#   docker compose up -d                     MinIO + Airflow; the quake_lake DAG starts
-#                                            at once (UI on http://127.0.0.1:8080)
+#   docker compose up -d                     MinIO + Airflow + dashboard; the quake_lake DAG
+#                                            starts at once (UI on http://127.0.0.1:8080,
+#                                            dashboard on :8502)
 #   docker compose up -d --wait minio        only MinIO: S3 API on 127.0.0.1:9000, console on :9001
 #   docker compose run --rm ingest bmkg      snapshot BMKG into s3://lake/bronze
 #   docker compose run --rm ingest usgs --since 2015-01-01

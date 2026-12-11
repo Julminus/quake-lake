@@ -493,14 +493,14 @@ needs, slim Airflow, Postgres, MinIO and its client, and uv, and builds the Airf
 
 ```bash
 git clone https://github.com/Julminus/quake-lake && cd quake-lake
-docker compose up -d --wait                 # MinIO + Airflow: the DAG starts catching up
+docker compose up -d --wait                 # MinIO + Airflow + dashboard (:8502): the DAG starts catching up
 docker compose run --rm airflow-cli dags list-runs quake_lake
 ```
 
 Each day since `QUAKE_LAKE_START_DATE` (default 2026-11-20; set a recent date in `.env`) is
-one run of about 10 s. Then watch it at http://127.0.0.1:8080 (the dashboard: http://127.0.0.1:8502);
-`docker compose down` stops
-it, and `docker compose down -v` also deletes MinIO's data, Airflow's database and gold.
+one run of about 10 s. Then watch it at http://127.0.0.1:8080 (the dashboard:
+http://127.0.0.1:8502); `docker compose down` stops it, and `docker compose down -v` also
+deletes MinIO's data, Airflow's database and gold.
 
 `make test` runs the offline tests (recorded responses, no network).
 
@@ -909,7 +909,7 @@ AI agents. The results that most need a person:
   2026-12-12, see Airflow above): not checked yet. A `docker compose up` on 2026-12-12 got as far as the
   catch-up's `export_gold` writing the five marts to the gold volume, with the dashboard
   healthy, before the stack was stopped for this PC's memory; CI checks the two halves (the
-  DAG task writes the marts, and the image starts).
+  DAG task writes the marts, and the image renders the page).
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
   the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.

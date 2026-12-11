@@ -159,7 +159,7 @@ jobs:
           docker build -t quake-lake-dashboard:ci --target dashboard .
           # The page itself, as the image runs it (symlink, default GOLD_PARQUET, packages): with no
           # export yet it must say how to make one, not raise.
-          docker run --rm --entrypoint python quake-lake-dashboard:ci -c "from streamlit.testing.v1 import AppTest; at = AppTest.from_file('/app/dashboard.py', default_timeout=60).run(); assert not at.exception and 'export-gold' in at.error[0].value"
+          docker run --rm --entrypoint python quake-lake-dashboard:ci -c "from streamlit.testing.v1 import AppTest; at = AppTest.from_file('/app/dashboard.py', default_timeout=60).run(); assert not at.exception and 'export-gold' in at.error[0].value and '/app/lake/gold_parquet' in at.error[0].value"
           docker run -d --rm --name dash -p 8501:8501 quake-lake-dashboard:ci
           for i in $(seq 60); do curl -sf http://127.0.0.1:8501/_stcore/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8501/_stcore/health | grep -q ok
