@@ -144,9 +144,11 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
 
 Built with dbt from the silver above (26,782 events).
 
-- **A full `dbt build` runs 7 models, 2 seeds, 41 data tests and 2 unit tests in about
-  1 s** (0.92 to 0.98 s; 2.6 s when dbt has to parse the project from scratch; `make gold`,
-  with dbt's start-up, 2.7 s on a repeat run and about 5 s on the first). All 52 pass.
+- **A full `dbt build` runs 8 models, 2 seeds, 51 data tests and 2 unit tests in about
+  1.1 s** (1.11 to 1.23 s on 2026-12-11, after the local-day mart was added; before it, 7
+  models and 41 tests took 0.92 to 0.98 s, 2.6 s when dbt had to parse the project from
+  scratch, and `make gold`, with dbt's start-up, 2.7 s on a repeat run and about 5 s on the
+  first). All 63 pass.
 - **20,638 of the 26,781 earthquakes count as Indonesian (77%).** USGS places the other
   6,143 in another country: 3,722 in the Philippines, 2,167 in Timor-Leste, 180 in Papua New
   Guinea, 48 in Palau, 23 in Malaysia, 2 near India's Nicobar Islands and 1 in Australia. The
@@ -365,19 +367,25 @@ silver/
 | `stg_silver__events`, `stg_reference__provinces` | view | silver event; regency reference point (`provinces.csv`, read in place) |
 | `int_earthquakes` | view | earthquake (other event types dropped), with magnitude and depth classes and the country of USGS's place |
 | `fct_earthquakes` | incremental table | earthquake in the USGS box, with `in_indonesia` |
-| `dim_province` | table | province (38), with its region, its number of reference points and their mean location |
+| `dim_province` | table | province (38), with its region, its time zone (WIB, WITA or WIT, and its UTC offset), its number of reference points and their mean location |
 | `agg_daily_activity` | table | UTC day from the first to the last, Indonesian earthquakes only (count, M5+, M6+, shallow, largest magnitude) |
+| `agg_daily_activity_local` | table | time zone and local calendar day, each earthquake on its nearest province's clock, Indonesian earthquakes only (count, M5+, largest magnitude) |
 | `agg_province_magnitude` | table | province and magnitude class, Indonesian earthquakes only |
 
 Two seeds: `usgs_place_regions.csv` (which country each region in USGS's `place` belongs
-to) and `province_regions.csv` (ISO 3166-2's seven regions). The tests: `unique`,
+to) and `province_regions.csv` (ISO 3166-2's seven regions, and each province's time zone:
+18 on WIB, 12 on WITA, 8 on WIT). The tests: `unique`,
 `not_null`, `accepted_values` and `relationships`, a small `accepted_range` test of the
-project's own, a check that both aggregates count each Indonesian earthquake once, and two
+project's own, a check that all three aggregates count each Indonesian earthquake once, and two
 unit tests of the classification. `make freshness` (`dbt source freshness`, not part of the
 build) checks silver's newest event; `make docs` writes dbt's docs site to `transform/target/static_index.html`, which
 draws the lineage:
 
 ![dbt's lineage graph: the silver events and province sources, through staging and int_earthquakes, to fct_earthquakes, dim_province and the two aggregates](docs/img/gold-lineage.png)
+
+(The graph was drawn before `agg_daily_activity_local` was added on 2026-12-11; it reads
+`fct_earthquakes` and `dim_province`. Local days matter: on the 2026-11-21 gold, 7,497 of the
+20,638 Indonesian earthquakes fall on a different calendar day locally than in UTC.)
 
 <sub>dbt's generated docs (`make docs`), lineage view, captured with headless Chrome.</sub>
 
@@ -699,7 +707,7 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   enough to end before 00:00 UTC (about 10 s a day); a one-slot pool on silver, gold and
   freshness is the fix if that's not enough. Airflow refuses a second backfill of the DAG
   until the first is marked complete.
-- **The data-quality checks are dbt's, in two places.** `dbt build` runs the 41 data tests
+- **The data-quality checks are dbt's, in two places.** `dbt build` runs the 51 data tests
   between the models, so a failing test stops the marts downstream of it from being
   replaced (a `dbt run` followed by `dbt test` would publish first and check after); then
   `dbt source freshness` fails the latest run when silver's newest event is 7 days old.
@@ -881,7 +889,7 @@ AI agents. The results that most need a person:
 - **Airflow, later:** a Slack or email notifier on the deadline alert and on failures; a
   whole-DAG test with `airflow dags test` once apache/airflow#73428 is fixed (its manual run
   would fetch BMKG and USGS live, so CI would need them pointed at recorded responses).
-- **Gold, later:** local days per province (WIB, WITA, WIT); the marts as Parquet for Athena.
+- **Gold, later:** the marts as Parquet for Athena. (Local days per time zone were added on 2026-12-11: `agg_daily_activity_local`.)
 - **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3;
   province polygons.
 
