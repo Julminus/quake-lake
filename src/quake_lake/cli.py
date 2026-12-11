@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from pathlib import Path
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -26,6 +27,8 @@ from quake_lake.storage import Storage, open_storage
 
 DEFAULT_BRONZE = "lake/bronze"
 DEFAULT_SILVER = "lake/silver"
+DEFAULT_GOLD = "lake/gold.duckdb"
+DEFAULT_GOLD_PARQUET = "lake/gold_parquet"
 
 
 ERRORS = (FetchError, IngestError, ValueError, OSError, BotoCoreError, ClientError)
@@ -40,6 +43,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     started = time.perf_counter()
     if args.command == "silver":
         return _silver(args, started)
+    if args.command == "export-gold":
+        return _export_gold(args, started)
     try:
         storage = open_storage(args.bronze)
         steps = _steps(args, storage, now)
@@ -111,6 +116,22 @@ def _silver(args: argparse.Namespace, started: float) -> int:
     return 0
 
 
+def _export_gold(args: argparse.Namespace, started: float) -> int:
+    import duckdb  # only this command needs it
+
+    from quake_lake.export import export_gold
+
+    try:
+        done = export_gold(Path(args.gold), Path(args.out))
+    except (OSError, duckdb.Error) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    for x in done:
+        print(f"{x.path.as_posix()}  {_count(x.rows, 'row')}")
+    print(f"wrote {_count(len(done), 'mart')} in {time.perf_counter() - started:.1f} s")
+    return 0
+
+
 def _count(n: int, noun: str) -> str:
     return f"{n:,} {noun}" if n == 1 else f"{n:,} {noun}s"
 
@@ -153,6 +174,20 @@ def _parser() -> argparse.ArgumentParser:
         "--silver",
         default=os.environ.get("SILVER_URI", DEFAULT_SILVER),
         help="silver root (default: $SILVER_URI, else %(default)s)",
+    )
+    export = sub.add_parser(
+        "export-gold",
+        help="write gold's marts as Parquet, one file per mart",
+        description="Reads the DuckDB file dbt builds (read-only) and writes <mart>.parquet "
+        "for every mart, each renamed into place when complete.",
+    )
+    export.add_argument(
+        "--gold",
+        default=os.environ.get("GOLD_DB", DEFAULT_GOLD),
+        help="gold DuckDB file (default: $GOLD_DB, else %(default)s)",
+    )
+    export.add_argument(
+        "--out", default=DEFAULT_GOLD_PARQUET, help="output folder (default: %(default)s)"
     )
     return parser
 

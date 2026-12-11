@@ -65,12 +65,15 @@ def test_the_tasks_run_in_pipeline_order(dag):
         "bmkg": {"silver"},
         "usgs": {"silver"},
         "silver": {"gold"},
-        "gold": {"freshness"},
+        "gold": {"freshness", "export_gold"},
         "freshness": set(),
+        "export_gold": set(),
     }
     # In a catch-up run latest_only skips bmkg; silver must run anyway, but not after a failure.
     assert dag.get_task("silver").trigger_rule == "none_failed"
-    assert {dag.get_task(t).trigger_rule for t in ("bmkg", "gold", "freshness")} == {"all_success"}
+    assert {dag.get_task(t).trigger_rule for t in ("bmkg", "gold", "freshness", "export_gold")} == {
+        "all_success"
+    }
 
 
 def test_daily_with_catch_up_one_run_at_a_time(dag):
@@ -160,3 +163,9 @@ def test_dbt_runs_from_the_image_root(dag):
         task = dag.get_task(task_id)
         assert task.cwd == "/app"
         assert task.bash_command.startswith("/app/.venv/bin/dbt ")
+
+
+def test_the_marts_are_exported_from_the_image_root(dag):
+    task = dag.get_task("export_gold")
+    assert task.cwd == "/app"
+    assert task.bash_command == "/app/.venv/bin/quake-lake export-gold"

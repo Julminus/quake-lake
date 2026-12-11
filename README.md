@@ -263,11 +263,11 @@ From empty volumes, with the images built (`scripts/measure_airflow.py`):
 
 ### Tests
 
-- **220 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 207 of them run, in 16.1
-  to 16.4 s (three runs; about 25 s with coverage); the other 13 are the 12 that test the
-  Airflow DAG and need Airflow, which CI runs inside its image, and one concurrency test
-  that runs on Linux only. 5 run dbt (about 8 s), and one of those also checks the
+- **228 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 212 of them run, in about
+  19 s (one run on 2026-12-12; 29 s with coverage); the other 16 are the 13 that test the
+  Airflow DAG and need Airflow, which CI runs inside its image, 2 that need MinIO
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run dbt (about 8 s), and one of those also checks the
   dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers
   from the Terraform). 12 test the dashboard, 10 of them by running it headless with
@@ -390,6 +390,16 @@ draws the lineage:
 
 <sub>dbt's generated docs (`make docs`), lineage view, captured with headless Chrome.</sub>
 
+**The marts as Parquet** (added 2026-12-12). `make gold` then runs `quake-lake export-gold`
+(`--gold`, default `$GOLD_DB`, else `lake/gold.duckdb`; `--out`, default `lake/gold_parquet`),
+which opens gold read-only and writes each of the five marts to
+`lake/gold_parquet/<mart>.parquet` (DuckDB's `COPY ... TO`), each written beside its final
+name and renamed over it, so a reader never sees half a file; the DAG runs it as
+`export_gold` after `gold`. On the 2026-11-21 gold it took 0.1 s for all five (26,781 rows
+in `fct_earthquakes`, 2.3 MB), and every file read back equal to its table, rows and column
+types. They are for readers that can't share the DuckDB file with the `gold` task (see the
+dashboard's file lock below), and the shape Athena or BigQuery would load.
+
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
   http://127.0.0.1:8501. It reads `fct_earthquakes` joined to `dim_province` from `$GOLD_DB`
   (else `lake/gold.duckdb`) and draws four views of the same filtered rows: a map with a
@@ -413,6 +423,7 @@ flowchart LR
     BM --> SV
     SV --> GO["gold<br/>dbt build: models and tests"]
     GO --> FR["freshness<br/>dbt source freshness"]
+    GO --> EX["export_gold<br/>quake-lake export-gold"]
     LO --> FR
 ```
 
@@ -451,7 +462,7 @@ Needs [uv](https://docs.astral.sh/uv/) and GNU make; Docker for MinIO.
 git clone https://github.com/Julminus/quake-lake && cd quake-lake
 uv sync
 uv run quake-lake bmkg && uv run quake-lake usgs --since 2026-01-01   # into lake/bronze
-make silver gold     # typed Parquet in lake/silver, then dbt build: lake/gold.duckdb
+make silver gold     # typed Parquet in lake/silver, then dbt build: lake/gold.duckdb (+ lake/gold_parquet/)
 make dashboard       # Streamlit on gold: http://127.0.0.1:8501 (Ctrl+C stops it)
 ```
 
@@ -740,8 +751,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   (`DBT_TARGET=minio`, set in `compose.yaml`) loads DuckDB's httpfs extension, installed
   into the image at build time, and passes the CLI's MinIO variables as a DuckDB S3
   secret, so the same models read `s3://lake/silver/...` in place. `gold.duckdb` lives on
-  a Docker volume next to the scheduler, since DuckDB writes a local file; S3 and Athena
-  would want the marts as Parquet, which is later work.
+  a Docker volume next to the scheduler, since DuckDB writes a local file; since
+  2026-12-12 the DAG also writes the marts as Parquet beside it (`export_gold`), not yet to S3.
 - **No login, 127.0.0.1 only.** The UI and API run with Airflow's simple auth manager in
   "everyone is an admin" mode, and like MinIO's ports they bind to the loopback address.
   The Postgres password and the API token secret are local defaults (the secret can be set
@@ -881,9 +892,10 @@ AI agents. The results that most need a person:
 
 - **The dashboard in the compose stack**, on the Airflow volume's gold. It would compete
   with the `gold` task for DuckDB's file lock (see the design decisions), so it should read
-  a copy the DAG writes after each build, or the marts as Parquet.
+  a copy the DAG writes after each build, or the marts as Parquet, which `export_gold` now
+  writes after each build.
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
-  the marts exported as Parquet (DuckDB's `COPY ... TO`), loaded with `bq load
+  the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
 - **AWS, later:** an apply (then measured: the Lambda's real duration
   and memory, a month's bill); a remote state backend; the gold marts as Parquet in the
@@ -892,7 +904,8 @@ AI agents. The results that most need a person:
 - **Airflow, later:** a Slack or email notifier on the deadline alert and on failures; a
   whole-DAG test with `airflow dags test` once apache/airflow#73428 is fixed (its manual run
   would fetch BMKG and USGS live, so CI would need them pointed at recorded responses).
-- **Gold, later:** the marts as Parquet for Athena. (Local days per time zone were added on 2026-12-11: `agg_daily_activity_local`.)
+- **Gold, later:** `export-gold` writing to S3 (it writes locally now), with Glue tables for
+  Athena. (Done: local days per time zone, 2026-12-11; the marts as local Parquet, 2026-12-12.)
 - **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3;
   province polygons.
 

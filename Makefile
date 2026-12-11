@@ -54,6 +54,7 @@ run:
 	uv run quake-lake usgs
 	uv run quake-lake silver
 	uv run dbt build
+	uv run quake-lake export-gold
 
 backfill:
 	uv run quake-lake usgs --since $(SINCE)
@@ -63,6 +64,7 @@ silver:
 
 gold:
 	uv run dbt build
+	uv run quake-lake export-gold
 
 freshness:
 	uv run dbt source freshness

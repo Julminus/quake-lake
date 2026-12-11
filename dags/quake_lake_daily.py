@@ -79,9 +79,13 @@ with DAG(
         task_id="silver", bash_command=f"{QUAKE_LAKE} silver", trigger_rule="none_failed"
     )
     gold = BashOperator(task_id="gold", bash_command=f"{DBT} build", cwd="/app")
+    # The marts as Parquet, for readers that can't share the DuckDB file with this DAG.
+    export = BashOperator(
+        task_id="export_gold", bash_command=f"{QUAKE_LAKE} export-gold", cwd="/app"
+    )
     freshness = BashOperator(
         task_id="freshness", bash_command=f"{DBT} source freshness", cwd="/app"
     )
 
     latest_only >> [bmkg, freshness]
-    [bmkg, usgs] >> silver >> gold >> freshness
+    [bmkg, usgs] >> silver >> gold >> [freshness, export]
