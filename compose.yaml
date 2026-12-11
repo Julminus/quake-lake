@@ -162,6 +162,25 @@ services:
     profiles: [tools]
     command: version
 
+  # The dashboard on the Parquet the DAG's export_gold task writes to the gold volume, read
+  # only: reading gold.duckdb itself would compete with the gold task for DuckDB's file lock.
+  # Until a first run has exported the marts, the page says gold is missing.
+  dashboard:
+    build:
+      context: .
+      target: dashboard
+    image: quake-lake-dashboard:dev
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - gold-data:/app/lake:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
 volumes:
   minio-data:
   postgres-data:

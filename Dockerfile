@@ -1,6 +1,7 @@
-# Two images from one file:
-#   docker build .                  the CLI image (the last stage): bronze, silver and gold
-#   docker build --target airflow . Airflow with the same pipeline, for compose.yaml
+# Three images from one file:
+#   docker build .                    the CLI image (the last stage): bronze, silver and gold
+#   docker build --target airflow .   Airflow with the same pipeline, for compose.yaml
+#   docker build --target dashboard . the Streamlit dashboard on gold's Parquet, for compose.yaml
 #
 # The CLI: build the wheel and its dependencies with uv, then copy only the
 # virtualenv into a slim runtime image (no compiler, no uv, no source tree).
@@ -44,6 +45,21 @@ USER airflow
 RUN /app/.venv/bin/python -c "import duckdb; duckdb.sql('INSTALL httpfs')"
 ENV DBT_PROJECT_DIR=/app/transform DBT_PROFILES_DIR=/app/transform
 WORKDIR /opt/airflow
+
+# The dashboard: the CLI's build plus the dashboard extra, reading the marts the DAG's
+# export_gold task writes ($GOLD_PARQUET), never gold.duckdb, which the gold task writes.
+FROM build AS dashboard-build
+RUN uv sync --locked --no-dev --no-editable --extra dashboard
+
+FROM python:3.12-slim AS dashboard
+RUN useradd --create-home --uid 1000 quake
+COPY --from=dashboard-build /app/.venv /app/.venv
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 GOLD_PARQUET=/app/lake/gold_parquet \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+RUN ln -s "$(python -c 'import quake_lake.dashboard as d; print(d.__file__)')" /app/dashboard.py
+USER quake
+EXPOSE 8501
+CMD ["streamlit", "run", "/app/dashboard.py", "--server.address=0.0.0.0", "--server.headless=true"]
 
 FROM python:3.12-slim
 # /work is where the default bronze (lake/bronze) lands, so the user must own it.

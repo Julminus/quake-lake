@@ -154,6 +154,14 @@ jobs:
           docker run --rm -v "$PWD/tests/fixtures/usgs-palu-2018-09-28.json:/bronze/source=usgs/ingest_date=2026-11-20/20180928T000000Z_20180929T000000Z.json:ro" \
             quake-lake:ci silver --bronze /bronze --silver /tmp/silver | tee silver.txt
           grep -q "wrote 81 events in 1 monthly partition to /tmp/silver" silver.txt
+      - name: the dashboard image (compose.yaml's dashboard service) starts and serves
+        run: |
+          docker build -t quake-lake-dashboard:ci --target dashboard .
+          docker run --rm --entrypoint python quake-lake-dashboard:ci -c "import streamlit, pydeck, quake_lake.dashboard"
+          docker run -d --rm --name dash -p 8501:8501 quake-lake-dashboard:ci
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8501/_stcore/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8501/_stcore/health | grep -q ok
+          docker stop dash
       - name: the handler runs in the AWS Lambda runtime with only the runtime's packages
         run: |
           # The source tree mounted at /var/task is what a zip deployment ships.

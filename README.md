@@ -436,7 +436,13 @@ flowchart LR
   and `freshness` (which compares with now); `silver` runs when `bmkg` was skipped, not when
   it failed. Every task retries twice, two minutes apart, and stops after 30 minutes; a run
   that hasn't succeeded an hour after it was queued calls a deadline alert. The UI is at
-  http://127.0.0.1:8080 (no login, local only).
+  http://127.0.0.1:8080 (no login, local only). The stack also serves the dashboard at
+  http://127.0.0.1:8501 (added 2026-12-12): its own image (`docker build --target dashboard`,
+  1.36 GB, the CLI's build plus the dashboard extra) reads the marts `export_gold` writes to
+  the gold volume, mounted read-only, so it never holds the file the `gold` task writes. Until a
+  first run has exported them, the page says gold is missing. Checked here on the exported
+  2026-11-21 marts: the same four numbers as `make dashboard` (20,638 earthquakes); CI builds
+  the image and checks that it imports and answers Streamlit's health check.
 
 - **[`infra/`](infra/)** is the AWS version, in Terraform (planned, never applied): the
   Lambda handler polls BMKG every hour and USGS every day into a bronze bucket; silver is
@@ -489,7 +495,7 @@ docker compose run --rm airflow-cli dags list-runs quake_lake
 ```
 
 Each day since `QUAKE_LAKE_START_DATE` (default 2026-11-20; set a recent date in `.env`) is
-one run of about 10 s. Then watch it at http://127.0.0.1:8080; `docker compose down` stops
+one run of about 10 s. Then watch it at http://127.0.0.1:8080 (the dashboard: http://127.0.0.1:8501); `docker compose down` stops
 it, and `docker compose down -v` also deletes MinIO's data, Airflow's database and gold.
 
 `make test` runs the offline tests (recorded responses, no network).
@@ -895,10 +901,9 @@ AI agents. The results that most need a person:
 
 ## What's next
 
-- **The dashboard in the compose stack**, on the Airflow volume's gold. Reading gold itself
-  would compete with the `gold` task for DuckDB's file lock (see the design decisions); since
-  2026-12-12 it can read the Parquet the DAG's `export_gold` writes instead (`$GOLD_PARQUET`).
-  What's left is a compose service on an image that carries the dashboard extra.
+- **The dashboard in the compose stack: done 2026-12-12** (see Airflow above). Not checked
+  yet: a whole `docker compose up` run ending with the page on the DAG's own export (CI checks
+  the two halves: the DAG task writes the marts, and the image starts).
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
   the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
