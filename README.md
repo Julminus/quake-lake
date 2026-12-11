@@ -408,7 +408,8 @@ dashboard's file lock below), and the shape Athena or BigQuery would load. With
 local MinIO with the 2026-11-21 gold: 0.3 s, and every mart read back through DuckDB's
 httpfs equal to its table, rows and column types. CI puts small marts on its MinIO and
 checks their row counts (`test_minio_export`). Each mart is printed as it lands; if a put
-fails, the ones after it on S3 are still the last build's, so re-run the export. The DAG
+fails, that mart and the ones after it are still the last build's on S3 (or missing, on a
+first export), so re-run the export. The DAG
 still exports to the gold volume, where the dashboard reads.
 
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
