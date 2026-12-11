@@ -171,7 +171,8 @@ services:
       target: dashboard
     image: quake-lake-dashboard:dev
     ports:
-      - "127.0.0.1:8501:8501"
+      # 8502 on the host, so it never clashes with `make dashboard` (8501) on local gold.
+      - "127.0.0.1:8502:8501"
     volumes:
       - gold-data:/app/lake:ro
     healthcheck:

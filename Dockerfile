@@ -59,7 +59,8 @@ ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 GOLD_PARQUET=/app/lake/gold_p
 RUN ln -s "$(python -c 'import quake_lake.dashboard as d; print(d.__file__)')" /app/dashboard.py
 USER quake
 EXPOSE 8501
-CMD ["streamlit", "run", "/app/dashboard.py", "--server.address=0.0.0.0", "--server.headless=true"]
+CMD ["streamlit", "run", "/app/dashboard.py", "--server.address=0.0.0.0", "--server.headless=true", \
+     "--server.fileWatcherType=none"]
 
 FROM python:3.12-slim
 # /work is where the default bronze (lake/bronze) lands, so the user must own it.

@@ -181,7 +181,8 @@ Built with dbt from the silver above (26,782 events).
 
 ### Airflow
 
-From empty volumes, with the images built (`scripts/measure_airflow.py`):
+From empty volumes, with the images built (`scripts/measure_airflow.py`; measured before the
+dashboard joined the stack on 2026-12-12, so without its container):
 
 - **`docker compose up -d --wait` takes 19.6 s**, and the DAG's four runs from 21 to 24
   November (three of them catch-up) were all done **61.1 s after it started**. A run takes
@@ -437,12 +438,14 @@ flowchart LR
   it failed. Every task retries twice, two minutes apart, and stops after 30 minutes; a run
   that hasn't succeeded an hour after it was queued calls a deadline alert. The UI is at
   http://127.0.0.1:8080 (no login, local only). The stack also serves the dashboard at
-  http://127.0.0.1:8501 (added 2026-12-12): its own image (`docker build --target dashboard`,
+  http://127.0.0.1:8502 (added 2026-12-12; 8502, so `make dashboard` keeps 8501): its own image (`docker build --target dashboard`,
   1.36 GB, the CLI's build plus the dashboard extra) reads the marts `export_gold` writes to
   the gold volume, mounted read-only, so it never holds the file the `gold` task writes. Until a
-  first run has exported them, the page says gold is missing. Checked here on the exported
-  2026-11-21 marts: the same four numbers as `make dashboard` (20,638 earthquakes); CI builds
-  the image and checks that it imports and answers Streamlit's health check.
+  first run has exported them, the page says gold is missing. Checked here with the image and
+  `lake/gold_parquet` (the 2026-11-21 marts) bind-mounted, in headless Chrome: the same four
+  numbers as `make dashboard` (20,638 earthquakes). CI builds the image, renders the page in
+  it (no export yet: the missing-gold message, not an error) and checks Streamlit's health
+  endpoint.
 
 - **[`infra/`](infra/)** is the AWS version, in Terraform (planned, never applied): the
   Lambda handler polls BMKG every hour and USGS every day into a bronze bucket; silver is
@@ -495,7 +498,8 @@ docker compose run --rm airflow-cli dags list-runs quake_lake
 ```
 
 Each day since `QUAKE_LAKE_START_DATE` (default 2026-11-20; set a recent date in `.env`) is
-one run of about 10 s. Then watch it at http://127.0.0.1:8080 (the dashboard: http://127.0.0.1:8501); `docker compose down` stops
+one run of about 10 s. Then watch it at http://127.0.0.1:8080 (the dashboard: http://127.0.0.1:8502);
+`docker compose down` stops
 it, and `docker compose down -v` also deletes MinIO's data, Airflow's database and gold.
 
 `make test` runs the offline tests (recorded responses, no network).
@@ -901,8 +905,8 @@ AI agents. The results that most need a person:
 
 ## What's next
 
-- **The dashboard in the compose stack: done 2026-12-12** (see Airflow above). Not checked
-  yet: the page on the DAG's own export. A `docker compose up` on 2026-12-12 got as far as the
+- **The compose dashboard on the DAG's own export** (the service itself was added on
+  2026-12-12, see Airflow above): not checked yet. A `docker compose up` on 2026-12-12 got as far as the
   catch-up's `export_gold` writing the five marts to the gold volume, with the dashboard
   healthy, before the stack was stopped for this PC's memory; CI checks the two halves (the
   DAG task writes the marts, and the image starts).

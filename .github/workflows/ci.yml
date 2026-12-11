@@ -154,10 +154,12 @@ jobs:
           docker run --rm -v "$PWD/tests/fixtures/usgs-palu-2018-09-28.json:/bronze/source=usgs/ingest_date=2026-11-20/20180928T000000Z_20180929T000000Z.json:ro" \
             quake-lake:ci silver --bronze /bronze --silver /tmp/silver | tee silver.txt
           grep -q "wrote 81 events in 1 monthly partition to /tmp/silver" silver.txt
-      - name: the dashboard image (compose.yaml's dashboard service) starts and serves
+      - name: the dashboard image (compose.yaml's dashboard service) renders and serves
         run: |
           docker build -t quake-lake-dashboard:ci --target dashboard .
-          docker run --rm --entrypoint python quake-lake-dashboard:ci -c "import streamlit, pydeck, quake_lake.dashboard"
+          # The page itself, as the image runs it (symlink, default GOLD_PARQUET, packages): with no
+          # export yet it must say how to make one, not raise.
+          docker run --rm --entrypoint python quake-lake-dashboard:ci -c "from streamlit.testing.v1 import AppTest; at = AppTest.from_file('/app/dashboard.py', default_timeout=60).run(); assert not at.exception and 'export-gold' in at.error[0].value"
           docker run -d --rm --name dash -p 8501:8501 quake-lake-dashboard:ci
           for i in $(seq 60); do curl -sf http://127.0.0.1:8501/_stcore/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8501/_stcore/health | grep -q ok
