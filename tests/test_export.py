@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import uuid
 from pathlib import Path
@@ -170,3 +171,16 @@ def test_cli_names_the_marts_that_reached_s3_before_a_failure(tmp_path, capsys, 
         f"s3://lake/gold/{t}/part-0.parquet" for t in MARTS[:2]
     ]
     assert "ExpiredToken" in err
+
+
+def test_an_export_to_a_bucket_root_is_where_the_glue_tables_read(tmp_path):
+    # infra/modules/catalog: each table's location is s3://<gold>/<mart>/.
+    glue = json.loads((ROOT / "infra/modules/catalog/gold_columns.json").read_text("utf-8"))
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    with mock_aws():
+        s3 = boto3.client("s3", region_name="us-east-1")
+        s3.create_bucket(Bucket="gold")
+        assert main(["export-gold", "--gold", str(gold), "--out", "s3://gold"]) == 0
+        keys = [o["Key"] for o in s3.list_objects_v2(Bucket="gold")["Contents"]]
+    assert sorted(k.rsplit("/", 1)[0] + "/" for k in keys) == sorted(f"{t}/" for t in glue)

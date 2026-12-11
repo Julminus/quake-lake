@@ -194,6 +194,8 @@ def test_gold_builds_from_the_recorded_feeds(lake):
     assert list(glue) == list(MARTS)
     for mart in MARTS:
         file = (lake / f"{mart}.parquet").as_posix()
+        # The export's own COPY: export_gold can't open gold read-only here, since dbt-duckdb
+        # keeps its read-write connection open in this process (see query).
         query(lake, f"copy (select * from {mart} limit 0) to '{file}' (format parquet)")
         written = [{"name": f.name, "type": GLUE_TYPES[f.type]} for f in pq.read_schema(file)]
         assert glue[mart] == written, mart

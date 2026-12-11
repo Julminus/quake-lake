@@ -4,6 +4,8 @@ For readers that can't share the DuckDB file with the `gold` task (DuckDB lets o
 write it), such as a dashboard in the compose stack, or Athena. Each file is written next to
 its final name and then renamed over it, so a reader never sees a half-written one. The five
 are replaced one at a time, so a reader joining two may briefly get one from each build.
+On S3 (`export-gold --out s3://...`) each mart gets a folder instead, <mart>/part-0.parquet,
+the layout Athena's tables in infra/ read; this flat local layout isn't.
 """
 
 from __future__ import annotations

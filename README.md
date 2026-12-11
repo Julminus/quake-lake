@@ -265,8 +265,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **238 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 221 of them run, in about
+- **239 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 222 of them run, in about
   19 s (one run on 2026-12-12; 31 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
@@ -407,7 +407,9 @@ types. They are for readers that can't share the DuckDB file with the `gold` tas
 dashboard's file lock below), and the shape Athena or BigQuery would load. With
 `--out s3://bucket/prefix` (added 2026-12-12) the same files go to S3 or MinIO instead, as
 `<prefix>/<mart>/part-0.parquet`, a folder per mart because an Athena table reads every file
-under its location (the Glue tables in `infra/` read these folders). One `PutObject` per mart
+under its location. The Glue tables in `infra/` read `<mart>/` at the gold bucket's root, so
+for Athena export with `--out s3://<gold bucket>`, no prefix (with one, the upload works and
+the tables stay empty; a local folder copied up is flat, and isn't read either). One `PutObject` per mart
 (S3 replaces an object whole, so no temp name is needed); checked on the local MinIO with the
 2026-11-21 gold: 0.3 s, and every mart read back through DuckDB's httpfs equal to its table,
 rows and column types (that check wrote `<mart>.parquet`, the layout before the folders). CI puts small marts on its MinIO and
