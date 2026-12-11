@@ -1,6 +1,7 @@
-# The Glue Data Catalog table over silver's Parquet, and an Athena workgroup to query it.
-# Partition projection computes silver's year=/month= partitions from the table's
-# properties, so no crawler runs and nothing has to register a new month.
+# The Glue Data Catalog tables over silver's Parquet and gold's exported marts, and an
+# Athena workgroup to query them. Partition projection computes silver's year=/month=
+# partitions from the table's properties, so no crawler runs and nothing has to register
+# a new month.
 
 terraform {
   required_version = ">= 1.9"
@@ -19,6 +20,11 @@ variable "database" {
 
 variable "silver" {
   description = "The bucket silver is written to (SILVER_URI s3://<bucket>), a bucket module."
+  type        = object({ bucket = string, arn = string })
+}
+
+variable "gold" {
+  description = "The bucket gold's marts are exported to (export-gold --out s3://<bucket>), a bucket module."
   type        = object({ bucket = string, arn = string })
 }
 
@@ -86,6 +92,39 @@ resource "aws_glue_catalog_table" "silver_events" {
   }
 }
 
+# One table per gold mart, over <mart>/ in the gold bucket, where `quake-lake export-gold
+# --out s3://<bucket>` puts it (an Athena table reads every file under its location, so
+# each mart has a folder). Not partitioned: the largest, fct_earthquakes, is 2.3 MB.
+resource "aws_glue_catalog_table" "gold" {
+  # The marts' columns as the export writes them; tests/test_gold.py keeps them in step.
+  for_each      = jsondecode(file("${path.module}/gold_columns.json"))
+  database_name = aws_glue_catalog_database.this.name
+  name          = each.key
+  description   = "Gold mart ${each.key} (dbt, transform/models/marts/), as export-gold writes it."
+  table_type    = "EXTERNAL_TABLE"
+
+  parameters = {
+    EXTERNAL       = "TRUE"
+    classification = "parquet"
+  }
+
+  storage_descriptor {
+    location      = "s3://${var.gold.bucket}/${each.key}/"
+    input_format  = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+    output_format = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
+    ser_de_info {
+      serialization_library = "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+    }
+    dynamic "columns" {
+      for_each = each.value
+      content {
+        name = columns.value.name
+        type = columns.value.type
+      }
+    }
+  }
+}
+
 resource "aws_athena_workgroup" "this" {
   name = replace(var.database, "_", "-")
 
@@ -110,11 +149,12 @@ locals {
   glue_arn = split(":database/", aws_glue_catalog_database.this.arn)[0]
 }
 
-# For whoever queries silver with Athena: this workgroup, this table, silver's events
-# (read only) and the results bucket. Attach it to your user or role.
+# For whoever queries silver and gold with Athena: this workgroup, this database's tables,
+# silver's events and the gold bucket (read only) and the results bucket. Attach it to your
+# user or role.
 resource "aws_iam_policy" "query" {
   name        = "${aws_athena_workgroup.this.name}-query"
-  description = "Query silver_events with Athena in the ${aws_athena_workgroup.this.name} workgroup."
+  description = "Query silver_events and gold's marts with Athena in the ${aws_athena_workgroup.this.name} workgroup."
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -153,6 +193,18 @@ resource "aws_iam_policy" "query" {
         Resource = "${var.silver.arn}/events/*"
       },
       {
+        Sid      = "ListGold"
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = var.gold.arn
+      },
+      {
+        Sid      = "ReadGold"
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = "${var.gold.arn}/*"
+      },
+      {
         Sid      = "ListQueryResults"
         Effect   = "Allow"
         Action   = ["s3:GetBucketLocation", "s3:ListBucket"]
@@ -174,11 +226,12 @@ output "athena" {
     database         = aws_glue_catalog_database.this.name
     workgroup        = aws_athena_workgroup.this.name
     table_location   = aws_glue_catalog_table.silver_events.storage_descriptor[0].location
+    gold_locations   = { for k, t in aws_glue_catalog_table.gold : k => t.storage_descriptor[0].location }
     results_location = aws_athena_workgroup.this.configuration[0].result_configuration[0].output_location
   }
 }
 
 output "query_policy_arn" {
-  description = "IAM policy for querying silver with Athena."
+  description = "IAM policy for querying silver and gold with Athena."
   value       = aws_iam_policy.query.arn
 }

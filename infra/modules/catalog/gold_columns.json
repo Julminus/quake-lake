@@ -1,0 +1,59 @@
+{
+  "dim_province": [
+    {"name": "province_code", "type": "string"},
+    {"name": "province", "type": "string"},
+    {"name": "region", "type": "string"},
+    {"name": "time_zone", "type": "string"},
+    {"name": "utc_offset_hours", "type": "int"},
+    {"name": "reference_points", "type": "bigint"},
+    {"name": "mean_latitude", "type": "double"},
+    {"name": "mean_longitude", "type": "double"}
+  ],
+  "fct_earthquakes": [
+    {"name": "event_id", "type": "string"},
+    {"name": "row_source", "type": "string"},
+    {"name": "origin_time_utc", "type": "timestamp"},
+    {"name": "origin_date_utc", "type": "date"},
+    {"name": "updated_utc", "type": "timestamp"},
+    {"name": "latitude", "type": "double"},
+    {"name": "longitude", "type": "double"},
+    {"name": "depth_km", "type": "double"},
+    {"name": "depth_class", "type": "string"},
+    {"name": "magnitude", "type": "double"},
+    {"name": "mag_type", "type": "string"},
+    {"name": "magnitude_class", "type": "string"},
+    {"name": "place", "type": "string"},
+    {"name": "place_region", "type": "string"},
+    {"name": "place_country_code", "type": "string"},
+    {"name": "in_indonesia", "type": "boolean"},
+    {"name": "province_code", "type": "string"},
+    {"name": "province_km", "type": "double"},
+    {"name": "bmkg_id", "type": "string"},
+    {"name": "bmkg_listed", "type": "boolean"},
+    {"name": "row_hash", "type": "string"}
+  ],
+  "agg_daily_activity": [
+    {"name": "activity_date", "type": "date"},
+    {"name": "earthquakes", "type": "bigint"},
+    {"name": "m5_plus", "type": "bigint"},
+    {"name": "m6_plus", "type": "bigint"},
+    {"name": "shallow", "type": "bigint"},
+    {"name": "max_magnitude", "type": "double"}
+  ],
+  "agg_daily_activity_local": [
+    {"name": "time_zone", "type": "string"},
+    {"name": "activity_date_local", "type": "date"},
+    {"name": "earthquakes", "type": "bigint"},
+    {"name": "m5_plus", "type": "bigint"},
+    {"name": "max_magnitude", "type": "double"}
+  ],
+  "agg_province_magnitude": [
+    {"name": "province_code", "type": "string"},
+    {"name": "magnitude_class", "type": "string"},
+    {"name": "earthquakes", "type": "bigint"},
+    {"name": "max_magnitude", "type": "double"},
+    {"name": "mean_depth_km", "type": "double"},
+    {"name": "first_utc", "type": "timestamp"},
+    {"name": "last_utc", "type": "timestamp"}
+  ]
+}

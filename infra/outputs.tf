@@ -17,7 +17,7 @@ output "ingest" {
 }
 
 output "athena" {
-  description = "Where to query silver: database.silver_events in this workgroup."
+  description = "Where to query: database.silver_events and gold's marts (database.<mart>) in this workgroup."
   value       = module.catalog.athena
 }
 
@@ -32,7 +32,7 @@ output "retention" {
 }
 
 output "policies" {
-  description = "IAM policies to attach: pipeline (build silver), query (Athena over silver)."
+  description = "IAM policies to attach: pipeline (build silver, export gold), query (Athena over both)."
   value = {
     pipeline = aws_iam_policy.pipeline.arn
     query    = module.catalog.query_policy_arn

@@ -92,19 +92,21 @@ def test_cli_puts_every_mart_on_s3(tmp_path, capsys):
     with mock_aws():
         s3 = boto3.client("s3", region_name="us-east-1")
         s3.create_bucket(Bucket="lake")
-        s3.put_object(Bucket="lake", Key="gold/dim_province.parquet", Body=b"last build")
+        s3.put_object(Bucket="lake", Key="gold/dim_province/part-0.parquet", Body=b"last build")
         assert main(["export-gold", "--gold", str(gold), "--out", "s3://lake/gold/"]) == 0
         keys = [o["Key"] for o in s3.list_objects_v2(Bucket="lake")["Contents"]]
-        assert sorted(keys) == sorted(f"gold/{t}.parquet" for t in MARTS)  # nothing else left
+        assert sorted(keys) == sorted(
+            f"gold/{t}/part-0.parquet" for t in MARTS
+        )  # nothing else left
         for i, table in enumerate(MARTS):
-            body = s3.get_object(Bucket="lake", Key=f"gold/{table}.parquet")["Body"].read()
+            body = s3.get_object(Bucket="lake", Key=f"gold/{table}/part-0.parquet")["Body"].read()
             got = tmp_path / f"{table}.parquet"
             got.write_bytes(body)
             assert duckdb.sql(
                 f"SELECT count(*) FROM read_parquet('{got.as_posix()}')"
             ).fetchall() == [(i + 1,)]
     out = capsys.readouterr().out
-    assert "s3://lake/gold/fct_earthquakes.parquet  2 rows" in out
+    assert "s3://lake/gold/fct_earthquakes/part-0.parquet  2 rows" in out
     assert "wrote 5 marts" in out
 
 
@@ -135,9 +137,9 @@ def test_minio_export(tmp_path):
     root = f"s3://lake/test-{uuid.uuid4().hex}/gold"
     assert main(["export-gold", "--gold", str(gold), "--out", root]) == 0
     store = open_storage(root)
-    assert store.list() == sorted(f"{t}.parquet" for t in MARTS)
+    assert store.list() == sorted(f"{t}/part-0.parquet" for t in MARTS)
     for i, table in enumerate(MARTS):
-        assert pq.read_table(io.BytesIO(store.get(f"{table}.parquet"))).num_rows == i + 1
+        assert pq.read_table(io.BytesIO(store.get(f"{table}/part-0.parquet"))).num_rows == i + 1
 
 
 def test_cli_refuses_an_empty_out(tmp_path, capsys, monkeypatch):
@@ -155,7 +157,7 @@ def test_cli_names_the_marts_that_reached_s3_before_a_failure(tmp_path, capsys, 
     real = S3Storage.put
 
     def put(self, key, data):
-        if key.startswith(MARTS[2]):
+        if key == f"{MARTS[2]}/part-0.parquet":
             raise ClientError({"Error": {"Code": "ExpiredToken"}}, "PutObject")
         real(self, key, data)
 
@@ -165,6 +167,6 @@ def test_cli_names_the_marts_that_reached_s3_before_a_failure(tmp_path, capsys, 
         assert main(["export-gold", "--gold", str(gold), "--out", "s3://lake/gold"]) == 1
     out, err = capsys.readouterr()
     assert [line.split()[0] for line in out.splitlines()] == [
-        f"s3://lake/gold/{t}.parquet" for t in MARTS[:2]
+        f"s3://lake/gold/{t}/part-0.parquet" for t in MARTS[:2]
     ]
     assert "ExpiredToken" in err

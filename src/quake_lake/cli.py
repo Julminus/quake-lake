@@ -134,12 +134,15 @@ def _export_gold(args: argparse.Namespace, started: float) -> int:
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 done = export_gold(Path(args.gold), Path(tmp))
                 # One PUT per mart: S3 replaces an object whole, so no temp name is needed.
-                # Printed as each lands: if one fails, the rest on S3 are the last build's.
+                # A folder per mart, since an Athena table reads every file under its
+                # location (infra/modules/catalog). Printed as each lands: if one fails,
+                # it and the rest on S3 are the last build's.
                 # shortcut: one put_object of the whole file, capped at 5 GB; use
                 # upload_file's multipart if a mart ever nears that (fct is 2.3 MB).
                 for x in done:
-                    storage.put(x.path.name, x.path.read_bytes())
-                    print(f"{storage.uri}{x.path.name}  {_count(x.rows, 'row')}", flush=True)
+                    key = f"{x.table}/part-0.parquet"
+                    storage.put(key, x.path.read_bytes())
+                    print(f"{storage.uri}{key}  {_count(x.rows, 'row')}", flush=True)
     except (*ERRORS, duckdb.Error) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

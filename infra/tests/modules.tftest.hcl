@@ -195,6 +195,7 @@ run "the_catalog_reads_silver_and_the_query_policy_is_scoped" {
   variables {
     database     = "test_lake"
     silver       = { bucket = "test-silver", arn = "arn:aws:s3:::test-silver" }
+    gold         = { bucket = "test-gold", arn = "arn:aws:s3:::test-gold" }
     results      = { bucket = "test-results", arn = "arn:aws:s3:::test-results" }
     silver_years = [2015, 2035]
   }
@@ -232,6 +233,26 @@ run "the_catalog_reads_silver_and_the_query_policy_is_scoped" {
       "projection.month.digits" = "2"
     }
     error_message = "Partition projection must cover silver_years and every zero-padded month."
+  }
+  assert {
+    condition = { for k, t in aws_glue_catalog_table.gold : k => t.storage_descriptor[0].location } == {
+      dim_province             = "s3://test-gold/dim_province/"
+      fct_earthquakes          = "s3://test-gold/fct_earthquakes/"
+      agg_daily_activity       = "s3://test-gold/agg_daily_activity/"
+      agg_daily_activity_local = "s3://test-gold/agg_daily_activity_local/"
+      agg_province_magnitude   = "s3://test-gold/agg_province_magnitude/"
+    }
+    error_message = "One table per gold mart, each over its own folder in the gold bucket."
+  }
+  assert {
+    condition = alltrue([for t in aws_glue_catalog_table.gold : (
+      t.parameters.classification == "parquet"
+      && t.storage_descriptor[0].ser_de_info[0].serialization_library == "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+      && t.storage_descriptor[0].input_format == "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+      && length(t.partition_keys) == 0
+      && length(t.storage_descriptor[0].columns) > 0
+    )])
+    error_message = "Gold's marts are unpartitioned Parquet, each with its columns."
   }
   assert {
     condition = (
@@ -272,6 +293,8 @@ run "the_catalog_reads_silver_and_the_query_policy_is_scoped" {
         Condition = { StringLike = { "s3:prefix" = ["events/*"] } }
       },
       { Sid = "ReadSilverEvents", Effect = "Allow", Action = "s3:GetObject", Resource = "arn:aws:s3:::test-silver/events/*" },
+      { Sid = "ListGold", Effect = "Allow", Action = "s3:ListBucket", Resource = "arn:aws:s3:::test-gold" },
+      { Sid = "ReadGold", Effect = "Allow", Action = "s3:GetObject", Resource = "arn:aws:s3:::test-gold/*" },
       {
         Sid      = "ListQueryResults"
         Effect   = "Allow"
@@ -285,7 +308,7 @@ run "the_catalog_reads_silver_and_the_query_policy_is_scoped" {
         Resource = "arn:aws:s3:::test-results/*"
       },
     ]
-    error_message = "The query policy reaches this workgroup, this database, silver's events (read only) and the results bucket, nothing else."
+    error_message = "The query policy reaches this workgroup, this database, silver's events and gold (read only) and the results bucket, nothing else."
   }
 }
 
@@ -302,8 +325,9 @@ run "the_whole_configuration" {
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
         Resource = "${module.silver.arn}/*"
       },
+      { Sid = "WriteGold", Effect = "Allow", Action = "s3:PutObject", Resource = "${module.gold.arn}/*" },
     ]
-    error_message = "The pipeline may read bronze and rewrite silver, nothing else."
+    error_message = "The pipeline may read bronze, rewrite silver and put gold's marts, nothing else."
   }
   assert {
     condition = output.retention == {
@@ -325,8 +349,9 @@ run "the_whole_configuration" {
     condition = (
       output.athena.table_location == "s3://${module.silver.bucket}/events/"
       && output.athena.results_location == "s3://${module.athena_results.bucket}/"
+      && output.athena.gold_locations.fct_earthquakes == "s3://${module.gold.bucket}/fct_earthquakes/"
     )
-    error_message = "Athena reads silver and writes its results to the results bucket."
+    error_message = "Athena reads silver and gold and writes its results to the results bucket."
   }
   assert {
     condition     = output.ingest.function.retries == 2

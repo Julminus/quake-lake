@@ -9,11 +9,14 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import duckdb
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from dbt.cli.main import dbtRunner
 
 from conftest import fixture
 from quake_lake import dashboard
+from quake_lake.export import MARTS
 from quake_lake.silver import build_silver
 from quake_lake.storage import LocalStorage
 from test_silver import T0, bmkg, feature, gempa, usgs
@@ -22,6 +25,16 @@ ROOT = Path(__file__).parent.parent
 PROJECT = ROOT / "transform"
 PALU_KEY = "source=usgs/ingest_date=2026-11-20/20180928T000000Z_20180929T000000Z.json"
 USGS_KEY = "source=usgs/ingest_date=2026-11-20/20261101T000000Z_20261120T000000Z.json"
+# How Athena (Glue) names each Parquet type the export writes.
+GLUE_TYPES = {
+    pa.string(): "string",
+    pa.int32(): "int",
+    pa.int64(): "bigint",
+    pa.float64(): "double",
+    pa.bool_(): "boolean",
+    pa.date32(): "date",
+    pa.timestamp("us"): "timestamp",
+}
 
 
 @pytest.fixture
@@ -175,6 +188,15 @@ def test_gold_builds_from_the_recorded_feeds(lake):
             " from agg_daily_activity group by 1",
         )
     )
+    # Athena's tables over the exported marts (infra/modules/catalog/gold_columns.json) must
+    # list each mart's columns in order, with the Glue type of what the export writes.
+    glue = json.loads((ROOT / "infra/modules/catalog/gold_columns.json").read_text("utf-8"))
+    assert list(glue) == list(MARTS)
+    for mart in MARTS:
+        file = (lake / f"{mart}.parquet").as_posix()
+        query(lake, f"copy (select * from {mart} limit 0) to '{file}' (format parquet)")
+        written = [{"name": f.name, "type": GLUE_TYPES[f.type]} for f in pq.read_schema(file)]
+        assert glue[mart] == written, mart
 
 
 def test_a_usgs_region_missing_from_the_seed_warns(lake):

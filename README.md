@@ -223,11 +223,12 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Terraform (planned, not applied)
 
-- **`make plan` plans 33 resources with no AWS account** (2 to 3 s once initialised): four
+- **`make plan` plans 38 resources with no AWS account** (2 to 3 s once initialised): four
   buckets with their access blocks, TLS-only policies and lifecycle rules, the ingest
   Lambda with its role, log group, retry setting and two EventBridge schedules, a Glue
-  database and table, an Athena workgroup and two IAM policies
-  ([the plan](docs/results/plan-s11.txt)). The plan is byte-identical from Windows and from
+  database with silver's table and one per gold mart (the five added 2026-12-12), an Athena
+  workgroup and two IAM policies ([the plan](docs/results/plan-s11.txt), from S11, before
+  the gold tables: 33). The plan is byte-identical from Windows and from
   Linux, down to the hash of the Lambda's 24,956-byte zip.
 - **About 3 cents a month as deployed** ($0.026 in the first month, $0.028 in the twelfth),
   from AWS's own price list for Singapore with no free tier applied. A daily silver rebuild
@@ -249,15 +250,15 @@ dashboard joined the stack on 2026-12-12, so without its container):
   provider, which check what the modules build: public access blocked and plain HTTP denied
   on every bucket, the lifecycle rules and which buckets keep old versions, every IAM policy
   compared whole (an ingest role that can only put objects into bronze and write its own
-  logs, a pipeline policy that reads bronze and rewrites silver, a query policy limited to
-  silver's events and the results bucket), each schedule's rule, event and permission, the
-  memory, timeout and retries, the Glue table's location, format, partition types and
-  projection, and the wiring between modules (the Lambda writes bronze, Athena reads silver
-  and writes results). To see that the checks have teeth, `scripts/mutate_infra.py` plants
+  logs, a pipeline policy that reads bronze, rewrites silver and puts gold's marts, a query
+  policy limited to silver's events, the gold bucket (read only) and the results bucket),
+  each schedule's rule, event and permission, the memory, timeout and retries, the Glue
+  tables' locations, format, partition types and projection, and the wiring between modules
+  (the Lambda writes bronze, Athena reads silver and gold and writes results). To see that the checks have teeth, `scripts/mutate_infra.py` plants
   48 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
   condition, an hourly schedule made daily, ...): 47 fail a test; the one left is the
   projection's year range, a setting
-  ([`mutations-s11.txt`](docs/results/mutations-s11.txt)). Two reviews got there: the first
+  ([`mutations-s11.txt`](docs/results/mutations-s11.txt); from S11, before the gold tables). Two reviews got there: the first
   version of the tests let 13 of 14 of a reviewer's mutations through, the second missed the
   root's wiring. CI runs all of it, plus the plan, on every push to `main` and every pull
   request; `make infra-check` locally (7 to 8.5 s).
@@ -271,7 +272,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
   dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers
-  from the Terraform). 15 test the dashboard, 13 of them by running it headless with
+  from the Terraform); the gold tables' columns are checked against what the export writes in
+  the dbt test that builds gold from the recorded feeds. 15 test the dashboard, 13 of them by running it headless with
   Streamlit's `AppTest` on a small gold: the filters, read back from the metrics, the
   table, the map's points (one exactly: position, radius, colour, tooltip) and both charts'
   data; a one-year gold; events with no magnitude, no province or no place; a rebuilt,
@@ -403,10 +405,12 @@ a mart's Parquet open makes the export fail, leaving the old file); the DAG runs
 in `fct_earthquakes`, 2.3 MB), and every file read back equal to its table, rows and column
 types. They are for readers that can't share the DuckDB file with the `gold` task (see the
 dashboard's file lock below), and the shape Athena or BigQuery would load. With
-`--out s3://bucket/prefix` (added 2026-12-12) the same files go to S3 or MinIO instead, one
-`PutObject` per mart (S3 replaces an object whole, so no temp name is needed); checked on the
-local MinIO with the 2026-11-21 gold: 0.3 s, and every mart read back through DuckDB's
-httpfs equal to its table, rows and column types. CI puts small marts on its MinIO and
+`--out s3://bucket/prefix` (added 2026-12-12) the same files go to S3 or MinIO instead, as
+`<prefix>/<mart>/part-0.parquet`, a folder per mart because an Athena table reads every file
+under its location (the Glue tables in `infra/` read these folders). One `PutObject` per mart
+(S3 replaces an object whole, so no temp name is needed); checked on the local MinIO with the
+2026-11-21 gold: 0.3 s, and every mart read back through DuckDB's httpfs equal to its table,
+rows and column types (that check wrote `<mart>.parquet`, the layout before the folders). CI puts small marts on its MinIO and
 checks their row counts (`test_minio_export`). Each mart is printed as it lands; if a put
 fails, that mart and the ones after it are still the last build's on S3 (or missing, on a
 first export), so re-run the export. The DAG
@@ -458,8 +462,8 @@ flowchart LR
 - **[`infra/`](infra/)** is the AWS version, in Terraform (planned, never applied): the
   Lambda handler polls BMKG every hour and USGS every day into a bronze bucket; silver is
   built from bronze by `quake-lake silver` with AWS credentials (the Airflow stack is wired
-  to MinIO today); Athena queries
-  silver through a Glue table. Three small modules (`bucket`, `ingest`, `catalog`) and a
+  to MinIO today); `quake-lake export-gold --out s3://<gold bucket>` puts gold's marts in the
+  gold bucket; Athena queries silver and the five marts through Glue tables. Three small modules (`bucket`, `ingest`, `catalog`) and a
   root that wires them, with offline tests in `infra/tests/`:
 
 ```mermaid
@@ -473,7 +477,9 @@ flowchart LR
     GT["Glue table silver_events<br/>partition projection"] -.->|describes| SV
     AT["Athena workgroup<br/>1 GB scan cutoff"] --> GT
     AT --> RS[("S3 query results<br/>expire after 7 days")]
-    GB[("S3 gold<br/>reserved")]
+    EX["quake-lake export-gold<br/>(CLI, pipeline policy)"] -->|"PutObject"| GB[("S3 gold<br/>one folder per mart")]
+    GG["Glue tables, one per gold mart"] -.->|describes| GB
+    AT --> GG
 ```
 
 ## Quickstart
@@ -520,7 +526,7 @@ is created. The first run downloads the AWS provider (about 800 MB unpacked, in
 
 ```bash
 make infra-check   # fmt, validate, tflint, terraform test (mocked AWS provider)
-make plan          # terraform plan of all 33 resources, with no credentials
+make plan          # terraform plan of all 38 resources, with no credentials
 ```
 
 With an AWS account, `terraform -chdir=infra plan` plans against it with your usual AWS
@@ -923,15 +929,15 @@ AI agents. The results that most need a person:
   the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
 - **AWS, later:** an apply (then measured: the Lambda's real duration
-  and memory, a month's bill); a remote state backend; the gold marts in the gold bucket
-  (`export-gold --out s3://...` writes them; the pipeline policy doesn't grant that bucket
-  yet), with Glue tables for Athena; dbt reading silver on S3 (its `minio` target
+  and memory, a month's bill; an Athena query on the gold tables); a remote state backend;
+  the export of gold's marts run on a schedule (it's a CLI command today); dbt reading silver
+  on S3 (its `minio` target
   is MinIO-only); an alarm with a notification on the function's errors.
 - **Airflow, later:** a Slack or email notifier on the deadline alert and on failures; a
   whole-DAG test with `airflow dags test` once apache/airflow#73428 is fixed (its manual run
   would fetch BMKG and USGS live, so CI would need them pointed at recorded responses).
-- **Gold, later:** Glue tables over the exported marts for Athena. (Done: local days per
-  time zone, 2026-12-11; the marts as Parquet, locally and to S3 or MinIO, 2026-12-12.)
+- **Gold, later:** nothing open. (Done: local days per time zone, 2026-12-11; the marts as
+  Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
 - **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3;
   province polygons.
 

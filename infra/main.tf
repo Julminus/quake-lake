@@ -1,6 +1,6 @@
 # quake-lake on AWS: the ingest Lambda writes bronze on a schedule; silver is built
-# from bronze by the CLI (or the Airflow stack) with the pipeline policy below; Athena
-# queries silver through the Glue table. Plan only: see the README.
+# from bronze, and gold's marts exported, by the CLI with the pipeline policy below;
+# Athena queries both through Glue tables. Plan only: see the README.
 
 module "bronze" {
   source      = "./modules/bucket"
@@ -15,8 +15,7 @@ module "silver" {
   name_prefix = "${var.name}-silver-"
 }
 
-# For the gold marts as Parquet (`quake-lake export-gold --out s3://...`); the pipeline
-# policy below doesn't grant it yet (README, What's next).
+# Gold's marts as Parquet, <mart>/part-0.parquet (`quake-lake export-gold --out s3://<bucket>`).
 module "gold" {
   source      = "./modules/bucket"
   name_prefix = "${var.name}-gold-"
@@ -52,6 +51,7 @@ module "catalog" {
   source   = "./modules/catalog"
   database = replace(var.name, "-", "_")
   silver   = module.silver
+  gold     = module.gold
   results  = module.athena_results
   # shortcut: Athena only sees these years of silver; widen it before backfilling earlier
   # or before 2035. AWS advises against projection when over half the projected
@@ -60,11 +60,12 @@ module "catalog" {
   silver_years = [2015, 2035]
 }
 
-# For whoever builds silver (`quake-lake silver` with AWS credentials): read bronze,
-# rewrite silver. Attach it to that user or role.
+# For whoever builds silver and exports gold (`quake-lake silver`, `quake-lake export-gold
+# --out s3://<gold>`, with AWS credentials): read bronze, rewrite silver, write gold's
+# marts. Attach it to that user or role.
 resource "aws_iam_policy" "pipeline" {
   name        = "${var.name}-pipeline"
-  description = "Build quake-lake's silver from bronze."
+  description = "Build quake-lake's silver from bronze and export gold's marts."
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -85,6 +86,12 @@ resource "aws_iam_policy" "pipeline" {
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
         Resource = "${module.silver.arn}/*"
+      },
+      {
+        Sid      = "WriteGold"
+        Effect   = "Allow"
+        Action   = "s3:PutObject"
+        Resource = "${module.gold.arn}/*"
       },
     ]
   })
