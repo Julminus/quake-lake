@@ -129,6 +129,13 @@ def test_gold_builds_from_the_recorded_feeds(lake):
         lake,
         "select time_zone, utc_offset_hours, count(*) from dim_province group by all order by 2",
     ) == [("WIB", 7, 18), ("WITA", 8, 12), ("WIT", 9, 8)]
+    # The zones themselves, written out (the recount below checks the mart against the same
+    # seed, so it can't catch a province on the wrong clock).
+    zones = dict(query(lake, "select province_code, time_zone from dim_province"))
+    wita = ["BA", "NB", "NT", "KS", "KI", "KU", "SN", "SR", "ST", "SG", "GO", "SA"]
+    wit = ["MA", "MU", "PA", "PB", "PD", "PE", "PS", "PT"]
+    assert {c for c, z in zones.items() if z == "WITA"} == {f"ID-{c}" for c in wita}
+    assert {c for c, z in zones.items() if z == "WIT"} == {f"ID-{c}" for c in wit}
     # Local days: each earthquake on its nearest province's clock, recounted here from the fact.
     local = collections.Counter(
         (tz, (t + timedelta(hours=off)).date())
