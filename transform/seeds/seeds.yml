@@ -12,6 +12,13 @@ seeds:
           - accepted_values:
               arguments:
                 values: [Sumatera, Jawa, Kalimantan, Sulawesi, Nusa Tenggara, Maluku, Papua]
+      - name: time_zone
+        description: The province's clock, by Keppres No. 41/1987 (WIB, WITA, WIT).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [WIB, WITA, WIT]
 
   - name: usgs_place_regions
     description: >

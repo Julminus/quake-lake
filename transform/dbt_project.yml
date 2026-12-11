@@ -20,6 +20,9 @@ models:
 
 seeds:
   quake_lake:
+    # Rebuilt on every run: they're a few dozen rows, and a seed whose columns change
+    # (province_regions gained time_zone) would otherwise fail on an existing gold.
+    +full_refresh: true
     usgs_place_regions:
       # Text, whatever the codes look like (agate would read a code such as NO as a boolean).
       +column_types:

@@ -70,12 +70,44 @@ models:
       - name: region
         description: Empty if the province is missing from seeds/province_regions.csv.
         data_tests: [not_null]
+      - name: utc_offset_hours
+        description: 7, 8 or 9, from the seed's time_zone (WIB, WITA, WIT).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [7, 8, 9]
+                quote: false
 
   - name: agg_daily_activity
     description: Indonesian earthquakes per UTC day, every day from the first to the last.
     columns:
       - name: activity_date
         data_tests: [unique, not_null]
+      - name: earthquakes
+        data_tests:
+          - not_null
+          - accepted_range:
+              arguments: {min_value: 0}
+
+  - name: agg_daily_activity_local
+    description: >
+      Indonesian earthquakes per local calendar day in each of Indonesia's three time zones
+      (each earthquake on the clock of its nearest province), every day from the first to the
+      last, so a quiet day is a 0.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "time_zone || '/' || activity_date_local"
+    columns:
+      - name: time_zone
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [WIB, WITA, WIT]
+      - name: activity_date_local
+        data_tests: [not_null]
       - name: earthquakes
         data_tests:
           - not_null
