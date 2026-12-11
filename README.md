@@ -400,8 +400,7 @@ a mart's Parquet open makes the export fail, leaving the old file); the DAG runs
 `export_gold` after `gold`. On the 2026-11-21 gold it took 0.1 s for all five (26,781 rows
 in `fct_earthquakes`, 2.3 MB), and every file read back equal to its table, rows and column
 types. They are for readers that can't share the DuckDB file with the `gold` task (see the
-dashboard's file lock below), and the shape Athena would load (BigQuery would read the
-timestamps, written without a time zone, as DATETIME).
+dashboard's file lock below), and the shape Athena or BigQuery would load.
 
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
   http://127.0.0.1:8501. It reads `fct_earthquakes` joined to `dim_province` from `$GOLD_DB`
@@ -898,8 +897,7 @@ AI agents. The results that most need a person:
   a copy the DAG writes after each build, or the marts as Parquet, which `export_gold` now
   writes after each build.
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
-  the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12; its timestamps
-  would need a time zone to load as TIMESTAMP), loaded with `bq load
+  the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
 - **AWS, later:** an apply (then measured: the Lambda's real duration
   and memory, a month's bill); a remote state backend; the gold marts as Parquet in the

@@ -44,6 +44,8 @@ def export_gold(gold: Path, out: Path) -> list[Exported]:
             # Unique per call, as in LocalStorage.put: two overlapping exports never share a
             # temp file. shortcut: on Windows an open reader of a mart makes os.replace fail
             # (it raises; the old file stays); fine until something on Windows reads them live.
+            # shortcut: a task killed mid-COPY (no `finally`) leaves its .tmp behind for good;
+            # sweep them at the start once that happens in practice.
             tmp = out / f".{table}.parquet.{uuid.uuid4().hex[:8]}.tmp"
             try:
                 # Table names are the constants above; the path is bound as a parameter.
