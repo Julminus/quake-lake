@@ -5,6 +5,8 @@
 with earthquakes as (
     select
         p.time_zone,
+        -- origin_time_utc is a plain TIMESTAMP in UTC, so ::date doesn't depend on the session's
+        -- TimeZone (it would for a TIMESTAMPTZ: DuckDB's default here is Asia/Jakarta).
         (e.origin_time_utc + to_hours(p.utc_offset_hours))::date as activity_date_local,
         e.event_id,
         e.magnitude
