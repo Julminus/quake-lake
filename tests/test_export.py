@@ -174,7 +174,7 @@ def test_cli_names_the_marts_that_reached_s3_before_a_failure(tmp_path, capsys, 
 
 
 def test_an_export_to_a_bucket_root_is_where_the_glue_tables_read(tmp_path):
-    # infra/modules/catalog: each table's location is s3://<gold>/<mart>/.
+    # The CLI side; infra/tests/modules.tftest.hcl pins the Glue side (s3://<gold>/<mart>/).
     glue = json.loads((ROOT / "infra/modules/catalog/gold_columns.json").read_text("utf-8"))
     gold = tmp_path / "gold.duckdb"
     make_gold(gold)
