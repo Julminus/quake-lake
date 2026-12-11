@@ -263,12 +263,12 @@ From empty volumes, with the images built (`scripts/measure_airflow.py`):
 
 ### Tests
 
-- **228 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 212 of them run, in about
+- **230 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 214 of them run, in about
   19 s (one run on 2026-12-12; 29 s with coverage); the other 16 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 2 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run dbt (about 8 s), and one of those also checks the
-  dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
+  dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers
   from the Terraform). 12 test the dashboard, 10 of them by running it headless with
   Streamlit's `AppTest` on a small gold: the filters, read back from the metrics, the
@@ -394,11 +394,14 @@ draws the lineage:
 (`--gold`, default `$GOLD_DB`, else `lake/gold.duckdb`; `--out`, default `lake/gold_parquet`),
 which opens gold read-only and writes each of the five marts to
 `lake/gold_parquet/<mart>.parquet` (DuckDB's `COPY ... TO`), each written beside its final
-name and renamed over it, so a reader never sees half a file; the DAG runs it as
+name and renamed over it, so a reader never sees half a file (the five are replaced one at a
+time, so a reader joining two may briefly get one from each build; on Windows, a program holding
+a mart's Parquet open makes the export fail, leaving the old file); the DAG runs it as
 `export_gold` after `gold`. On the 2026-11-21 gold it took 0.1 s for all five (26,781 rows
 in `fct_earthquakes`, 2.3 MB), and every file read back equal to its table, rows and column
 types. They are for readers that can't share the DuckDB file with the `gold` task (see the
-dashboard's file lock below), and the shape Athena or BigQuery would load.
+dashboard's file lock below), and the shape Athena would load (BigQuery would read the
+timestamps, written without a time zone, as DATETIME).
 
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
   http://127.0.0.1:8501. It reads `fct_earthquakes` joined to `dim_province` from `$GOLD_DB`
@@ -718,8 +721,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   ([`backfill-overlap-s10.log`](docs/results/backfill-overlap-s10.log)). With
   `--max-active-runs 1` the backfill's runs queue, but they can still overlap a scheduled,
   catch-up or manual run, so start a backfill when no other run is queued or running, early
-  enough to end before 00:00 UTC (about 10 s a day); a one-slot pool on silver, gold and
-  freshness is the fix if that's not enough. Airflow refuses a second backfill of the DAG
+  enough to end before 00:00 UTC (about 10 s a day); a one-slot pool on silver, gold,
+  freshness and export_gold is the fix if that's not enough. Airflow refuses a second backfill of the DAG
   until the first is marked complete.
 - **The data-quality checks are dbt's, in two places.** `dbt build` runs the 51 data tests
   between the models, so a failing test stops the marts downstream of it from being
@@ -895,7 +898,8 @@ AI agents. The results that most need a person:
   a copy the DAG writes after each build, or the marts as Parquet, which `export_gold` now
   writes after each build.
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
-  the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
+  the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12; its timestamps
+  would need a time zone to load as TIMESTAMP), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
 - **AWS, later:** an apply (then measured: the Lambda's real duration
   and memory, a month's bill); a remote state backend; the gold marts as Parquet in the

@@ -13,6 +13,8 @@ SILVER_URI); gold is /app/lake/gold.duckdb.
   stops the marts downstream of it from being replaced.
 - freshness (`dbt source freshness`, latest run only) fails when silver's newest event is
   7 days old: ingestion has stopped.
+- export_gold writes the marts as Parquet next to gold.duckdb (/app/lake/gold_parquet) once
+  gold has succeeded.
 """
 
 from __future__ import annotations

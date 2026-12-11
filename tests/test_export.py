@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import duckdb
+import pytest
 
 from quake_lake.cli import main
 from quake_lake.export import MARTS, export_gold
@@ -58,3 +59,27 @@ def test_cli_prints_each_mart(tmp_path, capsys):
 def test_cli_without_gold_is_a_message_not_a_traceback(tmp_path, capsys):
     assert main(["export-gold", "--gold", str(tmp_path / "none.duckdb")]) == 1
     assert "no gold at" in capsys.readouterr().err
+
+
+def test_a_failed_rename_keeps_the_old_file_and_cleans_up(tmp_path, monkeypatch):
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    out = tmp_path / "out"
+    export_gold(gold, out)
+    before = (out / "dim_province.parquet").read_bytes()
+
+    def refuse(src, dst):
+        raise PermissionError("held open by a reader")
+
+    monkeypatch.setattr("quake_lake.export.os.replace", refuse)
+    with pytest.raises(PermissionError):
+        export_gold(gold, out)
+    assert (out / "dim_province.parquet").read_bytes() == before
+    assert not list(out.glob("*.tmp"))
+
+
+def test_cli_refuses_an_s3_out(tmp_path, capsys):
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    assert main(["export-gold", "--gold", str(gold), "--out", "s3://lake/gold"]) == 1
+    assert "--out is a local folder" in capsys.readouterr().err
