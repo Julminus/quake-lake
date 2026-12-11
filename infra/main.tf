@@ -15,7 +15,8 @@ module "silver" {
   name_prefix = "${var.name}-silver-"
 }
 
-# Reserved for the gold marts as Parquet, which nothing writes yet (README, What's next).
+# For the gold marts as Parquet (`quake-lake export-gold --out s3://...`); the pipeline
+# policy below doesn't grant it yet (README, What's next).
 module "gold" {
   source      = "./modules/bucket"
   name_prefix = "${var.name}-gold-"

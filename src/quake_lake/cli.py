@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
@@ -121,16 +122,23 @@ def _export_gold(args: argparse.Namespace, started: float) -> int:
 
     from quake_lake.export import export_gold
 
-    if "://" in args.out:
-        print("error: --out is a local folder; writing to S3 isn't supported yet", file=sys.stderr)
-        return 1
     try:
-        done = export_gold(Path(args.gold), Path(args.out))
-    except (OSError, duckdb.Error) as e:
+        if "://" not in args.out:
+            done = export_gold(Path(args.gold), Path(args.out))
+            written = [(x.path.as_posix(), x.rows) for x in done]
+        else:
+            storage = open_storage(args.out)  # s3://bucket[/prefix]; refuses any other scheme
+            with tempfile.TemporaryDirectory() as tmp:
+                done = export_gold(Path(args.gold), Path(tmp))
+                # One PUT per mart: S3 replaces an object whole, so no temp name is needed.
+                for x in done:
+                    storage.put(x.path.name, x.path.read_bytes())
+            written = [(storage.uri + x.path.name, x.rows) for x in done]
+    except (*ERRORS, duckdb.Error) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    for x in done:
-        print(f"{x.path.as_posix()}  {_count(x.rows, 'row')}")
+    for where, rows in written:
+        print(f"{where}  {_count(rows, 'row')}")
     print(f"wrote {_count(len(done), 'mart')} in {time.perf_counter() - started:.1f} s")
     return 0
 
@@ -182,7 +190,7 @@ def _parser() -> argparse.ArgumentParser:
         "export-gold",
         help="write gold's marts as Parquet, one file per mart",
         description="Reads the DuckDB file dbt builds (read-only) and writes <mart>.parquet "
-        "for every mart, each renamed into place when complete.",
+        "for every mart, each renamed into place when complete (on S3, one PutObject each).",
     )
     export.add_argument(
         "--gold",
@@ -190,7 +198,9 @@ def _parser() -> argparse.ArgumentParser:
         help="gold DuckDB file (default: $GOLD_DB, else %(default)s)",
     )
     export.add_argument(
-        "--out", default=DEFAULT_GOLD_PARQUET, help="local output folder (default: %(default)s)"
+        "--out",
+        default=DEFAULT_GOLD_PARQUET,
+        help="a folder or s3://bucket/prefix (default: %(default)s)",
     )
     return parser
 

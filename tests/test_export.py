@@ -1,10 +1,17 @@
+import io
+import os
+import uuid
 from pathlib import Path
 
+import boto3
 import duckdb
+import pyarrow.parquet as pq
 import pytest
+from moto import mock_aws
 
 from quake_lake.cli import main
 from quake_lake.export import MARTS, export_gold
+from quake_lake.storage import open_storage
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,8 +85,55 @@ def test_a_failed_rename_keeps_the_old_file_and_cleans_up(tmp_path, monkeypatch)
     assert not list(out.glob("*.tmp"))
 
 
-def test_cli_refuses_an_s3_out(tmp_path, capsys):
+def test_cli_puts_every_mart_on_s3(tmp_path, capsys):
     gold = tmp_path / "gold.duckdb"
     make_gold(gold)
-    assert main(["export-gold", "--gold", str(gold), "--out", "s3://lake/gold"]) == 1
-    assert "--out is a local folder" in capsys.readouterr().err
+    with mock_aws():
+        s3 = boto3.client("s3", region_name="us-east-1")
+        s3.create_bucket(Bucket="lake")
+        s3.put_object(Bucket="lake", Key="gold/dim_province.parquet", Body=b"last build")
+        assert main(["export-gold", "--gold", str(gold), "--out", "s3://lake/gold/"]) == 0
+        keys = [o["Key"] for o in s3.list_objects_v2(Bucket="lake")["Contents"]]
+        assert sorted(keys) == sorted(f"gold/{t}.parquet" for t in MARTS)  # nothing else left
+        for i, table in enumerate(MARTS):
+            body = s3.get_object(Bucket="lake", Key=f"gold/{table}.parquet")["Body"].read()
+            got = tmp_path / f"{table}.parquet"
+            got.write_bytes(body)
+            assert duckdb.sql(
+                f"SELECT count(*) FROM read_parquet('{got.as_posix()}')"
+            ).fetchall() == [(i + 1,)]
+    out = capsys.readouterr().out
+    assert "s3://lake/gold/fct_earthquakes.parquet  2 rows" in out
+    assert "wrote 5 marts" in out
+
+
+def test_cli_reports_a_missing_bucket(tmp_path, capsys):
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    with mock_aws():
+        assert main(["export-gold", "--gold", str(gold), "--out", "s3://no-such-bucket/gold"]) == 1
+    assert "NoSuchBucket" in capsys.readouterr().err
+
+
+def test_cli_refuses_another_scheme(tmp_path, capsys):
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    assert main(["export-gold", "--gold", str(gold), "--out", "gs://lake/gold"]) == 1
+    assert "unsupported storage URI" in capsys.readouterr().err
+    assert not (tmp_path / "gs:").exists()
+
+
+@pytest.mark.minio
+@pytest.mark.skipif(
+    not os.environ.get("QUAKE_LAKE_MINIO"), reason="set QUAKE_LAKE_MINIO=1 with MinIO up"
+)
+def test_minio_export(tmp_path):
+    """The marts on a real MinIO (``make minio``), read back with pyarrow."""
+    gold = tmp_path / "gold.duckdb"
+    make_gold(gold)
+    root = f"s3://lake/test-{uuid.uuid4().hex}/gold"
+    assert main(["export-gold", "--gold", str(gold), "--out", root]) == 0
+    store = open_storage(root)
+    assert store.list() == sorted(f"{t}.parquet" for t in MARTS)
+    for i, table in enumerate(MARTS):
+        assert pq.read_table(io.BytesIO(store.get(f"{table}.parquet"))).num_rows == i + 1

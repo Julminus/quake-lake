@@ -264,10 +264,10 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **233 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 217 of them run, in about
-  19 s (one run on 2026-12-12; 29 s with coverage); the other 16 are the 13 that test the
-  Airflow DAG and need Airflow, which CI runs inside its image, 2 that need MinIO
+- **236 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 219 of them run, in about
+  19 s (one run on 2026-12-12; 31 s with coverage); the other 17 are the 13 that test the
+  Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
   dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers
@@ -402,7 +402,12 @@ a mart's Parquet open makes the export fail, leaving the old file); the DAG runs
 `export_gold` after `gold`. On the 2026-11-21 gold it took 0.1 s for all five (26,781 rows
 in `fct_earthquakes`, 2.3 MB), and every file read back equal to its table, rows and column
 types. They are for readers that can't share the DuckDB file with the `gold` task (see the
-dashboard's file lock below), and the shape Athena or BigQuery would load.
+dashboard's file lock below), and the shape Athena or BigQuery would load. With
+`--out s3://bucket/prefix` (added 2026-12-12) the same files go to S3 or MinIO instead, one
+`PutObject` per mart (S3 replaces an object whole, so no temp name is needed); checked on the
+local MinIO with the 2026-11-21 gold: 0.3 s, and every mart read back through DuckDB's
+httpfs equal to its table, rows and column types. CI does the same with small marts
+(`test_minio_export`). The DAG still exports to the gold volume, where the dashboard reads.
 
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
   http://127.0.0.1:8501. It reads `fct_earthquakes` joined to `dim_province` from `$GOLD_DB`
@@ -767,7 +772,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   into the image at build time, and passes the CLI's MinIO variables as a DuckDB S3
   secret, so the same models read `s3://lake/silver/...` in place. `gold.duckdb` lives on
   a Docker volume next to the scheduler, since DuckDB writes a local file; since
-  2026-12-12 the DAG also writes the marts as Parquet beside it (`export_gold`), not yet to S3.
+  2026-12-12 the DAG also writes the marts as Parquet beside it (`export_gold`), to the
+  volume, not to MinIO (`export-gold --out s3://...` can; the dashboard reads the volume).
 - **No login, 127.0.0.1 only.** The UI and API run with Airflow's simple auth manager in
   "everyone is an admin" mode, and like MinIO's ports they bind to the loopback address.
   The Postgres password and the API token secret are local defaults (the secret can be set
@@ -914,14 +920,15 @@ AI agents. The results that most need a person:
   the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
 - **AWS, later:** an apply (then measured: the Lambda's real duration
-  and memory, a month's bill); a remote state backend; the gold marts as Parquet in the
-  gold bucket, with Glue tables for Athena; dbt reading silver on S3 (its `minio` target
+  and memory, a month's bill); a remote state backend; the gold marts in the gold bucket
+  (`export-gold --out s3://...` writes them; the pipeline policy doesn't grant that bucket
+  yet), with Glue tables for Athena; dbt reading silver on S3 (its `minio` target
   is MinIO-only); an alarm with a notification on the function's errors.
 - **Airflow, later:** a Slack or email notifier on the deadline alert and on failures; a
   whole-DAG test with `airflow dags test` once apache/airflow#73428 is fixed (its manual run
   would fetch BMKG and USGS live, so CI would need them pointed at recorded responses).
-- **Gold, later:** `export-gold` writing to S3 (it writes locally now), with Glue tables for
-  Athena. (Done: local days per time zone, 2026-12-11; the marts as local Parquet, 2026-12-12.)
+- **Gold, later:** Glue tables over the exported marts for Athena. (Done: local days per
+  time zone, 2026-12-11; the marts as Parquet, locally and to S3 or MinIO, 2026-12-12.)
 - **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3;
   province polygons.
 
