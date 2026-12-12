@@ -97,6 +97,7 @@ def test_each_object_is_logged_although_lambdas_root_logger_is_at_warning(net, b
         {"days": True},
         {"days": 1.5},
         {"days": 36501},
+        {"days": 5000},  # back before 2015: the whole catalogue, over USGS's limit
         {"sources": "usgs"},
         {"sources": []},
         {"sources": ["usgs", "emsc"]},

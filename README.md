@@ -298,8 +298,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **244 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 227 of them run, in about
+- **245 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 228 of them run, in about
   19 s (one run on 2026-12-12; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
@@ -777,7 +777,9 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   run isn't refilled), and since each run fetches what USGS changed from 7 days before its
   date on, a USGS gap of any length closes run by run (BMKG events that scrolled off its
   feeds meanwhile are
-  gone). Airflow's own backfill (`docker compose run --rm airflow-cli backfill create
+  gone). The cost is bronze: a catch-up run for an old date gets every change from a week
+  before that date up to now, not one week's worth, so a long gap writes many large, mostly
+  repeated objects, and silver re-reads all of bronze on each run (slower, still correct). Airflow's own backfill (`docker compose run --rm airflow-cli backfill create
   --dag-id quake_lake --from-date ... --to-date ... --max-active-runs 1`) runs any past
   days the same way, measured above; `--max-active-runs 1` matters, see the next point.
   To redo a day that has a run, clear that run; a run triggered for a
