@@ -89,38 +89,25 @@ def utc(text: str | None) -> datetime | None:
 
 
 @pytest.mark.parametrize(
-    ("logical_date", "run_after", "since", "until"),
+    ("logical_date", "run_after", "until"),
     [
         # A scheduled (or catch-up, or backfill) run: 00:00 UTC.
-        (
-            "2026-11-24T00:00:00",
-            "2026-11-24T00:00:00",
-            "2026-11-17T00:00:00+00:00",
-            "2026-11-24T00:00:00+00:00",
-        ),
+        ("2026-11-24T00:00:00", "2026-11-24T00:00:00", "2026-11-24T00:00:00+00:00"),
         # A manual run for a past time fetches the week before it, not the week before now.
-        (
-            "2026-11-21T12:00:00",
-            "2026-11-24T19:56:11",
-            "2026-11-14T12:00:00+00:00",
-            "2026-11-21T12:00:00+00:00",
-        ),
+        ("2026-11-21T12:00:00", "2026-11-24T19:56:11", "2026-11-21T12:00:00+00:00"),
         # A manual run without a logical date: the week before it was triggered.
-        (
-            None,
-            "2026-11-23T18:26:47",
-            "2026-11-16T18:26:47+00:00",
-            "2026-11-23T18:26:47+00:00",
-        ),
+        (None, "2026-11-23T18:26:47", "2026-11-23T18:26:47+00:00"),
     ],
 )
-def test_usgs_fetches_the_seven_days_before_the_run(dag, logical_date, run_after, since, until):
+def test_usgs_fetches_the_changes_of_the_seven_days_before_the_run(
+    dag, logical_date, run_after, until
+):
     from airflow.sdk.execution_time import macros
 
     task = dag.get_task("usgs")
     run = SimpleNamespace(logical_date=utc(logical_date), run_after=utc(run_after))
     command = task.render_template(task.bash_command, {"dag_run": run, "macros": macros})
-    assert command == f"/app/.venv/bin/quake-lake usgs --since {since} --until {until}"
+    assert command == f"/app/.venv/bin/quake-lake usgs --days 7 --until {until}"
 
 
 @pytest.mark.parametrize(

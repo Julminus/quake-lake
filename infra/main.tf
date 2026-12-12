@@ -35,7 +35,7 @@ module "ingest" {
   bronze        = module.bronze # the name and ARN of one bucket, passed together
   schedules = {
     # BMKG's feeds only hold the latest events, so they are polled every hour;
-    # USGS once a day, 7 days back, which also picks up a week of revisions.
+    # USGS once a day: every event it added or revised in the last 7 days, any origin time.
     bmkg = {
       expression = "rate(1 hour)"
       event      = jsonencode({ sources = ["bmkg"] })

@@ -9,6 +9,7 @@ import pytest
 from conftest import PALU_EVENTS, fixture
 from quake_lake.ingest import (
     BMKG_FEEDS,
+    HISTORY_START,
     IngestError,
     Written,
     ingest_bmkg,
@@ -72,6 +73,26 @@ def test_usgs_url_asks_for_the_indonesia_box_in_utc():
         "maxlongitude": "142",
         "orderby": "time-asc",
     }
+
+
+def test_a_query_by_update_time_is_named_by_it(tmp_path):
+    url = usgs_url(HISTORY_START, NOW, NOW - timedelta(days=7))
+    q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+    assert (q["starttime"], q["endtime"], q["updatedafter"]) == (
+        "2015-01-01T00:00:00",
+        "2026-11-20T18:04:32",
+        "2026-11-13T18:04:32",
+    )
+    (w,) = ingest_usgs(
+        LocalStorage(tmp_path),
+        [(HISTORY_START, NOW)],
+        now=NOW,
+        updated_after=NOW - timedelta(days=7),
+        fetch=lambda u: fixture("usgs-empty.json"),
+    )
+    assert (
+        w.key == "source=usgs/ingest_date=2026-11-20/updated_20261113T180432Z_20261120T180432Z.json"
+    )
 
 
 def test_ingest_usgs_stores_the_raw_bytes_under_source_and_ingest_date(tmp_path):

@@ -17,6 +17,7 @@ import pytest
 from conftest import PALU_EVENTS, fixture
 from quake_lake import silver
 from quake_lake.cli import main
+from quake_lake.ingest import HISTORY_START, ingest_usgs
 from quake_lake.silver import EVENTS, build_silver
 from quake_lake.storage import LocalStorage, open_storage
 
@@ -160,6 +161,56 @@ def test_the_newest_usgs_version_wins_wherever_it_is_stored(tmp_path):
     result, out = build(tmp_path, objects)
     assert result.repeats == 1
     assert events(out)["magnitude"].tolist() == [5.1]
+
+
+def test_a_fetch_by_update_time_brings_late_events_and_late_revisions(tmp_path):
+    body = fixture("usgs-updated-2026-12-03.json")
+    recorded = json.loads(body)
+    new = next(f for f in recorded["features"] if f["id"] == "us7000tuua")
+    # us7000tuua as the 20 November backfill had it, before USGS revised it on 4 December.
+    old = {
+        **new,
+        "properties": {
+            **new["properties"],
+            "place": "125 km NNW of Naisano Dua, Indonesia",
+            "updated": 1793610049040,  # 2026-11-02T09:00:49.040Z
+        },
+    }
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(
+        "source=usgs/ingest_date=2026-11-20/20261101T000000Z_20261120T185843Z.json", usgs(old)
+    )
+    urls: list[str] = []
+
+    def fetch():
+        # Named by its window's end (6 November), so it sorts as an older fetch than the
+        # backfill: `updated`, not the fetch time, must pick the version.
+        return ingest_usgs(
+            bronze,
+            [(HISTORY_START, datetime(2026, 11, 6, 12, tzinfo=UTC))],
+            now=datetime(2026, 12, 12, 16, tzinfo=UTC),
+            updated_after=datetime(2026, 12, 3, 13, tzinfo=UTC),
+            fetch=lambda u: urls.append(u) or body,
+        )
+
+    fetch()
+    assert urls == [recorded["metadata"]["url"]]  # the query the recording answers
+    out = LocalStorage(tmp_path / "silver")
+    result = build_silver(bronze, out)
+    assert (result.records, result.repeats, result.events) == (64, 1, 63)
+    df = events(out).set_index("event_id")
+    assert df.at["us7000tuua", "place"] == "79 km NW of Pante Makasar, Timor Leste"
+    # An event of 5 November that USGS listed after the 20 November backfill.
+    assert df.at["us7000txzs", "time"] == pd.Timestamp("2026-11-05T09:47:53.457Z")
+    # Most of the answer is USGS reviewing September, two months on.
+    assert (df["time"].dt.month == 9).sum() == 47
+
+    # A retry, or a re-run of the day, writes the same key again: silver doesn't change.
+    first = files_of(out)
+    fetch()
+    assert len(bronze.list()) == 2
+    build_silver(bronze, out)
+    assert files_of(out) == first
 
 
 def test_with_the_same_updated_the_later_fetch_wins(tmp_path):

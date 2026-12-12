@@ -3,6 +3,7 @@
 Layout under the bronze root (one ``ingest_date`` per run, in UTC):
 
     source=usgs/ingest_date=2026-11-20/20150101T000000Z_20150201T000000Z.json
+    source=usgs/ingest_date=2026-12-12/updated_20261205T000000Z_20261212T000000Z.json
     source=bmkg/ingest_date=2026-11-20/autogempa_20261120T180432Z.json
 
 Bronze keeps exactly the bytes the source sent. A payload is only checked for
@@ -25,6 +26,9 @@ from quake_lake.storage import Storage
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
 # Indonesia spans about 6°N to 11°S and 95°E to 141°E; one degree of margin on each side.
 INDONESIA_BBOX = {"minlatitude": -12, "maxlatitude": 7, "minlongitude": 94, "maxlongitude": 142}
+# The backfill's start (make backfill). A query by update time asks for origin times from here,
+# not USGS's default of the last 30 days, and no earlier, so a revised 1990s event stays out.
+HISTORY_START = datetime(2015, 1, 1, tzinfo=UTC)
 BMKG_URL = "https://data.bmkg.go.id/DataMKG/TEWS/{feed}.json"
 # Latest event, latest 15 events of M5.0+, latest 15 felt events.
 BMKG_FEEDS = ("autogempa", "gempaterkini", "gempadirasakan")
@@ -58,13 +62,16 @@ def month_windows(start: datetime, end: datetime) -> list[Window]:
     return windows
 
 
-def usgs_url(start: datetime, end: datetime) -> str:
+def usgs_url(start: datetime, end: datetime, updated_after: datetime | None = None) -> str:
+    """Events with an origin time from ``start`` to ``end``; with ``updated_after``, only
+    those USGS added or revised after it."""
     # USGS treats both ends as inclusive, so an event exactly on a boundary can
     # appear in two windows; silver deduplicates on the event id.
     query = {
         "format": "geojson",
         "starttime": _iso(start),
         "endtime": _iso(end),
+        **({"updatedafter": _iso(updated_after)} if updated_after else {}),
         **INDONESIA_BBOX,
         "orderby": "time-asc",
     }
@@ -72,17 +79,24 @@ def usgs_url(start: datetime, end: datetime) -> str:
 
 
 def ingest_usgs(
-    storage: Storage, windows: Iterable[Window], *, now: datetime, fetch: Fetch = fetch
+    storage: Storage,
+    windows: Iterable[Window],
+    *,
+    now: datetime,
+    updated_after: datetime | None = None,
+    fetch: Fetch = fetch,
 ) -> list[Written]:
-    """One request and one bronze object per window."""
+    """One request and one bronze object per window (``updated_<updated_after>_<end>`` with
+    ``updated_after``: its start is always HISTORY_START)."""
     written = []
     for start, end in windows:
-        body = fetch(usgs_url(start, end))
+        body = fetch(usgs_url(start, end, updated_after))
         doc = _json(body, "USGS")
         features = doc.get("features") if doc.get("type") == "FeatureCollection" else None
         if not isinstance(features, list):
             raise IngestError(f"USGS answer is not a GeoJSON FeatureCollection: {body[:200]!r}")
-        key = f"{_prefix('usgs', now)}/{_stamp(start)}_{_stamp(end)}.json"
+        first = f"updated_{_stamp(updated_after)}" if updated_after else _stamp(start)
+        key = f"{_prefix('usgs', now)}/{first}_{_stamp(end)}.json"
         storage.put(key, body)
         written.append(Written(key, len(features), len(body)))
     return written

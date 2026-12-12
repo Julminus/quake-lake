@@ -1,9 +1,10 @@
 """AWS Lambda entry point: ``quake_lake.handler.lambda_handler``.
 
 Environment: ``BRONZE_URI`` (e.g. ``s3://quake-lake-bronze``). Event, all keys optional:
-``{"sources": ["usgs", "bmkg"], "days": 7}``. USGS is fetched for the last ``days``
-days, so a daily schedule overlaps the previous runs and picks up revised events;
-BMKG's feeds only hold the latest events, so it suits an hourly schedule of its own.
+``{"sources": ["usgs", "bmkg"], "days": 7}``. USGS is asked for every event it added or
+revised in the last ``days`` days, whatever its origin time, so a daily schedule overlaps
+the previous runs and picks up late events and late revisions; BMKG's feeds only hold the
+latest events, so it suits an hourly schedule of its own.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
 
-from quake_lake.ingest import BMKG_FEEDS, Written, ingest_bmkg, ingest_usgs
+from quake_lake.ingest import BMKG_FEEDS, HISTORY_START, Written, ingest_bmkg, ingest_usgs
 from quake_lake.storage import open_storage
 
 DEFAULT_DAYS = 7
@@ -52,8 +53,9 @@ def lambda_handler(event: dict[str, Any] | None, context: object = None) -> dict
             (f"bmkg {f}", partial(ingest_bmkg, storage, now=now, feeds=[f])) for f in BMKG_FEEDS
         ]
     if "usgs" in sources:
-        window = (now - timedelta(days=days), now)
-        steps.append(("usgs", partial(ingest_usgs, storage, [window], now=now)))
+        changed = now - timedelta(days=days)
+        usgs = partial(ingest_usgs, storage, [(HISTORY_START, now)], now=now, updated_after=changed)
+        steps.append(("usgs", usgs))
 
     written: list[Written] = []
     errors: dict[str, str] = {}

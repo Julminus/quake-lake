@@ -17,7 +17,7 @@ help:
 	@echo "format     apply ruff fixes and formatting"
 	@echo "typecheck  mypy (strict) on src/"
 	@echo "test       pytest with coverage (offline: recorded fixtures)"
-	@echo "run        a BMKG snapshot + the last 7 days of USGS into BRONZE_URI, then silver and gold"
+	@echo "run        a BMKG snapshot + the USGS events changed in the last 7 days into BRONZE_URI, then silver and gold"
 	@echo "backfill   fetch USGS month by month from SINCE=2015-01-01 into BRONZE_URI"
 	@echo "silver     rebuild silver (SILVER_URI, default lake/silver) from all of bronze"
 	@echo "gold       dbt build: seeds, models and tests into GOLD_DB (default lake/gold.duckdb)"

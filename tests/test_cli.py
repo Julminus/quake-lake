@@ -28,14 +28,35 @@ def test_backfill_writes_one_object_per_month(net, tmp_path, capsys):
     assert len(net.urls) == 2
 
 
-def test_default_is_the_last_seven_days(net, tmp_path, capsys):
+def test_default_is_every_event_changed_in_the_last_seven_days(net, tmp_path, capsys):
     assert main(["usgs", "--bronze", str(tmp_path)]) == 0
     (url,) = net.urls
     q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
-    assert datetime.fromisoformat(q["endtime"]) - datetime.fromisoformat(
-        q["starttime"]
-    ) == timedelta(days=7)
+    end = datetime.fromisoformat(q["endtime"]).replace(tzinfo=UTC)
+    # Any origin time since the backfill's start: USGS adds and revises events weeks late.
+    assert q["starttime"] == "2015-01-01T00:00:00"
+    assert end - datetime.fromisoformat(q["updatedafter"]).replace(tzinfo=UTC) == timedelta(7)
+    assert abs(datetime.now(UTC) - end) < timedelta(minutes=1)
+    (key,) = LocalStorage(tmp_path).list()
+    assert key.split("/")[-1] == f"updated_{_stamp(end - timedelta(7))}_{_stamp(end)}.json"
     assert "wrote 1 object to " in capsys.readouterr().out
+
+
+def test_until_without_since_ends_the_changes_there(net, tmp_path):
+    # The DAG's command: a catch-up run for 24 November asks for that run's week.
+    assert main(["usgs", "--days", "7", "--until", "2026-11-24", "--bronze", str(tmp_path)]) == 0
+    q = {k: v[0] for k, v in parse_qs(urlsplit(net.urls[0]).query).items()}
+    assert (q["starttime"], q["endtime"], q["updatedafter"]) == (
+        "2015-01-01T00:00:00",
+        "2026-11-24T00:00:00",
+        "2026-11-17T00:00:00",
+    )
+    (key,) = LocalStorage(tmp_path).list()
+    assert key.endswith("/updated_20261117T000000Z_20261124T000000Z.json")
+
+
+def _stamp(t: datetime) -> str:
+    return t.strftime("%Y%m%dT%H%M%SZ")
 
 
 def test_a_future_until_is_clamped_to_now(net, tmp_path):
@@ -93,6 +114,7 @@ def test_a_failure_part_way_reports_what_landed(net, tmp_path, capsys):
         (["usgs", "--bronze", "gs://bucket/x"], "unsupported storage URI"),
         (["usgs", "--bronze", ""], "empty storage URI"),
         (["usgs", "--since", "2999-01-01"], "--since (2999-01-01T00:00:00+00:00) is in the future"),
+        (["usgs", "--until", "2015-01-01"], "--until (2015-01-01T00:00:00+00:00) must be after"),
     ],
 )
 def test_errors_exit_1_with_a_message(net, argv, message, capsys):
@@ -104,7 +126,6 @@ def test_errors_exit_1_with_a_message(net, argv, message, capsys):
 @pytest.mark.parametrize(
     ("argv", "message"),
     [
-        (["usgs", "--until", "2020-01-01"], "--until needs --since"),
         (["usgs", "--days", "0"], "whole number of days"),
         (["usgs", "--days", "-3"], "whole number of days"),
         (["usgs", "--days", "999999999"], "from 1 to 36500"),

@@ -5,8 +5,9 @@ quake-lake and dbt executables from the image's own virtualenv (/app/.venv), so 
 dependencies and the pipeline's never meet. Bronze and silver are on MinIO (BRONZE_URI,
 SILVER_URI); gold is /app/lake/gold.duckdb.
 
-- usgs fetches the 7 days before the run's date, so every run, a catch-up or backfill run
-  included, covers its own week and picks up USGS's revisions to it.
+- usgs fetches every event USGS added or revised in the 7 days before the run's date,
+  whatever its origin time, so every run, a catch-up or backfill run included, covers its
+  own week (its new events are in it) and picks up late events and late revisions too.
 - bmkg snapshots BMKG's feeds, which only hold the latest events, so only the latest run
   polls them; latest_only skips it in catch-up runs.
 - gold is `dbt build`: the models, and dbt's data tests between them, so a failing test
@@ -71,9 +72,8 @@ with DAG(
     # the day), and before the start date Airflow creates no tasks.
     usgs = BashOperator(
         task_id="usgs",
-        bash_command=f"{QUAKE_LAKE} usgs"
+        bash_command=f"{QUAKE_LAKE} usgs --days 7"
         "{% set day = dag_run.logical_date or dag_run.run_after %}"
-        " --since {{ (day - macros.timedelta(days=7)).isoformat() }}"
         " --until {{ day.isoformat() }}",
     )
     # Runs when bmkg was skipped (a catch-up run), not when it failed.

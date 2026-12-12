@@ -18,6 +18,7 @@ from quake_lake.fetch import FetchError
 from quake_lake.handler import DEFAULT_DAYS, MAX_DAYS
 from quake_lake.ingest import (
     BMKG_FEEDS,
+    HISTORY_START,
     IngestError,
     Written,
     ingest_bmkg,
@@ -38,8 +39,6 @@ ERRORS = (FetchError, IngestError, ValueError, OSError, BotoCoreError, ClientErr
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    if getattr(args, "until", None) is not None and args.since is None:
-        parser.error("--until needs --since")
     now = datetime.now(UTC).replace(microsecond=0)
     started = time.perf_counter()
     if args.command == "silver":
@@ -80,18 +79,23 @@ def _steps(
 ) -> list[Callable[[], list[Written]]]:
     if args.command == "bmkg":
         return [partial(ingest_bmkg, storage, now=now, feeds=[f]) for f in BMKG_FEEDS]
+    # A window that ends in the future would be named as if it were complete.
+    until = min(args.until or now, now)
     if args.since is None:
-        windows = [(now - timedelta(days=args.days), now)]
-    else:
-        if args.since > now:
-            raise ValueError(f"--since ({args.since.isoformat()}) is in the future")
-        # A window that ends in the future would be named as if it were complete.
-        until = min(args.until or now, now)
-        windows = month_windows(args.since, until)
-        if not windows:
-            raise ValueError(
-                f"--since ({args.since.isoformat()}) must be before --until ({until.isoformat()})"
-            )
+        # Every event USGS added or revised in the --days before --until, whatever its origin
+        # time: an origin-time window would miss the events USGS adds or revises late.
+        if until <= HISTORY_START:
+            raise ValueError(f"--until ({until.isoformat()}) must be after {HISTORY_START.date()}")
+        changed = until - timedelta(days=args.days)
+        window = (HISTORY_START, until)
+        return [partial(ingest_usgs, storage, [window], now=now, updated_after=changed)]
+    if args.since > now:
+        raise ValueError(f"--since ({args.since.isoformat()}) is in the future")
+    windows = month_windows(args.since, until)
+    if not windows:
+        raise ValueError(
+            f"--since ({args.since.isoformat()}) must be before --until ({until.isoformat()})"
+        )
     return [partial(ingest_usgs, storage, [w], now=now) for w in windows]
 
 
@@ -169,15 +173,19 @@ def _parser() -> argparse.ArgumentParser:
         "usgs",
         parents=[bronze],
         help="fetch USGS events in the Indonesia box",
-        description="Without --since: one query for the last --days days. "
-        "With --since: a backfill, one query per calendar month.",
+        description="Without --since: one query for every event (origin time since "
+        f"{HISTORY_START.date()}) USGS added or revised in the --days days before --until. "
+        "With --since: a backfill by origin time, one query per calendar month.",
     )
     when = usgs.add_mutually_exclusive_group()
     when.add_argument(
-        "--days", type=_days, default=DEFAULT_DAYS, help="look back this many days (default: 7)"
+        "--days",
+        type=_days,
+        default=DEFAULT_DAYS,
+        help="events added or revised in this many days (default: 7)",
     )
     when.add_argument("--since", type=_utc_time, help="backfill start, e.g. 2015-01-01 (UTC)")
-    usgs.add_argument("--until", type=_utc_time, help="backfill end (default: now)")
+    usgs.add_argument("--until", type=_utc_time, help="end of either (default: now)")
 
     sub.add_parser("bmkg", parents=[bronze], help="snapshot BMKG's three latest-quake feeds")
 

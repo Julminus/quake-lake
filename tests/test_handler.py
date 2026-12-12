@@ -34,21 +34,24 @@ def test_default_event_ingests_both_sources(net, bronze):
     assert all(f"ingest_date={ingested.date()}" in k for k in keys)
 
 
-def test_usgs_window_defaults_to_seven_days(net, bronze):
+def test_usgs_defaults_to_the_changes_of_seven_days(net, bronze):
     lambda_handler({"sources": ["usgs"]}, None)
     q = {k: v[0] for k, v in parse_qs(urlsplit(net.urls[0]).query).items()}
-    span = datetime.fromisoformat(q["endtime"]) - datetime.fromisoformat(q["starttime"])
+    span = datetime.fromisoformat(q["endtime"]) - datetime.fromisoformat(q["updatedafter"])
     assert span == timedelta(days=7)
 
 
-def test_usgs_window_is_the_last_days(net, bronze):
+def test_usgs_is_every_event_changed_in_the_last_days(net, bronze):
     lambda_handler({"sources": ["usgs"], "days": 2}, None)
     (url,) = net.urls
     q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
-    start = datetime.fromisoformat(q["starttime"]).replace(tzinfo=UTC)
+    changed = datetime.fromisoformat(q["updatedafter"]).replace(tzinfo=UTC)
     end = datetime.fromisoformat(q["endtime"]).replace(tzinfo=UTC)
-    assert end - start == timedelta(days=2)
+    assert end - changed == timedelta(days=2)
     assert abs(datetime.now(UTC) - end) < timedelta(minutes=1)
+    # Late events and late revisions have old origin times: any since the backfill's start.
+    assert q["starttime"] == "2015-01-01T00:00:00"
+    assert "/updated_" in bronze.list()[0]
 
 
 def test_bmkg_only(net, bronze):
