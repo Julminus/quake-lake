@@ -53,7 +53,7 @@ def main(argv: list[str]) -> int:
         points = list(csv.DictReader(f))
     codes = sorted({p["province_code"] for p in points})
     geoms = np.array([shapely.geometry.shape(f["geometry"]) for f in features], dtype=object)
-    province = []
+    province, used = [], set()
     for f, g in zip(features, geoms, strict=True):
         # Names repeat ("Danau", four lakes): the reference point inside or nearest decides.
         same = [p for p in points if p["regency"] == f["properties"]["shapeName"]]
@@ -64,20 +64,22 @@ def main(argv: list[str]) -> int:
             key=lambda p: g.distance(shapely.Point(float(p["longitude"]), float(p["latitude"]))),
         )
         province.append(near["province_code"])
-    if sorted(set(province)) != codes or len(features) != len(points):
+        used.add(id(near))
+    if sorted(set(province)) != codes or not len(used) == len(features) == len(points):
         raise SystemExit("the regencies don't cover provinces.csv one to one")
 
     merged = np.array(
         [shapely.coverage_union_all(geoms[np.array(province) == c]) for c in codes], dtype=object
     )
     simple = shapely.coverage_simplify(merged, TOLERANCE)
-    out, vertices = {}, 0
+    out, vertices, dropped, dropped_km2, land_km2 = {}, 0, 0, 0.0, 0.0
     for code, geom in zip(codes, simple, strict=True):
         rings = []
         for part in shapely.get_parts(geom):
-            if (
-                shapely.area(part) * 111.32**2 < MIN_KM2
-            ):  # deg² to km², about right near the equator
+            km2 = shapely.area(part) * 111.32**2  # from deg², about right near the equator
+            land_km2 += km2
+            if km2 < MIN_KM2:
+                dropped, dropped_km2 = dropped + 1, dropped_km2 + km2
                 continue
             for ring in [part.exterior, *part.interiors]:
                 xy = shapely.get_coordinates(shapely.segmentize(ring, MAX_EDGE)).round(3)
@@ -101,7 +103,9 @@ def main(argv: list[str]) -> int:
     path.write_text(json.dumps(doc, separators=(",", ":")) + "\n", newline="\n", encoding="utf-8")
     rings = sum(len(r) for r in out.values())
     print(
-        f"{len(out)} provinces, {rings} rings, {vertices} vertices, {path.stat().st_size:,} bytes"
+        f"{len(out)} provinces, {rings} rings, {vertices} vertices,"
+        f" {path.stat().st_size:,} bytes; dropped {dropped} islands under {MIN_KM2} km²"
+        f" ({dropped_km2 / land_km2:.2%} of the land)"
     )
     return 0
 

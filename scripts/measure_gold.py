@@ -143,12 +143,14 @@ def _counts(db: Path) -> dict[str, object]:
             "no_country_by_row_source": by(
                 "select row_source, count(*) from fct_earthquakes where place_country_code is null"
             ),
-            # The rule's limit: USGS's nearest town can be far away and abroad.
-            "foreign_within_50_km_of_an_indonesian_point": by(
+            # The rule's limit: USGS's nearest town can be far away and abroad. province_km was
+            # the distance to a regency reference point until 2026-12-13 (gold-s9.json); since
+            # then it is 0 inside a province polygon, else the distance to its boundary.
+            "foreign_within_50_km_of_an_indonesian_province": by(
                 "select place_country_code, count(*) from fct_earthquakes"
                 " where not in_indonesia and province_km <= 50"
             ),
-            "foreign_within_100_km_of_an_indonesian_point": by(
+            "foreign_within_100_km_of_an_indonesian_province": by(
                 "select place_country_code, count(*) from fct_earthquakes"
                 " where not in_indonesia and province_km <= 100"
             ),

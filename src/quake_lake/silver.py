@@ -447,6 +447,7 @@ def _province(lats: np.ndarray, lons: np.ndarray) -> tuple[Any, Any, Any, Any]:
     even-odd rule over each province's rings (holes included); the distance outside is
     to the nearest boundary vertex, which the bundled file keeps at most 0.05 degrees
     (5.5 km) apart, so it overstates the distance to the coast by at most about 2.8 km.
+    A point exactly on a border shared by two provinces can fall in neither (offshore, 0 km).
     """
     codes, names, rings, vertices, owner = _province_shapes()
     inside = np.zeros((len(lats), len(codes)), dtype=bool)

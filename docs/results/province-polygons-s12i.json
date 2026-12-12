@@ -1,8 +1,8 @@
 {
   "events": 26920,
   "seconds": {
-    "nearest_point": 0.019,
-    "polygons": 1.191
+    "nearest_point": 0.016,
+    "polygons": 1.559
   },
   "polygons": {
     "inside_a_province": 4119,
@@ -82,6 +82,85 @@
       }
     ],
     "indonesian_earthquakes": 1710
+  },
+  "events_by_province": {
+    "nearest_point": {
+      "ID-SA": 5772,
+      "ID-MA": 5701,
+      "ID-MU": 3644,
+      "ID-NT": 2032,
+      "ID-PA": 1240,
+      "ID-AC": 817,
+      "ID-SU": 762,
+      "ID-NB": 761,
+      "ID-BE": 720,
+      "ID-ST": 718,
+      "ID-GO": 593,
+      "ID-JI": 588,
+      "ID-JB": 546,
+      "ID-SB": 441,
+      "ID-LA": 365,
+      "ID-PB": 318,
+      "ID-BT": 282,
+      "ID-SN": 263,
+      "ID-PE": 236,
+      "ID-PT": 176,
+      "ID-BA": 164,
+      "ID-PD": 159,
+      "ID-SG": 127,
+      "ID-YO": 113,
+      "ID-JT": 85,
+      "ID-SR": 79,
+      "ID-JA": 57,
+      "ID-KU": 47,
+      "ID-SS": 42,
+      "ID-PS": 20,
+      "ID-KI": 17,
+      "ID-JK": 14,
+      "ID-RI": 8,
+      "ID-KB": 7,
+      "ID-KS": 4,
+      "ID-KT": 2
+    },
+    "polygons": {
+      "ID-MA": 5679,
+      "ID-SA": 5229,
+      "ID-MU": 4236,
+      "ID-NT": 1972,
+      "ID-PA": 1312,
+      "ID-AC": 841,
+      "ID-ST": 834,
+      "ID-SU": 764,
+      "ID-NB": 731,
+      "ID-JI": 631,
+      "ID-BE": 615,
+      "ID-SB": 577,
+      "ID-JB": 532,
+      "ID-GO": 411,
+      "ID-PB": 299,
+      "ID-BT": 298,
+      "ID-SN": 287,
+      "ID-LA": 286,
+      "ID-SG": 222,
+      "ID-PE": 204,
+      "ID-PT": 166,
+      "ID-PD": 144,
+      "ID-JT": 121,
+      "ID-YO": 114,
+      "ID-BA": 111,
+      "ID-SR": 82,
+      "ID-SS": 54,
+      "ID-KU": 46,
+      "ID-JA": 43,
+      "ID-PS": 31,
+      "ID-KI": 23,
+      "ID-RI": 11,
+      "ID-KB": 6,
+      "ID-KS": 3,
+      "ID-KT": 3,
+      "ID-JK": 1,
+      "ID-KR": 1
+    }
   },
   "vs_ocha_adm1": {
     "on_land": 4132,
@@ -199,6 +278,12 @@
       "Kalimantan Tengah": 2,
       "Papua Selatan": 1
     },
+    "indonesian_on_2026_04_02_by_province": {
+      "ID-SA": 70,
+      "ID-MU": 63,
+      "ID-JB": 1,
+      "ID-PB": 1
+    },
     "provinces_with_any": 36
   },
   "gold_after": {
@@ -240,6 +325,12 @@
       "Kalimantan Tengah": 3,
       "DKI Jakarta": 1,
       "Kepulauan Riau": 1
+    },
+    "indonesian_on_2026_04_02_by_province": {
+      "ID-MU": 130,
+      "ID-SA": 3,
+      "ID-JB": 1,
+      "ID-PB": 1
     },
     "provinces_with_any": 37
   }

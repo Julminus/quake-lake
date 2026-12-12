@@ -77,6 +77,10 @@ def main() -> None:
             "offshore": int((changed & offshore).sum()),
             "top_moves": _moves(old_code[changed], new_code[changed]),
         },
+        "events_by_province": {
+            "nearest_point": _counts(old_code),
+            "polygons": _counts(new_code),
+        },
         "vs_ocha_adm1": _score(lat, lon, ocha, old_code, new_code, old_km, offshore),
         "vs_osm_adm1": _score(lat, lon, osm, old_code, new_code, old_km, offshore),
     }
@@ -149,6 +153,13 @@ def _score(lat, lon, ref, old_code, new_code, old_km, offshore) -> dict:
     return out
 
 
+def _counts(codes: np.ndarray) -> dict[str, int]:
+    values, counts = np.unique(codes, return_counts=True)
+    return {
+        str(v): int(n) for v, n in sorted(zip(values, counts, strict=True), key=lambda x: -x[1])
+    }
+
+
 def _moves(old: np.ndarray, new: np.ndarray) -> list[dict]:
     pairs, counts = np.unique(
         np.char.add(np.char.add(old.astype(str), " -> "), new), return_counts=True
@@ -164,6 +175,14 @@ def _gold(path: str) -> dict:
                 path,
                 "select province, sum(earthquakes)::int from agg_province_magnitude"
                 " join dim_province using (province_code) group by 1 order by 2 desc, 1",
+            )
+        ),
+        # The busiest UTC day (README, Gold: the M7.4 in the northern Molucca Sea).
+        "indonesian_on_2026_04_02_by_province": dict(
+            _query(
+                path,
+                "select province_code, count(*)::int from fct_earthquakes where in_indonesia"
+                " and origin_date_utc = '2026-04-02' group by 1 order by 2 desc, 1",
             )
         ),
         "provinces_with_any": _query(

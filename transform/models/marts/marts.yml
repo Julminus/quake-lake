@@ -57,7 +57,7 @@ models:
                 to: ref('dim_province')
                 field: province_code
       - name: province_km
-        description: 0 inside the province's polygon; outside, the distance to its nearest edge.
+        description: 0 inside the province's polygon; outside, the distance to its nearest boundary vertex.
       - name: offshore
         description: >
           Outside every province polygon: at sea, or on another country's land (Mindanao,

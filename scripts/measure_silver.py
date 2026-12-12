@@ -218,6 +218,8 @@ def _close_pairs(usgs) -> dict:
 
 
 def _provinces(df) -> dict:
+    # province_km: to the nearest regency reference point in silver-s8.json; since 2026-12-13,
+    # 0 inside a province polygon, else to its boundary (province-polygons-s12i.json).
     km = df["province_km"]
     # USGS names the nearest town; its country says how much of the box is not Indonesia.
     country = df.loc[df["source"] == "usgs", "place"].str.rsplit(", ", n=1).str[-1]
@@ -271,7 +273,7 @@ def _against_polygons(df, path: Path) -> dict:
     bands = {}
     for lo, hi in ((0, 50), (50, 100), (100, 200), (200, 10_000)):
         m = ~on_land & (km >= lo) & (km < hi)
-        bands[f"at_sea_{lo}_{hi}_km_from_a_reference_point"] = {
+        bands[f"at_sea_province_km_{lo}_{hi}"] = {  # to a reference point in S8
             "events": int(m.sum()),
             "agree": round(float(ok[m].mean()), 3),
         }

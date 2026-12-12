@@ -580,8 +580,18 @@ def test_offshore_events_get_the_nearest_province_and_its_distance():
     assert 300 < km[0] < 400
     assert codes[1] == "ID-SA"
     assert 150 < km[1] < 250
-    assert codes[2] == "ID-NT"
+    assert codes[2] == "ID-NT"  # West Timor
     assert 0 < km[2] < 100
+
+
+def test_the_nearest_province_search_is_the_same_in_steps():
+    # More points outside every polygon than one step of the search (256) takes.
+    lats, lons = np.full(300, -11.5), np.linspace(105.0, 115.0, 300)
+    codes, _, km, _ = silver._province(lats, lons)
+    alone = [silver._province(lats[i : i + 1], lons[i : i + 1]) for i in range(300)]
+    assert codes.tolist() == [a[0][0] for a in alone]
+    assert km.tolist() == [a[2][0] for a in alone]
+    assert len(set(codes)) > 1
 
 
 def test_point_in_polygon_follows_the_even_odd_rule(monkeypatch):
@@ -598,7 +608,7 @@ def test_point_in_polygon_follows_the_even_odd_rule(monkeypatch):
         np.concatenate([np.full(len(r), p) for p, r in rings]),
     )
     monkeypatch.setattr(silver, "_province_shapes", lambda: shapes)
-    lon = np.array([0.5, 2.0, 6.5, 5.0, 4.0, 2.0])
+    lon = np.array([0.5, 2.0, 6.5, 4.8, 4.0, 2.0])
     lat = np.array([0.5, 2.0, 0.4, 0.5, 2.0, 0.0])
     codes, _, km, offshore = silver._province(lat, lon)
     # In the square; in its hole; in the island; between them; on the square's east edge

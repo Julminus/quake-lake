@@ -204,8 +204,8 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   a reference point 89.1% to 98.0%
   ([`province-polygons-s12i.json`](docs/results/province-polygons-s12i.json)).
   4,119 events are inside a province and 22,801 outside all of them, a median 43 km from the
-  nearest province's edge (95% within 189 km). The step takes about 1 s of the silver
-  build (the nearest point took 0.02 s).
+  nearest province's boundary vertex (95% within 189 km). The step takes 1.2 to 1.6 s of the silver
+  build (two runs; the nearest point took 0.02 s).
 - **The USGS box is not Indonesia.** For 22.9% of the USGS events, USGS's nearest town is in
   another country (3,712 in the Philippines, 2,160 in Timor-Leste, 180 in Papua New Guinea,
   43 in Palau). Silver still gives each its nearest Indonesian province, with `province_km`,
@@ -231,7 +231,7 @@ Built with dbt from the silver above (26,782 events).
   events silver gave it (1,533 of 5,229 with polygons, 2026-12-13).
 - **The rule's limit, measured:** USGS names the nearest town on its own list, which can be
   far away. 287 events it places in the Philippines, 134 in Timor-Leste and 28 in Papua New
-  Guinea are within 50 km of an Indonesian regency reference point, such as one "214 km S of
+  Guinea are within 50 km of an Indonesian regency reference point (S9), such as one "214 km S of
   Sarangani, Philippines" that is 10 km from a Sulawesi Utara point. Some of those are
   Indonesian; the ones near the Timor-Leste border may not be. Polygons of territory would
   settle it (see the design decisions).
@@ -245,7 +245,9 @@ Built with dbt from the silver above (26,782 events).
   Molucca Sea, which USGS places near Bitung or Ternate, in the hours after an M7.4 there
   at 22:48 UTC on 1 April (07:48 on the 2nd in Maluku Utara's time, WIT). UTC days put the
   M7.4 on the day before. The nearest reference points split the 132 between Sulawesi
-  Utara (69) and Maluku Utara (63); the polygons put 130 of the day's 135 in Maluku Utara.
+  Utara (69) and Maluku Utara (63). Of the day's 135 Indonesian earthquakes in the gold of
+  2026-12-13, they put 70 in Sulawesi Utara and 63 in Maluku Utara; the polygons put 130 in
+  Maluku Utara and 3 in Sulawesi Utara.
 - **The incremental fact table, on a real next fetch.** After a BMKG snapshot and a 7-day
   USGS look-back on 2026-11-22, `fct_earthquakes` rewrote **6 of its 26,786 rows** (5 new
   events, 1 that USGS had revised) and the result was **identical to a full refresh** (no
@@ -344,8 +346,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **253 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 236 of them run, in about
+- **254 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 237 of them run, in about
   19 s (one run on 2026-12-13; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
@@ -777,8 +779,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   another one. To change which regions count, edit the CSV and rebuild. Limits: it is the
   country of the nearest town on USGS's list, not of the water or land the event is in, so
   an event 10 km from Sangihe's reference point can be "214 km S of Sarangani,
-  Philippines" (449 foreign-placed events are within 50 km of an Indonesian reference
-  point, above); a sea or region with no single country counts as Indonesian; BMKG-only
+  Philippines" (449 foreign-placed events were within 50 km of an Indonesian reference
+  point in S9, above); a sea or region with no single country counts as Indonesian; BMKG-only
   events have no USGS place and count too (all 13 so far name an Indonesian town, and every
   BMKG event of M5 or more matched a USGS event, whose place then decides). A region the
   seed doesn't know yet counts as Indonesian, and a `relationships` test warns about it on
@@ -1090,8 +1092,9 @@ level 2 (522 regencies), as redistributed by [geoBoundaries](https://www.geoboun
 (gbHumanitarian, IDN ADM2): "Indonesia - Subnational Administrative Boundaries", OCHA
 Regional Office for Asia and the Pacific, from BPS and BIG, licensed
 [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/legalcode). Changed: the
-regencies are merged into the 38 provinces of 2022, simplified, and islands under 1 km² are
-dropped (`scripts/build_province_polygons.py`). The polygons used only to measure the
+regencies are merged into the 38 provinces of 2022, simplified, islands under 1 km² are
+dropped, edges are split to at most 0.05 degrees and coordinates rounded to 0.001 degrees
+(`scripts/build_province_polygons.py`). The polygons used only to measure the
 province step are OCHA's ADM1, from geoBoundaries too, and OpenStreetMap's (© OpenStreetMap
 contributors, [ODbL](https://opendatacommons.org/licenses/odbl/), via geoBoundaries' gbOpen
 IDN ADM1); neither is in the repository.
