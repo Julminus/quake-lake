@@ -109,9 +109,9 @@
     "in_last_22_days": 0,
     "still_in_lake_silver": 0,
     "still_in_lake_gold": 0,
-    "still_in_lake_gold_magnitudes": [],
+    "magnitudes_in_lake_silver": [],
     "ids_still_in_lake_silver": [],
-    "listed_by_a_live_event": 0
+    "listed_by_a_live_event_in_the_answer": 0
   },
   "moved_out_of_the_box": {
     "margin_degrees": 3.0,

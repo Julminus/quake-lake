@@ -147,9 +147,11 @@ local lake read-only (`scripts/measure_usgs_deletions.py`,
   revised or deleted in the last 365 days, in the box plus 3 degrees on each side
   (`updatedafter` with `includedeleted=true`): 4,978 events, **4 deleted**, all in the box,
   all `us` events of 2026 deleted 20 to 71 days after their origin time (May, July, August
-  and September 2026), none of them listed by another event as one of its ids (so not
-  merges). None is in the local lake: its backfill of 20 November came after the deletions,
-  and a query without `includedeleted` leaves deleted events out.
+  and September 2026), none of them listed as one of its ids by a live event in the answer
+  (so not merges). None is in the local lake: its backfill of 20 November came after the
+  deletions, and a query without `includedeleted` leaves deleted events out. A lake
+  backfilled before a deletion needs one `quake-lake usgs --days N` reaching back to it;
+  every lake here was backfilled in November.
 - **A deleted event comes back whole.** It is the same GeoJSON feature with `status:
   "deleted"` and a newer `updated` (the deletion time); its geometry, magnitude and type
   stay, `place` and `magType` become null. Without a status check silver would read it as a
@@ -159,8 +161,8 @@ local lake read-only (`scripts/measure_usgs_deletions.py`,
   silver dropped 0.
 - **Moves out of the box don't happen in this data.** Of the 4,974 live events, 550 lie
   in the 3-degree margin outside the box; none of them is an event the lake's silver holds
-  (26,896 USGS events). So no event in the lake has been revised out of the box in the last
-  year, and November's 70 events had none dropped in three weeks (above). Silver doesn't
+  (26,896 USGS events). So no event in the lake has been revised out of the box, to within
+  3 degrees of it, in the last year, and November's 70 events had none dropped in three weeks (above). Silver doesn't
   look for them: one that moved would keep its last version in the box.
 
 ### Silver
@@ -324,8 +326,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **247 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 230 of them run, in about
+- **250 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 233 of them run, in about
   19 s (one run on 2026-12-12; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
@@ -651,7 +653,9 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   BMKG merge (a BMKG event matched to it stands on its own again). Gold mirrors silver:
   `fct_earthquakes`' clean-up hook deletes the ids silver no longer has, and no mart keeps
   history, so a flag would only add a column every model and the Glue tables must filter on.
-  Bronze keeps every version, deleted or not, and a live version after the deletion brings
+  A deleted row is not validated (only its id and `updated` are read), so an odd deleted
+  record can't be quarantined while the live version stays; the ids it lists leave with it;
+  and a bronze whose every event is deleted is refused like an empty one. Bronze keeps every version, deleted or not, and a live version after the deletion brings
   the event back. Only the update-time query asks for deletions; a monthly backfill doesn't
   need them, since the deletion already in bronze stays the newest version.
 - **BMKG must be polled often, and first.** Its feeds only hold the latest events: `autogempa`

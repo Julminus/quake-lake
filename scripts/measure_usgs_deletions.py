@@ -84,8 +84,10 @@ def main() -> None:
         "events": len(df),
         "events_in_box": int(df["in_box"].sum()),
         "by_status": dict(Counter(df["status"])),
-        "property_keys_of_a_deleted_event": sorted(features[_first(df, "deleted")]["properties"]),
-        "a_deleted_event": features[_first(df, "deleted")] if len(deleted) else None,
+        "property_keys_of_a_deleted_event": (
+            sorted(features[deleted.index[0]]["properties"]) if len(deleted) else None
+        ),
+        "a_deleted_event": features[deleted.index[0]] if len(deleted) else None,
         "deleted": {
             "events": len(deleted),
             "in_box": int(deleted["in_box"].sum()),
@@ -101,12 +103,13 @@ def main() -> None:
             "in_last_22_days": int((deleted["updated"] > now - timedelta(days=22)).sum()),
             "still_in_lake_silver": len(deleted_in_silver),
             "still_in_lake_gold": int(deleted_in_silver["id"].isin(gold).sum()),
-            "still_in_lake_gold_magnitudes": sorted(
+            "magnitudes_in_lake_silver": sorted(
                 float(m) for m in usgs[usgs["event_id"].isin(deleted_in_silver["id"])]["magnitude"]
             ),
             "ids_still_in_lake_silver": sorted(deleted_in_silver["id"]),
-            # A deleted id another (live) event lists in its `ids`: a merge, not a retraction.
-            "listed_by_a_live_event": int(
+            # A deleted id a live event in this answer lists in its `ids`: a merge, not a
+            # retraction (silver has no `ids` column to check the rest).
+            "listed_by_a_live_event_in_the_answer": int(
                 deleted["id"].isin(_aliases(df[df["status"] != "deleted"])).sum()
             ),
         },
@@ -165,11 +168,6 @@ def _matches(df: pd.DataFrame, ids: set[str]) -> pd.Series:
 
 def _aliases(df: pd.DataFrame) -> set[str]:
     return {a for ids in df["ids"].dropna() for a in ids.split(",") if a}
-
-
-def _first(df: pd.DataFrame, status: str) -> int:
-    hits = df.index[df["status"] == status]
-    return int(hits[0]) if len(hits) else 0
 
 
 def _days(d: pd.Series) -> dict[str, float] | None:

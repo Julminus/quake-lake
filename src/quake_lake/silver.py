@@ -147,7 +147,9 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
                 raw.append(item)
 
     df = _frame(rows)
-    failed = _validate(df)
+    # A deleted row only needs its id and `updated`: checking the rest could quarantine it
+    # and leave the live version standing.
+    failed = _validate(df[~df["deleted"]])
     for i in sorted(failed):
         bad.append({"bronze_key": df.at[i, "bronze_key"], "errors": failed[i], "record": raw[i]})
     df = df.drop(index=list(failed))
@@ -183,6 +185,8 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
     # BMKG event matched to it stands on its own.
     retracted = int(df["deleted"].sum())
     df = df[~df["deleted"]]
+    if df.empty:
+        raise ValueError(f"every event under {bronze.uri} is deleted; silver is left as it was")
     df, merged = _merge_sources(df)
     df = df.sort_values(["time", "event_id"], ignore_index=True)
     df["province_code"], df["province"], df["province_km"] = _nearest_province(
@@ -248,6 +252,14 @@ def _open(key: str, body: bytes) -> tuple[datetime, Callable[[Any], dict[str, An
 
 def _usgs(f: dict[str, Any]) -> dict[str, Any]:
     p = f["properties"]
+    if p.get("status") == "deleted":  # silver drops it; its other fields may be anything
+        return {
+            "event_id": _text(f["id"]),
+            "source": "usgs",
+            "updated": _epoch_ms(p.get("updated")),
+            "ids": _text(p.get("ids")),
+            "deleted": True,
+        }
     lon, lat, depth = f["geometry"]["coordinates"][:3]
     return {
         "event_id": _text(f["id"]),
@@ -262,7 +274,7 @@ def _usgs(f: dict[str, Any]) -> dict[str, Any]:
         "event_type": _text(p.get("type")),
         "updated": _epoch_ms(p.get("updated")),
         "ids": _text(p.get("ids")),
-        "deleted": p.get("status") == "deleted",
+        "deleted": False,
     }
 
 

@@ -270,6 +270,37 @@ def test_a_live_version_after_the_deletion_brings_the_event_back(tmp_path):
     assert (result.retracted, events(out)["event_id"].tolist()) == (0, ["us1"])
 
 
+LATER_KEY = "source=usgs/ingest_date=2026-11-21/20261101T000000Z_20261121T000000Z.json"
+
+
+def test_a_deletion_with_no_geometry_or_type_still_removes_the_event(tmp_path):
+    gone = feature("us1", status="deleted", updated=T0 + timedelta(1), type=None)
+    gone["geometry"] = None
+    objects = {USGS_KEY: usgs(feature("us1"), feature("us2")), LATER_KEY: usgs(gone)}
+    result, out = build(tmp_path, objects)
+    assert (result.retracted, result.quarantined) == (1, 0)
+    assert events(out)["event_id"].tolist() == ["us2"]
+
+
+def test_a_deleted_event_takes_the_ids_it_lists_with_it(tmp_path):
+    # USGS merged us1 into us2, then deleted us2: neither is an event any more.
+    deleted = feature("us2", status="deleted", updated=T0 + timedelta(1), ids=",us2,us1,")
+    objects = {USGS_KEY: usgs(feature("us1"), feature("us3")), LATER_KEY: usgs(deleted)}
+    result, out = build(tmp_path, objects)
+    assert (result.repeats, result.retracted) == (1, 1)
+    assert events(out)["event_id"].tolist() == ["us3"]
+
+
+def test_a_bronze_whose_every_event_is_deleted_leaves_silver_as_it_was(tmp_path):
+    _, out = build(tmp_path, {USGS_KEY: usgs(feature("us1"))})
+    first = files_of(out)
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(LATER_KEY, usgs(feature("us1", status="deleted", updated=T0 + timedelta(1))))
+    with pytest.raises(ValueError, match=r"every event under .* is deleted"):
+        build_silver(bronze, out)
+    assert files_of(out) == first
+
+
 def test_with_the_same_updated_the_later_fetch_wins(tmp_path):
     objects = {
         "source=usgs/ingest_date=2026-11-20/20261101T000000Z_20261120T000000Z.json": usgs(
