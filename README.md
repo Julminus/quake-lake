@@ -127,8 +127,8 @@ request (`scripts/measure_late_usgs.py`,
   those 79 may have had an earlier version within the 7 days), to events from June to December (93 to September's, USGS
   reviewing them two to three months on). On 2026-12-12 the DAG's own export had 20,710
   Indonesian earthquakes; the local lake, refetched from 1 November, 20,739.
-- **The fix asks by update time.** The daily fetch now asks for every event USGS added or
-  revised in the 7 days before the run (`updatedafter`), whatever its origin time since 2015.
+- **The fix asks by update time.** The daily fetch now asks for every event USGS added,
+  revised or deleted in the 7 days before the run (`updatedafter`), whatever its origin time since 2015.
   The 22 days' changes took one 1.5 s request (314 events, 223 KB), and a daily 7-day query
   would have returned at least 50 to 176 events (a lower bound: an event changed twice
   counts only at its last change) (median 114) on each of the 15 days the answer
@@ -136,6 +136,32 @@ request (`scripts/measure_late_usgs.py`,
   the same events in the same versions (`updated`) as a refetch of November and December,
   for every event from November on, and newer versions of 115 older events plus 11 older
   events the refetch, which only went back to 1 November, didn't have.
+
+### Events USGS deletes or moves out of the box
+
+Measured on 2026-12-12 with two USGS requests (a count, then a year of changes) and the
+local lake read-only (`scripts/measure_usgs_deletions.py`,
+[`usgs-deletions-s12h.json`](docs/results/usgs-deletions-s12h.json)):
+
+- **USGS deletes few events here, but it does.** Every event since 2015 that USGS added,
+  revised or deleted in the last 365 days, in the box plus 3 degrees on each side
+  (`updatedafter` with `includedeleted=true`): 4,978 events, **4 deleted**, all in the box,
+  all `us` events of 2026 deleted 20 to 71 days after their origin time (May, July, August
+  and September 2026), none of them listed by another event as one of its ids (so not
+  merges). None is in the local lake: its backfill of 20 November came after the deletions,
+  and a query without `includedeleted` leaves deleted events out.
+- **A deleted event comes back whole.** It is the same GeoJSON feature with `status:
+  "deleted"` and a newer `updated` (the deletion time); its geometry, magnitude and type
+  stay, `place` and `magType` become null. Without a status check silver would read it as a
+  live earthquake, so the daily fetch now asks for deletions and silver drops them
+  ([below](#design-decisions-and-trade-offs)); `quake-lake silver` prints how many. The
+  first such fetch on the local lake (16:43 UTC) returned 77 events, none deleted, and
+  silver dropped 0.
+- **Moves out of the box don't happen in this data.** Of the 4,974 live events, 550 lie
+  in the 3-degree margin outside the box; none of them is an event the lake's silver holds
+  (26,896 USGS events). So no event in the lake has been revised out of the box in the last
+  year, and November's 70 events had none dropped in three weeks (above). Silver doesn't
+  look for them: one that moved would keep its last version in the box.
 
 ### Silver
 
@@ -298,8 +324,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **245 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 228 of them run, in about
+- **247 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 230 of them run, in about
   19 s (one run on 2026-12-12; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
@@ -337,7 +363,7 @@ flowchart LR
     M --> B
     B --> P["parse + pandera checks"]
     P -- "fails" --> Q["silver/quarantine/events.jsonl"]
-    P --> DD["newest version per id,<br/>BMKG folded into USGS<br/>(10 s, 100 km)"]
+    P --> DD["newest version per id,<br/>deleted ones dropped,<br/>BMKG folded into USGS<br/>(10 s, 100 km)"]
     DD --> PR["nearest province<br/>(522 regency points)"]
     PR --> SV["silver/events/year=…/month=…/part-0.parquet"]
     SV --> STG["dbt staging views"]
@@ -363,8 +389,8 @@ bronze/
   source=bmkg/ingest_date=2026-11-20/autogempa_20261120T182239Z.json         one per feed per poll
 ```
 
-- **`quake-lake usgs`** fetches every event (origin time since 2015) that USGS added or
-  revised from 7 days before now on (`--days N`, `--until ...`), or backfills by origin
+- **`quake-lake usgs`** fetches every event (origin time since 2015) that USGS added,
+  revised or deleted from 7 days before now on (`--days N`, `--until ...`), or backfills by origin
   time, month by month (`--since 2015-01-01 [--until ...]`). **`quake-lake bmkg`**
   snapshots the three feeds. Both
   print each object as it lands, so a failure part-way shows what reached bronze.
@@ -581,8 +607,8 @@ has been run, since nothing has been applied.
 `make backfill` fetches everything since 2015 into `lake/bronze` (about 2.5 minutes), and
 `make silver` rebuilds silver from it. The CLI writes bronze to `$BRONZE_URI` when it is set,
 else to `lake/bronze`, and silver to `$SILVER_URI`, else `lake/silver`; `--bronze` and
-`--silver` override them. `make run` does a BMKG snapshot, the USGS events added or revised
-in the last 7 days, silver and gold. Run dbt from the repository root (the Makefile does):
+`--silver` override them. `make run` does a BMKG snapshot, the USGS events added, revised or
+deleted in the last 7 days, silver and gold. Run dbt from the repository root (the Makefile does):
 the default paths are
 relative to it, and the folder `$GOLD_DB` goes in must exist.
 
@@ -605,19 +631,29 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   The library refuses a naive (zone-less) time rather than read it as the machine's local
   time; the CLI reads a `--since` or `--until` without a zone as UTC.
 - **A look-back by update time, not origin time, and no watermark.** The Airflow DAG's USGS
-  task asks for every event USGS added or revised from 7 days before the run on (FDSN's
-  `updatedafter`, which has no end), whatever its origin time since 2015 (the Lambda handler's default is the
+  task asks for every event USGS added, revised or deleted from 7 days before the run on
+  (FDSN's `updatedafter` with `includedeleted`, which has no end), whatever its origin time since 2015 (the Lambda handler's default is the
   same 7 days). It needs no state: re-running it the same day rewrites the same object
   (on another day silver drops the repeats), silver keeps the version with the newest
   `updated`, and the 7 days still cover six failed runs in a row before it.
   Until 2026-12-12 it asked for 7 days of origin time, which missed 82% of what USGS
   changed in the 22 days measured ([above](#usgss-late-events-and-revisions)): USGS
-  lists and reviews many events here weeks later. The limits: an event USGS deletes, or
-  moves out of the box, is not in the answer, so silver keeps the last version it had
-  (none of November's 70 events was dropped in three weeks); more than 20,000 changes in a
+  lists and reviews many events here weeks later. The limits: an event USGS moves out of
+  the box is not in the answer, so silver keeps the last version it had in the box (none
+  of the lake's events moved out in a year, [above](#events-usgs-deletes-or-moves-out-of-the-box));
+  a deletion missed by more than 7 days of failed runs stays until a `--days N` catch-up;
+  more than 20,000 changes in a
   week (a mass revision; a week has had 50 to 176) would fail the query with USGS's reason,
   and a backfill by origin time is the way through; changes to events before 2015 are left
   out, as the backfill leaves them.
+- **An event USGS deletes leaves silver; it isn't flagged.** The deleted version has the
+  newest `updated`, so it wins like any revision, and silver then drops the event, before the
+  BMKG merge (a BMKG event matched to it stands on its own again). Gold mirrors silver:
+  `fct_earthquakes`' clean-up hook deletes the ids silver no longer has, and no mart keeps
+  history, so a flag would only add a column every model and the Glue tables must filter on.
+  Bronze keeps every version, deleted or not, and a live version after the deletion brings
+  the event back. Only the update-time query asks for deletions; a monthly backfill doesn't
+  need them, since the deletion already in bronze stays the newest version.
 - **BMKG must be polled often, and first.** Its feeds only hold the latest events: `autogempa`
   just one, and in the recorded snapshot the 15 felt events span about 2.5 days and the 15
   M5.0+ events 22 days. Events that scroll off between polls are gone. So the handler polls
@@ -991,8 +1027,8 @@ AI agents. The results that most need a person:
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
 - **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3;
   province polygons.
-- **Bronze, later:** events USGS deletes (FDSN's `includedeleted`), which silver keeps
-  today in their last version; none of November's was deleted in three weeks.
+- **Bronze, later:** events USGS moves out of the box (none in a year here): a second,
+  wider box for the update-time query, if one ever does.
 
 ## Data and credits
 
