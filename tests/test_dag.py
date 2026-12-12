@@ -36,7 +36,11 @@ from quake_lake_alerts import (  # noqa: E402
 def test_the_deadline_callback_logs_the_run_and_the_deadline(caplog):
     # The context Airflow passes: the REST API's fields for the run, and the deadline.
     context = {
-        "dag_run": {"dag_run_id": "scheduled__2026-11-24T00:00:00+00:00", "state": "running"},
+        "dag_run": {
+            "dag_id": "quake_lake",
+            "dag_run_id": "scheduled__2026-11-24T00:00:00+00:00",
+            "state": "running",
+        },
         "deadline": {"id": "x", "deadline_time": "2026-11-24 01:00:00+00:00"},
     }
     with caplog.at_level(logging.ERROR, logger="quake_lake_alerts"):
@@ -50,12 +54,13 @@ def test_the_deadline_callback_logs_the_run_and_the_deadline(caplog):
 def test_the_deadline_callback_survives_an_empty_context(caplog):
     with caplog.at_level(logging.ERROR, logger="quake_lake_alerts"):
         missed_deadline({})
-    assert caplog.messages == ["quake_lake run None missed its deadline of None (state: None)"]
+    assert caplog.messages == ["None run None missed its deadline of None (state: None)"]
 
 
 def test_the_deadline_message_says_how_long_ago_the_run_was_queued():
     context = {
         "dag_run": {
+            "dag_id": "quake_lake",
             "dag_run_id": "scheduled__2026-11-24T00:00:00+00:00",
             "state": "running",
             "queued_at": "2026-11-24T00:00:02.5Z",  # the JSON the REST API model dumps
@@ -69,7 +74,17 @@ def test_the_deadline_message_says_how_long_ago_the_run_was_queued():
     )
 
 
+@pytest.mark.parametrize("queued_at", [None, "2026-11-24T00:00:00", "soon"])
+def test_the_deadline_message_without_a_usable_queued_time(queued_at):
+    # None, a time with no zone (can't be compared with an aware now) and a bad value.
+    context = {"dag_run": {"dag_id": "quake_lake", "dag_run_id": "x", "queued_at": queued_at}}
+    assert deadline_message(context, datetime(2026, 11, 24, 1, tzinfo=UTC)) == (
+        "quake_lake run x missed its deadline of None (state: None)"
+    )
+
+
 class FakeTaskInstance:
+    dag_id = "quake_lake"
     task_id = "usgs"
     try_number = 3
     run_id = "scheduled__2026-11-24T00:00:00+00:00"
@@ -96,7 +111,7 @@ def test_the_failure_message_without_a_log_url_or_a_task_instance():
     assert failure_message({"ti": NoConfigTaskInstance()}) == (
         "quake_lake task usgs failed for good (try 3) in run scheduled__2026-11-24T00:00:00+00:00"
     )
-    assert failure_message({}) == "quake_lake task None failed for good (try None) in run None"
+    assert failure_message({}) == "None task None failed for good (try None) in run None"
 
 
 @pytest.fixture
@@ -136,7 +151,7 @@ def test_the_failure_callback_posts_slack_json_to_the_webhook(monkeypatch, recei
 def test_the_deadline_callback_posts_to_the_webhook(monkeypatch, receiver):
     url, received, _ = receiver
     monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", url)
-    missed_deadline({"dag_run": {"dag_run_id": "manual__x"}})
+    missed_deadline({"dag_run": {"dag_id": "quake_lake", "dag_run_id": "manual__x"}})
     ((_, _, body),) = received
     assert json.loads(body)["text"].startswith("quake_lake run manual__x missed its deadline")
 
@@ -166,7 +181,8 @@ def silent_port():
 
 @pytest.mark.parametrize(
     "case",
-    ["http 500", "refused", "timeout", "bad url"],
+    # "closed port" is a refused connection on Linux; Windows retries the SYN until the timeout.
+    ["http 500", "closed port", "timeout", "bad url"],
 )
 def test_a_failed_post_is_logged_without_the_url_and_never_raises(
     monkeypatch, receiver, caplog, case
@@ -177,7 +193,7 @@ def test_a_failed_post_is_logged_without_the_url_and_never_raises(
     if case == "http 500":
         status[0] = 500
         hook = f"{url}/SECRET"
-    elif case == "refused":
+    elif case == "closed port":
         port = sock.getsockname()[1]
         sock.close()  # nothing listens there now
         hook = f"http://127.0.0.1:{port}/SECRET"

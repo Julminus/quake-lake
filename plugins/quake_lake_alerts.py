@@ -35,6 +35,8 @@ def notify(text: str) -> None:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        # shortcut: the timeout bounds the connect and each read, not the DNS lookup or the
+        # total; a thread with a join timeout would, if a slow resolver ever stalls an alert.
         with urllib.request.urlopen(request, timeout=TIMEOUT_S):
             pass
     except Exception as exc:
@@ -51,7 +53,7 @@ def failure_message(context: dict[str, Any]) -> str:
     """The task's context: `ti` is the task instance (Airflow 3's RuntimeTaskInstance)."""
     ti = context.get("ti")
     message = (
-        f"quake_lake task {getattr(ti, 'task_id', None)} failed for good "
+        f"{getattr(ti, 'dag_id', None)} task {getattr(ti, 'task_id', None)} failed for good "
         f"(try {getattr(ti, 'try_number', None)}) in run {getattr(ti, 'run_id', None)}"
     )
     try:
@@ -74,7 +76,7 @@ def deadline_message(context: dict[str, Any], now: datetime | None = None) -> st
     run = context.get("dag_run") or {}
     deadline = context.get("deadline") or {}
     message = (
-        f"quake_lake run {run.get('dag_run_id')} missed its deadline of "
+        f"{run.get('dag_id')} run {run.get('dag_run_id')} missed its deadline of "
         f"{deadline.get('deadline_time')} (state: {run.get('state')})"
     )
     try:
@@ -85,7 +87,8 @@ def deadline_message(context: dict[str, Any], now: datetime | None = None) -> st
 
 
 def missed_deadline(context: dict[str, Any]) -> None:
-    """The DeadlineAlert's callback; it runs in the scheduler, whose log gets the line."""
+    """The DeadlineAlert's callback. The LocalExecutor runs it as a workload of its own in the
+    scheduler's container, whose log gets the line."""
     message = deadline_message(context)
     log.error("%s", message)
     notify(message)
