@@ -253,12 +253,14 @@ dashboard joined the stack on 2026-12-12, so without its container):
   logs, a pipeline policy that reads bronze, rewrites silver and puts gold's marts, a query
   policy limited to silver's events, the gold bucket (read only) and the results bucket),
   each schedule's rule, event and permission, the memory, timeout and retries, the Glue
-  tables' locations, format, partition types and projection, and the wiring between modules
+  tables' locations, format, columns, partition types and projection, and the wiring between modules
   (the Lambda writes bronze, Athena reads silver and gold and writes results). To see that the checks have teeth, `scripts/mutate_infra.py` plants
-  48 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
-  condition, an hourly schedule made daily, ...): 47 fail a test; the one left is the
+  56 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
+  condition, an hourly schedule made daily, ...): 55 fail a test; the one left is the
   projection's year range, a setting
-  ([`mutations-s11.txt`](docs/results/mutations-s11.txt); from S11, before the gold tables). Two reviews got there: the first
+  ([`mutations-s11.txt`](docs/results/mutations-s11.txt), re-run 2026-12-12 with 8 bugs for
+  gold's tables; the tests missed 2 of those, a table's column types and a table left with one
+  column, until they compared each table's columns with `gold_columns.json`). Two reviews got there: the first
   version of the tests let 13 of 14 of a reviewer's mutations through, the second missed the
   root's wiring. CI runs all of it, plus the plan, on every push to `main` and every pull
   request; `make infra-check` locally (7 to 8.5 s).

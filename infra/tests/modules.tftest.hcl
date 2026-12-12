@@ -255,6 +255,12 @@ run "the_catalog_reads_silver_and_the_query_policy_is_scoped" {
     error_message = "Gold's marts are unpartitioned Parquet, each with its columns."
   }
   assert {
+    condition = {
+      for k, t in aws_glue_catalog_table.gold : k => [for c in t.storage_descriptor[0].columns : { name = c.name, type = c.type }]
+    } == jsondecode(file("modules/catalog/gold_columns.json"))
+    error_message = "Each gold table has exactly its mart's columns from gold_columns.json, in order, with their types."
+  }
+  assert {
     condition = (
       aws_athena_workgroup.this.configuration[0].result_configuration[0].output_location == "s3://test-results/"
       && aws_athena_workgroup.this.configuration[0].enforce_workgroup_configuration

@@ -1,7 +1,8 @@
 """Plant one bug at a time in infra/ and check that `terraform test` fails on each.
 
 Every file is restored afterwards, even on Ctrl-C. Needs an initialised infra/
-(`make infra-check` once). docs/results/mutations-s11.txt is one run:
+(`make infra-check` once). docs/results/mutations-s11.txt is one run (first made in S11,
+re-run 2026-12-12 with gold's tables):
 
     uv run python scripts/mutate_infra.py > docs/results/mutations-s11.txt
 
@@ -118,6 +119,26 @@ MUTATIONS = [
     (CAT, 'classification            = "parquet"', 'classification            = "json"'),
     (CAT, "parquet.serde.ParquetHiveSerDe", "lazy.LazySimpleSerDe"),
     (CAT, 'encryption_option = "SSE_S3"', 'encryption_option = "SSE_KMS"'),
+    # the catalog module: gold's tables (added 2026-12-12)
+    (
+        CAT,
+        'location      = "s3://${var.gold.bucket}/${each.key}/"',
+        'location      = "s3://${var.gold.bucket}/"',
+    ),
+    (CAT, '    classification = "parquet"', '    classification = "json"'),
+    (
+        CAT,
+        "for_each = each.value\n      content {\n        name = columns.value.name\n"
+        "        type = columns.value.type",
+        "for_each = each.value\n      content {\n        name = columns.value.name\n"
+        '        type = "string"',
+    ),
+    (CAT, "      for_each = each.value\n", "      for_each = slice(each.value, 0, 1)\n"),
+    (CAT, "Resource = var.gold.arn", 'Resource = "*"'),
+    (CAT, 'Resource = "${var.gold.arn}/*"', 'Resource = "*"'),
+    # the root: gold
+    (ROOT, "gold     = module.gold", "gold     = module.silver"),
+    (ROOT, 'Resource = "${module.gold.arn}/*"', 'Resource = "*"'),
     # the bucket module
     (BKT, "restrict_public_buckets = true", "restrict_public_buckets = false"),
     (BKT, '"aws:SecureTransport" = "false"', '"aws:SecureTransport" = "true"'),
