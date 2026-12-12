@@ -1,5 +1,5 @@
 # terraform -chdir=infra plan -input=false -no-color -var plan_without_credentials=true
-# Terraform 1.17.1, hashicorp/aws 6.74.0, hashicorp/archive 2.8.1; 2026-12-12T18:38:28Z; re-recorded on Windows for the alarms (S12k); the same lines as CI's plan step on Linux (run 49011861751, colours stripped)
+# Terraform 1.17.1, hashicorp/aws 6.74.0, hashicorp/archive 2.8.1; 2026-12-12T18:56:25Z; re-recorded on Windows for the alarms (S12k); the same lines as CI's plan step on Linux (run 49012924970, colours stripped)
 module.ingest.data.archive_file.package: Reading...
 module.ingest.data.archive_file.package: Read complete after 0s [id=c024aff60583b6092091ea7f6b8bc1053c123aff]
 
@@ -1097,24 +1097,41 @@ Terraform will perform the following actions:
       + arn                                   = (known after apply)
       + comparison_operator                   = "LessThanThreshold"
       + datapoints_to_alarm                   = 2
-      + dimensions                            = {
-          + "RuleName" = "quake-lake-ingest-bmkg"
-        }
       + evaluate_low_sample_count_percentiles = (known after apply)
       + evaluation_periods                    = 2
       + id                                    = (known after apply)
-      + metric_name                           = "SuccessfulInvocationAttempts"
-      + namespace                             = "AWS/Events"
       + ok_actions                            = (known after apply)
-      + period                                = 3600
       + region                                = "ap-southeast-1"
-      + statistic                             = "Sum"
       + tags_all                              = {
           + "managed-by" = "terraform"
           + "project"    = "quake-lake"
         }
       + threshold                             = 1
       + treat_missing_data                    = "breaching"
+
+      + metric_query {
+          + id          = "handoffs"
+          + return_data = false
+            # (3 unchanged attributes hidden)
+
+          + metric {
+              + dimensions  = {
+                  + "RuleName" = "quake-lake-ingest-bmkg"
+                }
+              + metric_name = "SuccessfulInvocationAttempts"
+              + namespace   = "AWS/Events"
+              + period      = 3600
+              + stat        = "Sum"
+                # (1 unchanged attribute hidden)
+            }
+        }
+      + metric_query {
+          + expression  = "FILL(handoffs, 0)"
+          + id          = "runs"
+          + label       = "Events from quake-lake-ingest-bmkg Lambda accepted"
+          + return_data = true
+            # (1 unchanged attribute hidden)
+        }
     }
 
   # module.ingest.aws_cloudwatch_metric_alarm.schedule["usgs"] will be created
@@ -1126,24 +1143,41 @@ Terraform will perform the following actions:
       + arn                                   = (known after apply)
       + comparison_operator                   = "LessThanThreshold"
       + datapoints_to_alarm                   = 25
-      + dimensions                            = {
-          + "RuleName" = "quake-lake-ingest-usgs"
-        }
       + evaluate_low_sample_count_percentiles = (known after apply)
       + evaluation_periods                    = 25
       + id                                    = (known after apply)
-      + metric_name                           = "SuccessfulInvocationAttempts"
-      + namespace                             = "AWS/Events"
       + ok_actions                            = (known after apply)
-      + period                                = 3600
       + region                                = "ap-southeast-1"
-      + statistic                             = "Sum"
       + tags_all                              = {
           + "managed-by" = "terraform"
           + "project"    = "quake-lake"
         }
       + threshold                             = 1
       + treat_missing_data                    = "breaching"
+
+      + metric_query {
+          + id          = "handoffs"
+          + return_data = false
+            # (3 unchanged attributes hidden)
+
+          + metric {
+              + dimensions  = {
+                  + "RuleName" = "quake-lake-ingest-usgs"
+                }
+              + metric_name = "SuccessfulInvocationAttempts"
+              + namespace   = "AWS/Events"
+              + period      = 3600
+              + stat        = "Sum"
+                # (1 unchanged attribute hidden)
+            }
+        }
+      + metric_query {
+          + expression  = "FILL(handoffs, 0)"
+          + id          = "runs"
+          + label       = "Events from quake-lake-ingest-usgs Lambda accepted"
+          + return_data = true
+            # (1 unchanged attribute hidden)
+        }
     }
 
   # module.ingest.aws_iam_role.this will be created
