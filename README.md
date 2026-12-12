@@ -188,15 +188,30 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   USGS data, 6 pairs of different events were that close.
 - **0 of 26,913 real records failed validation.** The tests cover 29 kinds of bad record and
   8 kinds of unreadable object; each lands in `quarantine/events.jsonl` with its raw record.
-- **Provinces: the nearest-reference-point rule agrees with province polygons for 93.5% of
-  events** (OCHA's 34-province boundaries, compared at that level): 98.1% of the 4,117 on
-  land and 92.7% of the 22,665 at sea. It does worst at sea 100 to 200 km from the nearest
-  reference point (87.5%); beyond 200 km it agrees 96.6%.
+- **Provinces: polygons since 2026-12-13, measured before and after on the same 26,920
+  events.** Until then, silver gave each event the province of the nearest of 522 regency
+  reference points, which agreed with OCHA's 34-province boundaries for 93.5% of events
+  (S8: 98.1% on land, 92.7% at sea, 87.5% at sea 100 to 200 km from a reference point).
+  Now the province is the polygon that holds the epicentre, else the nearest one
+  ([design decisions](#design-decisions)). **1,863 events (6.9%) changed province, 1,710 of
+  them Indonesian**; 1,696 of the 1,863 are outside every polygon. The commonest move is
+  Sulawesi Utara to Maluku Utara (621 events, the northern Molucca Sea), then Bengkulu to
+  Sumatera Barat (147, at sea south of the Mentawai Islands). Against OCHA's ADM1, the reference S8
+  used, agreement went from 93.5% to 99.8%, but that is close to circular: the new polygons
+  are OCHA's own regencies, so it measures the simplification and the offshore rule. Against
+  OpenStreetMap's ADM1 (2017, drawn independently, also 34 provinces) it went from **94.2%
+  to 99.0%**: on land 98.0% to 99.6%, at sea 93.5% to 98.9%, and at sea 100 to 200 km from
+  a reference point 89.1% to 98.0%
+  ([`province-polygons-s12i.json`](docs/results/province-polygons-s12i.json)).
+  4,119 events are inside a province and 22,801 outside all of them, a median 43 km from the
+  nearest province's edge (95% within 189 km). The step takes about 1 s of the silver
+  build (the nearest point took 0.02 s).
 - **The USGS box is not Indonesia.** For 22.9% of the USGS events, USGS's nearest town is in
   another country (3,712 in the Philippines, 2,160 in Timor-Leste, 180 in Papua New Guinea,
   43 in Palau). Silver still gives each its nearest Indonesian province, with `province_km`,
   so gold can decide what counts: 3,666 of Sulawesi Utara's 5,734 events have a USGS place
-  in the Philippines.
+  in the Philippines (S8, nearest reference point; with polygons Sulawesi Utara has 5,229 of
+  26,920, 2026-12-13).
 
 ### Gold
 
@@ -206,13 +221,14 @@ Built with dbt from the silver above (26,782 events).
   1.1 s** (1.11 to 1.23 s on 2026-12-11, after the local-day mart was added; before it, 7
   models and 41 tests took 0.92 to 0.98 s, 2.6 s when dbt had to parse the project from
   scratch, and `make gold`, with dbt's start-up, 2.7 s on a repeat run and about 5 s on the
-  first). All 63 pass.
+  first). All 63 pass. Since 2026-12-13 there are 52 data tests (`offshore` is not null), and
+  all 64 pass on the local lake.
 - **20,638 of the 26,781 earthquakes count as Indonesian (77%).** USGS places the other
   6,143 in another country: 3,722 in the Philippines, 2,167 in Timor-Leste, 180 in Papua New
   Guinea, 48 in Palau, 23 in Malaysia, 2 near India's Nicobar Islands and 1 in Australia. The
   1,193 that USGS names only by a sea or region (1,017 "Banda Sea", 114 "Molucca Sea") and
   the 13 that only BMKG lists count as Indonesian. Sulawesi Utara keeps 2,056 of the 5,734
-  events silver gave it.
+  events silver gave it (1,533 of 5,229 with polygons, 2026-12-13).
 - **The rule's limit, measured:** USGS names the nearest town on its own list, which can be
   far away. 287 events it places in the Philippines, 134 in Timor-Leste and 28 in Papua New
   Guinea are within 50 km of an Indonesian regency reference point, such as one "214 km S of
@@ -221,13 +237,15 @@ Built with dbt from the silver above (26,782 events).
   settle it (see the design decisions).
 - **Where they are:** Maluku 3,943, Maluku Utara 3,616, Sulawesi Utara 2,056, Nusa Tenggara
   Timur 1,596 and Papua 1,100 lead the 36 provinces with any; by region, Maluku has 7,559 and
-  Kalimantan 42. 68% are shallow (under 70 km) and 708 are deep (300 km or more).
+  Kalimantan 42. With polygons (2026-12-13, 20,740 Indonesian earthquakes): Maluku Utara
+  4,230, Maluku 3,948, Nusa Tenggara Timur 1,610, Sulawesi Utara 1,533 and Papua 1,160 lead
+  37 provinces (Kepulauan Riau gets its first). 68% are shallow (under 70 km) and 708 are deep (300 km or more).
 - **A median of 4 Indonesian earthquakes a day** (UTC) over the 4,343 days since 2015, and 87
   days with none. The busiest, 2 April 2026 (UTC), had 135: 132 of them in the northern
   Molucca Sea, which USGS places near Bitung or Ternate, in the hours after an M7.4 there
   at 22:48 UTC on 1 April (07:48 on the 2nd in Maluku Utara's time, WIT). UTC days put the
-  M7.4 on the day before, and the nearest-province rule splits the 132 between Sulawesi
-  Utara (69) and Maluku Utara (63).
+  M7.4 on the day before. The nearest reference points split the 132 between Sulawesi
+  Utara (69) and Maluku Utara (63); the polygons put 130 of the day's 135 in Maluku Utara.
 - **The incremental fact table, on a real next fetch.** After a BMKG snapshot and a 7-day
   USGS look-back on 2026-11-22, `fct_earthquakes` rewrote **6 of its 26,786 rows** (5 new
   events, 1 that USGS had revised) and the result was **identical to a full refresh** (no
@@ -326,9 +344,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **250 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 233 of them run, in about
-  19 s (one run on 2026-12-12; 33 s with coverage); the other 17 are the 13 that test the
+- **253 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 236 of them run, in about
+  19 s (one run on 2026-12-13; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
   dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
@@ -366,7 +384,7 @@ flowchart LR
     B --> P["parse + pandera checks"]
     P -- "fails" --> Q["silver/quarantine/events.jsonl"]
     P --> DD["newest version per id,<br/>deleted ones dropped,<br/>BMKG folded into USGS<br/>(10 s, 100 km)"]
-    DD --> PR["nearest province<br/>(522 regency points)"]
+    DD --> PR["province polygon<br/>(else the nearest, offshore)"]
     PR --> SV["silver/events/year=…/month=…/part-0.parquet"]
     SV --> STG["dbt staging views"]
     STG --> INT["int_earthquakes<br/>classes, country of USGS's place"]
@@ -425,7 +443,8 @@ silver/
 | `magnitude`, `mag_type` | double, string | `mag_type` is USGS's (`mb`, `mww`, ...); BMKG doesn't say |
 | `place`, `event_type` | string | USGS's `place` or BMKG's `Wilayah`; `earthquake`, `volcanic eruption`, ... |
 | `bmkg_id` | string | the BMKG event this row is, or was merged with; empty if BMKG never listed it |
-| `province_code`, `province`, `province_km` | string, string, double | ISO 3166-2 code and name of the province of the nearest regency reference point, and the distance to that point |
+| `province_code`, `province`, `province_km` | string, string, double | ISO 3166-2 code and name of the province whose polygon holds the epicentre, else of the nearest province; `province_km` is 0 inside it, else the distance to its nearest boundary vertex |
+| `offshore` | boolean | outside every province polygon: at sea, or on another country's land (Mindanao, Timor-Leste) |
 | `bronze_key` | string | the bronze object the row came from |
 
 - **`make gold`** (`dbt build` on the project in [`transform/`](transform/)) reads silver in
@@ -438,7 +457,7 @@ silver/
 | `fct_earthquakes` | incremental table | earthquake in the USGS box, with `in_indonesia` |
 | `dim_province` | table | province (38), with its region, its time zone (WIB, WITA or WIT, and its UTC offset), its number of reference points and their mean location |
 | `agg_daily_activity` | table | UTC day from the first to the last, Indonesian earthquakes only (count, M5+, M6+, shallow, largest magnitude) |
-| `agg_daily_activity_local` | table | time zone and local calendar day, each earthquake on its nearest province's clock, Indonesian earthquakes only (count, M5+, largest magnitude) |
+| `agg_daily_activity_local` | table | time zone and local calendar day, each earthquake on its province's clock, Indonesian earthquakes only (count, M5+, largest magnitude) |
 | `agg_province_magnitude` | table | province and magnitude class, Indonesian earthquakes only |
 
 Two seeds: `usgs_place_regions.csv` (which country each region in USGS's `place` belongs
@@ -720,15 +739,35 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   has no ids, so silver names a BMKG event by its origin time: a revised time would make a
   second event. That hasn't happened yet: the 25 events in both the recorded snapshot
   (2026-11-20) and the next day's had the same times, places and magnitudes.
-- **Provinces from 522 reference points, not polygons.** The bundled table
-  (`src/quake_lake/provinces.csv`, 25 KB) has one centre point per regency, city and large
-  lake, with its province, from OCHA's Indonesia boundaries; `scripts/build_provinces.py`
-  rebuilds it and applies the 2022 split of Papua into six provinces, which OCHA's 2020 data
-  predates. Nearest point is a numpy dot product with no geometry dependency, and it agrees
-  with polygons for 93.5% of events. It is wrong mostly at sea, 50 to 200 km from a
-  reference point, where the nearest province is arguable anyway; point-in-polygon with
-  bundled, simplified boundaries is the upgrade if a province leaderboard needs those few
-  percent.
+- **Provinces from bundled, simplified polygons (since 2026-12-13).** No source of
+  province boundaries with a license for this repository has the 38 provinces of 2022:
+  OCHA's ADM1 (HDX, reviewed 2025) and geoBoundaries' OpenStreetMap release (2017) both
+  have 34, and GADM forbids redistribution. Papua's new provinces are made of whole
+  regencies, though, so `scripts/build_province_polygons.py` builds them from OCHA's 522
+  regencies (CC BY 3.0 IGO, via geoBoundaries, pinned by commit and SHA-256): each regency
+  takes its province from `provinces.csv` (the 2022 split applied), they merge into 38
+  provinces, which are simplified together at 0.01 degrees (about 1.1 km; GEOS coverage
+  simplification, so neighbours keep one shared border), islands under 1 km² are dropped
+  (3,909 of 5,130 islands, 0.04% of the land), edges are cut to at most 0.05 degrees and
+  coordinates rounded to 0.001. The result, `src/quake_lake/provinces.json`, is 442 KB
+  (142 KB gzipped) with 1,226 rings and 30,344 vertices. It is committed, not downloaded at
+  build time, so silver needs no network and gives the same answer everywhere; the ingest
+  Lambda's zip carries it too (it zips `src/`), about 140 KB more.
+  Point in polygon is numpy (an even-odd test over each province's rings), so silver gains
+  no dependency: shapely isn't installed, and DuckDB's spatial extension is a download.
+  **The offshore rule:** an event outside every polygon gets the province with the nearest
+  boundary vertex, `province_km` the distance to it (vertices are at most 5.5 km apart, so it
+  overstates the distance to the coast by up to about 2.8 km), and `offshore = true`.
+  That covers the sea, the dropped islets and land in other countries (an event in
+  Mindanao gets Sulawesi Utara, about 200 km away); whether it counts as Indonesian is still
+  gold's rule (below). The limits: an event within about 1 km of a coast may land on the
+  wrong side of the simplified line (Jayapura's own coordinate is 1.6 km "offshore"), and the
+  nearest province at sea is a convention, not a sea border. `provinces.csv` stays: it
+  names the provinces, `dim_province` counts its reference points, and a test checks the
+  two files have the same 38.
+  The new `offshore` column changes `fct_earthquakes`' columns, and the fact fails on a
+  schema change (`on_schema_change='fail'`), so a gold built before it needs one
+  `dbt build --full-refresh` (the local lake had it on 2026-12-13).
 - **Every event type stays in silver.** USGS lists one volcanic eruption among the 26,769;
   silver keeps it as `event_type = volcanic eruption`, and gold's `int_earthquakes` drops it.
 - **The country list is a seed, not code.** The box USGS is queried with reaches the
@@ -747,7 +786,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   typo such as `id` would make the 19,430 events USGS places in Indonesia foreign). A
   distance rule ("within 50 km of a reference point is Indonesian") would fix Sangihe and
   break the Timor-Leste border, so the upgrade is territory polygons, not another
-  threshold.
+  threshold. The province polygons settle it on land (`offshore = false` is Indonesian land)
+  but not at sea, where 85% of the events are.
 - **The fact keeps every earthquake; the aggregates count the Indonesian ones.**
   `fct_earthquakes` has all 26,781 earthquakes in the box with `in_indonesia`, so a question
   about the whole region still has the data, while the daily and province marts answer for
@@ -774,7 +814,7 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
 - **Days are UTC days, with a local-day mart beside them.** Indonesia spans three time
   zones (WIB, WITA, WIT), so a "local day" depends on the province: the fact's columns end
   in `_utc` and `agg_daily_activity` counts UTC days, while `agg_daily_activity_local` puts
-  each earthquake on its nearest province's clock (since 2026-12-11). Each zone's first and
+  each earthquake on its province's clock (since 2026-12-11). Each zone's first and
   last local days are partial, because the data starts and stops at UTC midnight.
 - **No dbt packages, no telemetry.** The one test dbt doesn't ship, `accepted_range`, is a
   few lines in `transform/tests/generic/`, so there is no `dbt deps` step that needs the
@@ -846,7 +886,7 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   enough to end before 00:00 UTC (about 10 s a day); a one-slot pool on silver, gold,
   freshness and export_gold is the fix if that's not enough. Airflow refuses a second backfill of the DAG
   until the first is marked complete.
-- **The data-quality checks are dbt's, in two places.** `dbt build` runs the 51 data tests
+- **The data-quality checks are dbt's, in two places.** `dbt build` runs the 52 data tests
   between the models, so a failing test stops the marts downstream of it from being
   replaced (a `dbt run` followed by `dbt test` would publish first and check after); then
   `dbt source freshness` fails the latest run when silver's newest event is 7 days old.
@@ -1011,8 +1051,9 @@ AI agents. The results that most need a person:
 - **What counts as an Indonesian earthquake.** The rule (Indonesian unless USGS's place names
   another country) is a default chosen in S9 and still open; its measured limit is under
   "The country list is a seed, not code" in the design decisions.
-- **The provinces.** Each event's province was measured against OCHA's polygons (93.5% agree,
-  [Silver](#silver)), not spot-checked by someone who knows the places.
+- **The provinces.** Each event's province was measured against OCHA's and OpenStreetMap's
+  polygons (99.8% and 99.0% agree since the polygons of 2026-12-13, [Silver](#silver)), not
+  spot-checked by someone who knows the places; at sea, "nearest province" is a convention.
 
 ## What's next
 
@@ -1029,8 +1070,8 @@ AI agents. The results that most need a person:
   would fetch BMKG and USGS live, so CI would need them pointed at recorded responses).
 - **Gold, later:** nothing open. (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
-- **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3;
-  province polygons.
+- **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3.
+  (Done: province polygons, 2026-12-13.)
 - **Bronze, later:** events USGS moves out of the box (none in a year here): a second,
   wider box for the update-time query, if one ever does.
 
@@ -1043,9 +1084,17 @@ Earthquake data from the [USGS Earthquake Hazards Program](https://earthquake.us
 The province reference points are derived from OCHA's
 [Indonesia administrative boundaries](https://data.humdata.org/dataset/cod-ab-idn) (COD-AB,
 from BPS and BIG), licensed [CC BY-IGO 3.0](https://creativecommons.org/licenses/by/3.0/igo/);
-the 2022 Papua provinces were checked against [Wikidata](https://www.wikidata.org/) (CC0). The
-polygons used only to measure the province step are OCHA's too, from
-[geoBoundaries](https://www.geoboundaries.org/) (gbHumanitarian, IDN ADM1).
+the 2022 Papua provinces were checked against [Wikidata](https://www.wikidata.org/) (CC0).
+The province polygons (`src/quake_lake/provinces.json`) are adapted from the same dataset's
+level 2 (522 regencies), as redistributed by [geoBoundaries](https://www.geoboundaries.org/)
+(gbHumanitarian, IDN ADM2): "Indonesia - Subnational Administrative Boundaries", OCHA
+Regional Office for Asia and the Pacific, from BPS and BIG, licensed
+[CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/legalcode). Changed: the
+regencies are merged into the 38 provinces of 2022, simplified, and islands under 1 km² are
+dropped (`scripts/build_province_polygons.py`). The polygons used only to measure the
+province step are OCHA's ADM1, from geoBoundaries too, and OpenStreetMap's (© OpenStreetMap
+contributors, [ODbL](https://opendatacommons.org/licenses/odbl/), via geoBoundaries' gbOpen
+IDN ADM1); neither is in the repository.
 
 ## License
 
