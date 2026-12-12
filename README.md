@@ -459,7 +459,10 @@ flowchart LR
   the gold volume, mounted read-only, so it never holds the file the `gold` task writes. Until a
   first run has exported them, the page says gold is missing. Checked here with the image and
   `lake/gold_parquet` (the 2026-11-21 marts) bind-mounted, in headless Chrome: the same four
-  numbers as `make dashboard` (20,638 earthquakes). CI builds the image, renders the page in
+  numbers as `make dashboard` (20,638 earthquakes). And on the DAG's own export (2026-12-12,
+  the catch-up run for 11 December, `usgs` fetched live): the page showed 20,710 earthquakes,
+  2,188 of M5 and up, newest 2026-12-12 11:20 UTC, the same counts DuckDB gives for the
+  exported `fct_earthquakes.parquet` in the gold volume. CI builds the image, renders the page in
   it (no export yet: the missing-gold message, not an error) and checks Streamlit's health
   endpoint.
 
@@ -924,11 +927,6 @@ AI agents. The results that most need a person:
 
 ## What's next
 
-- **The compose dashboard on the DAG's own export** (the service itself was added on
-  2026-12-12, see Airflow above): not checked yet. A `docker compose up` on 2026-12-12 got as far as the
-  catch-up's `export_gold` writing the five marts to the gold volume, with the dashboard
-  healthy, before the stack was stopped for this PC's memory; CI checks the two halves (the
-  DAG task writes the marts, and the image renders the page).
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here):
   the marts as Parquet (`quake-lake export-gold` writes them since 2026-12-12), loaded with `bq load
   --source_format=PARQUET`, and a Looker Studio report on them.
