@@ -33,7 +33,7 @@ RULES_KM = {  # rule -> km offshore that still counts (None: inside a polygon on
 }
 COLUMNS = (
     "event_id, row_source, place, place_country_code, in_indonesia,"
-    " province_code, province_km, offshore, magnitude"
+    " province_code, province_km, offshore, magnitude, updated_utc"
 )
 
 
@@ -76,7 +76,7 @@ def examples(df: pd.DataFrame, mask: np.ndarray, n: int = 3) -> list[dict[str, o
             "province": r.province_code,
             "province_km": r.province_km,
             "offshore": bool(r.offshore),
-            "magnitude": r.magnitude,
+            "magnitude": None if pd.isna(r.magnitude) else r.magnitude,
         }
         for r in rows.itertuples()
     ]
@@ -89,6 +89,8 @@ def by_country(df: pd.DataFrame, mask: np.ndarray) -> dict[str, int]:
 
 
 def measure(df: pd.DataFrame) -> dict[str, object]:
+    # to_numpy(dtype=bool) would read a null offshore as False, i.e. "inside".
+    assert not df[["in_indonesia", "offshore", "province_km"]].isna().any().any()
     current = df["in_indonesia"].to_numpy(dtype=bool)
     offshore = df["offshore"].to_numpy(dtype=bool)
     km = df["province_km"].to_numpy(dtype=float)
@@ -105,6 +107,8 @@ def measure(df: pd.DataFrame) -> dict[str, object]:
     best = max(rules, key=lambda r: rules[r]["kappa"])  # type: ignore[index]
     return {
         "earthquakes": len(df),
+        # Which gold this is: a daily refresh changes the counts.
+        "gold_max_updated_utc": str(df["updated_utc"].max()),
         "current_in_indonesia": int(current.sum()),
         "inside_polygon": int((~offshore).sum()),
         "offshore": int(offshore.sum()),
@@ -126,7 +130,7 @@ def main() -> None:
     with duckdb.connect(args.gold, read_only=True) as con:
         df = con.sql(f"select {COLUMNS} from fct_earthquakes order by event_id").df()
     report = measure(df)
-    text = json.dumps(report, indent=2, default=str) + "\n"
+    text = json.dumps(report, indent=2, default=str, allow_nan=False) + "\n"
     Path(args.out).write_text(text, newline="\n", encoding="utf-8")
     print(text)
 

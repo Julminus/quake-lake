@@ -243,13 +243,14 @@ Built with dbt from the silver above (26,782 events).
   26,919) against polygon rules
   ([`in-indonesia-s12j.json`](docs/results/in-indonesia-s12j.json)): inside a province
   4,118 (agree 37.2%, Cohen's kappa 0.09); inside or offshore within 12 nmi (22.2 km, the
-  territorial sea's width) 10,405 (51.7%, 0.14); within 50 km 17,055 (65.9%, 0.20);
+  territorial sea's width, measured to a boundary vertex of the simplified polygons, so up
+  to about 2.8 km short of 12 nmi from the coast) 10,405 (51.7%, 0.14); within 50 km 17,055 (65.9%, 0.20);
   within 100 km 22,627 (76.2%, **0.25, the closest match**); within 200 nmi (370.4 km)
   26,857 (77.0%, 0.005: it calls almost everything Indonesian, and calling everything
   Indonesian agrees 77.05% for free). No polygon rule reproduces the place-text rule; they
   answer different questions. Today's rule counts the open Indian Ocean ("southwest of
   Sumatra, Indonesia", 622 km from Sumatera Barat, M7.8) and leaves out 147 events inside
-  Indonesian provinces that USGS names by a foreign town, such as "47 km NW of Maubara,
+  Indonesian provinces whose USGS place is in another country, such as "47 km NW of Maubara,
   Timor Leste" (inside Nusa Tenggara Timur's polygon, by its coordinates on Alor) and
   "207 km SE of Sarangani, Philippines" (inside Sulawesi Utara's, the Talaud Islands), and
   water 1.3 km from Maluku's islands ("125 km NNE of Lospalos, Timor Leste", M7.3).
