@@ -898,7 +898,7 @@ province reference table (`src/quake_lake/provinces.csv`, built by
   them run `dbt build`, with its 41 data tests and 2 unit tests, on a small gold); CI runs the
   other 15 (the Airflow DAG tests in the Airflow image, a Linux-only test and the 2 against
   MinIO). See [Tests](#tests).
-- Run during the sessions, not on every commit: the planted-bug runs (47 of 48 caught in
+- Run during the sessions, not on every commit: the planted-bug runs (55 of 56 caught in
   `infra/`, 32 of 33 in the dashboard).
 - CI on GitHub during the sessions: 34 runs from 2026-11-21 to 2026-11-27. 31 green, 1
   cancelled by a newer push, 2 red: on `28d1d2e`, a CI step looked for an error message the
