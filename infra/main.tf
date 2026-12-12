@@ -37,7 +37,9 @@ module "ingest" {
     # BMKG's feeds only hold the latest events, so they are polled every hour;
     # USGS once a day: every event it added, revised or deleted in the last 7 days, any
     # origin time. An alarm goes off when BMKG hasn't run for 2 hours, or USGS for 25 (a
-    # day plus an hour's slack).
+    # day plus an hour's slack). BMKG's 2 hours mean one missed run can alarm and clear
+    # minutes later, once the next run's metric lands; kept, since a missed BMKG run loses
+    # its events for good.
     bmkg = {
       expression        = "rate(1 hour)"
       event             = jsonencode({ sources = ["bmkg"] })

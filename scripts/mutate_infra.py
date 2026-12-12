@@ -2,7 +2,8 @@
 
 Every file is restored afterwards, even on Ctrl-C. Needs an initialised infra/
 (`make infra-check` once). docs/results/mutations-s11.txt is one run (first made in S11,
-re-run 2026-12-12 with gold's tables, 2026-12-13 with the ingest alarms):
+re-run 2026-12-12 with gold's tables, 2026-12-13 with the ingest alarms and again with
+the schedule alarms' two dimension sets):
 
     uv run python scripts/mutate_infra.py > docs/results/mutations-s11.txt
 
@@ -88,7 +89,19 @@ MUTATIONS = [
     (ING, 'treat_missing_data  = "notBreaching"', 'treat_missing_data  = "breaching"'),
     (ING, "alarm_actions       = [aws_sns_topic.alarms.arn]", "alarm_actions       = []"),
     (ING, "ok_actions          = [aws_sns_topic.alarms.arn]", "ok_actions          = []"),
-    (ING, 'expression  = "FILL(handoffs, 0)"', 'expression  = "handoffs"'),
+    (ING, '"FILL(by_rule, 0) + FILL(by_bus_rule, 0)"', '"by_rule + by_bus_rule"'),
+    (ING, '"FILL(by_rule, 0) + FILL(by_bus_rule, 0)"', '"FILL(by_rule, 0)"'),
+    (ING, 'EventBusName = "default"', 'EventBusName = "quake-lake"'),
+    (
+        ING,
+        '{ EventBusName = "default", RuleName = aws_cloudwatch_event_rule.this[each.key].name }',
+        "{ RuleName = aws_cloudwatch_event_rule.this[each.key].name }",
+    ),
+    (
+        ING,
+        '"default", RuleName = aws_cloudwatch_event_rule.this[each.key].name }',
+        '"default", RuleName = values(aws_cloudwatch_event_rule.this)[0].name }',
+    ),
     (ING, "return_data = true", "return_data = false"),
     (ING, 'namespace   = "AWS/Events"', 'namespace   = "AWS/Lambda"'),
     (

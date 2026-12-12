@@ -338,12 +338,12 @@ dashboard joined the stack on 2026-12-12, so without its container):
   workgroup and two IAM policies ([the plan](docs/results/plan-s11.txt), first recorded in
   S11 with 33, re-recorded 2026-12-13). The plan is byte-identical from Windows and from
   Linux (CI's plan step), down to the hash of the Lambda's 174,395-byte zip.
-- **About 43 cents a month as deployed** ($0.426 in the first month, $0.428 in the twelfth),
-  from AWS's own price list for Singapore with no free tier applied; 40 cents of it are the
-  four alarms, which CloudWatch's first 10 alarms in an account make free (3 cents without
-  them). A daily silver rebuild
-  from a PC and 300 Athena queries a month bring it to $0.99 and $1.56 ($0.91 and $1.20
-  inside the free 100 GB of transfer); the biggest line is Athena considering partitions
+- **About 63 cents a month as deployed** ($0.626 in the first month, $0.628 in the twelfth),
+  from AWS's own price list for Singapore with no free tier applied; 60 cents of it are the
+  four alarms' six metrics, which CloudWatch's first 10 alarm metrics in an account make
+  free (3 cents without them). A daily silver rebuild
+  from a PC and 300 Athena queries a month bring it to $1.19 and $1.76 ($1.11 and $1.40
+  inside the free 100 GB of transfer); the biggest line after the alarms is Athena considering partitions
   that don't exist yet (an assumed S3 LIST each). Details and assumptions:
   [`docs/aws-cost-estimate.md`](docs/aws-cost-estimate.md).
 - **256 MB for the Lambda: half the init time of 128 MB, for a fraction of a cent.** The
@@ -368,11 +368,12 @@ dashboard joined the stack on 2026-12-12, so without its container):
   is set), the Glue
   tables' locations, format, columns, partition types and projection, and the wiring between modules
   (the Lambda writes bronze, Athena reads silver and gold and writes results). To see that the checks have teeth, `scripts/mutate_infra.py` plants
-  93 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
-  condition, an hourly schedule made daily, an alarm on the wrong metric or rule, ...): 92
+  97 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
+  condition, an hourly schedule made daily, an alarm on the wrong metric or rule, ...): 96
   fail a test; the one left is the projection's year range, a setting
   ([`mutations-s11.txt`](docs/results/mutations-s11.txt), re-run 2026-12-12 with 8 bugs for
-  gold's tables and 2026-12-13 with 37 for the alarms, all caught; the tests missed 2 of gold's, a table's column types and a table left with one
+  gold's tables and 2026-12-13 with 37 for the alarms, then 4 more for their second
+  dimension set and its sum, all caught; the tests missed 2 of gold's, a table's column types and a table left with one
   column, until they compared each table's columns with `gold_columns.json`). Two reviews got there: the first
   version of the tests let 13 of 14 of a reviewer's mutations through, the second missed the
   root's wiring. CI runs all of it, plus the plan, on every push to `main` and every pull
@@ -681,6 +682,9 @@ outputs then give `BRONZE_URI` and `SILVER_URI` for the CLI, and the policies to
 For the alarms to email you, add `-var alarm_email=you@example.com` (or set
 `TF_VAR_alarm_email`) and click the link AWS sends; without it they only show in the
 CloudWatch console, or subscribe anything to the topic in the `ingest.alarms` output.
+After the first scheduled runs, check which dimension sets EventBridge publishes for the
+missed-run alarms (they query both; see the alarms' design note):
+`aws cloudwatch list-metrics --namespace AWS/Events --metric-name SuccessfulInvocationAttempts`.
 Queries go to the `quake-lake` workgroup with `quake_lake` as the database (with the AWS
 CLI, `--work-group quake-lake --query-execution-context Database=quake_lake`); none of this
 has been run, since nothing has been applied.
@@ -1034,8 +1038,18 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   handoff to the function, USGS's after 25 (a day plus an hour's slack). An hour with no
   handoff publishes nothing, and CloudWatch fills as few missing points as it can with
   "breaching", looking further back for real ones, so the alarm would fire some
-  undocumented time later; `FILL(handoffs, 0)` makes each empty hour a real 0 (a review
-  caught this). `Throttles` has an alarm too: Lambda retries a throttled asynchronous event
+  undocumented time later; `FILL` makes each empty hour a real 0 (a review
+  caught this). Which dimensions AWS publishes that metric under is not known here: AWS's
+  metric table lists the attempt metrics with `EventBusName` and `RuleName`, while the
+  older `Invocations` is documented with `RuleName` alone for default-bus rules, and
+  CloudWatch only matches the exact set. So each alarm queries both and alarms on
+  `FILL(by_rule, 0) + FILL(by_bus_rule, 0)`: a set AWS never publishes adds 0, and one
+  published twice only doubles a count compared with 1 (a second review caught this). The
+  price is a second metric per schedule alarm. BMKG's 2 hours have a side effect: one
+  missed run can raise ALARM and then OK minutes later, since the window is empty from the
+  next run's start until its metric lands. That is kept on purpose: a missed BMKG run
+  loses its events for good (its feeds hold only the latest ones), so one miss should
+  notify. `Throttles` has an alarm too: Lambda retries a throttled asynchronous event
   for up to 6 hours and then drops it without an error, and this alarms at the first
   throttle, before anything is lost. Errors and
   throttles are per function (Lambda's metrics can't tell which schedule invoked it),
@@ -1043,8 +1057,9 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   subscription exists only when `alarm_email` is set (none is committed). Not watched: a
   run that succeeds but writes little (the handler fails rather than skip a feed), and the
   alarms themselves; after an apply each schedule's alarm is in ALARM until its first run.
-  They cost $0.10 a month each without CloudWatch's 10 free alarms, the biggest line of the
-  as-deployed estimate.
+  CloudWatch bills $0.10 a month per metric an alarm reads: $0.10 for each function alarm,
+  $0.20 for each schedule's, $0.60 in all without CloudWatch's 10 free alarm metrics, the
+  biggest line of the as-deployed estimate.
 - **Partition projection, not a crawler.** The Glue table computes silver's
   `year=/month=` partitions from its properties, so a new month needs no crawler run and no
   `MSCK REPAIR TABLE`. The cost is the range: Athena sees 2015 to 2035 (`silver_years`),
@@ -1115,7 +1130,7 @@ province reference table (`src/quake_lake/provinces.csv`, built by
   them run `dbt build`, with its 41 data tests and 2 unit tests, on a small gold); CI runs the
   other 15 (the Airflow DAG tests in the Airflow image, a Linux-only test and the 2 against
   MinIO). See [Tests](#tests).
-- Run during the sessions, not on every commit: the planted-bug runs (92 of 93 caught in
+- Run during the sessions, not on every commit: the planted-bug runs (96 of 97 caught in
   `infra/`, 32 of 33 in the dashboard).
 - CI on GitHub during the sessions: 34 runs from 2026-11-21 to 2026-11-27. 31 green, 1
   cancelled by a newer push, 2 red: on `28d1d2e`, a CI step looked for an error message the

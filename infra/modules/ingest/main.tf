@@ -230,7 +230,7 @@ resource "aws_cloudwatch_metric_alarm" "function" {
 # A schedule that stops (its rule disabled or deleted, the function's permission or the
 # function gone) raises no error anywhere. These alarm when EventBridge hasn't handed the
 # function an event from the rule for alarm_after_hours hours: SuccessfulInvocationAttempts
-# (RuleName alone: the default bus) counts the handoffs Lambda accepted. An hour with none
+# counts the handoffs Lambda accepted (both dimension sets, below). An hour with none
 # publishes nothing, and CloudWatch fills as few missing points as it can with "breaching"
 # (it looks further back for real ones), so FILL makes each such hour a real 0 and the
 # alarm goes off after exactly alarm_after_hours empty hours; "breaching" stays for a
@@ -251,18 +251,28 @@ resource "aws_cloudwatch_metric_alarm" "schedule" {
 
   metric_query {
     id          = "runs"
-    expression  = "FILL(handoffs, 0)"
+    expression  = "FILL(by_rule, 0) + FILL(by_bus_rule, 0)"
     label       = "Events from ${aws_cloudwatch_event_rule.this[each.key].name} Lambda accepted"
     return_data = true
   }
-  metric_query {
-    id = "handoffs"
-    metric {
-      namespace   = "AWS/Events"
-      metric_name = "SuccessfulInvocationAttempts"
-      dimensions  = { RuleName = aws_cloudwatch_event_rule.this[each.key].name }
-      stat        = "Sum"
-      period      = 3600
+  # AWS's metric table lists the attempt metrics with EventBusName and RuleName, the older
+  # Invocations with RuleName alone for default-bus rules; CloudWatch matches the exact set,
+  # and which one AWS publishes is untested here (no account). So both are queried: a set
+  # never published adds 0, and one published twice only doubles a count compared with 1.
+  dynamic "metric_query" {
+    for_each = {
+      by_rule     = { RuleName = aws_cloudwatch_event_rule.this[each.key].name }
+      by_bus_rule = { EventBusName = "default", RuleName = aws_cloudwatch_event_rule.this[each.key].name }
+    }
+    content {
+      id = metric_query.key
+      metric {
+        namespace   = "AWS/Events"
+        metric_name = "SuccessfulInvocationAttempts"
+        dimensions  = metric_query.value
+        stat        = "Sum"
+        period      = 3600
+      }
     }
   }
 }

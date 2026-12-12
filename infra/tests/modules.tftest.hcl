@@ -208,7 +208,7 @@ run "the_ingest_role_can_only_write_bronze_and_its_logs" {
       ] } == {
       for k, s in var.schedules : k => [
         "test-ingest-${k}-missed", true, s.alarm_after_hours, s.alarm_after_hours, 1,
-        "LessThanThreshold", "breaching", 2,
+        "LessThanThreshold", "breaching", 3,
       ]
     }
     error_message = "Each rule alarms after alarm_after_hours hours, every one of them without a run."
@@ -217,19 +217,22 @@ run "the_ingest_role_can_only_write_bronze_and_its_logs" {
     # The hours with no handoff become 0s, so CloudWatch can't reach back past the window.
     condition = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => [
       for q in a.metric_query : [q.expression, q.return_data, length(q.metric)] if q.id == "runs"
-    ] } == { for k, s in var.schedules : k => [["FILL(handoffs, 0)", true, 0]] }
-    error_message = "Each rule's alarm watches its handoffs with every empty hour filled with 0."
+    ] } == { for k, s in var.schedules : k => [["FILL(by_rule, 0) + FILL(by_bus_rule, 0)", true, 0]] }
+    error_message = "Each rule's alarm adds both dimension sets' handoffs, every empty hour filled with 0."
   }
   assert {
-    condition = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => [
-      for q in a.metric_query : [q.expression == null, q.return_data == true, [
+    # RuleName alone and with the default bus: whichever set AWS publishes is counted.
+    condition = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => {
+      for q in a.metric_query : q.id => [q.expression == null, q.return_data == true, [
         for m in q.metric : [m.namespace, m.metric_name, m.dimensions, m.stat, m.period, m.unit == null]
-      ]] if q.id == "handoffs"
-      ] } == { for k, s in var.schedules : k => [[true, false, [[
-        "AWS/Events", "SuccessfulInvocationAttempts", tomap({ RuleName = aws_cloudwatch_event_rule.this[k].name }),
-        "Sum", 3600, true,
-    ]]]] }
-    error_message = "Each rule's alarm counts that rule's events Lambda accepted, hour by hour."
+      ]] if q.id != "runs"
+      } } == { for k, s in var.schedules : k => {
+      for id, dims in {
+        by_rule     = tomap({ RuleName = aws_cloudwatch_event_rule.this[k].name })
+        by_bus_rule = tomap({ EventBusName = "default", RuleName = aws_cloudwatch_event_rule.this[k].name })
+      } : id => [true, false, [["AWS/Events", "SuccessfulInvocationAttempts", dims, "Sum", 3600, true]]]
+    } }
+    error_message = "Each rule's alarm counts that rule's events Lambda accepted, hour by hour, under both dimension sets."
   }
   assert {
     condition = alltrue([

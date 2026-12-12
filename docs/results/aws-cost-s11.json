@@ -3,7 +3,7 @@
   "deployment": {
     "lambda_memory_mb": 256,
     "athena_partitions": 252,
-    "alarms": 4
+    "alarm_metrics": 6
   },
   "assumptions": {
     "days": 30,
@@ -113,15 +113,15 @@
         "bronze_puts": 0.01095,
         "storage": 0.000687,
         "logs": 0.000489,
-        "alarms": 0.4,
+        "alarms": 0.6,
         "silver_rebuild_requests": 0.049946,
         "silver_rebuild_transfer_out": 0.088357,
         "athena_scans": 0.014305,
         "athena_s3_requests": 0.41556,
         "glue": 0.00067
       },
-      "deployed_only_usd": 0.4259,
-      "total_usd": 0.9947
+      "deployed_only_usd": 0.6259,
+      "total_usd": 1.1947
     },
     "12": {
       "items_usd": {
@@ -129,15 +129,15 @@
         "bronze_puts": 0.01095,
         "storage": 0.002572,
         "logs": 0.000489,
-        "alarms": 0.4,
+        "alarms": 0.6,
         "silver_rebuild_requests": 0.342639,
         "silver_rebuild_transfer_out": 0.359911,
         "athena_scans": 0.014305,
         "athena_s3_requests": 0.41556,
         "glue": 0.00067
       },
-      "deployed_only_usd": 0.4278,
-      "total_usd": 1.5608
+      "deployed_only_usd": 0.6278,
+      "total_usd": 1.7608
     }
   }
 }

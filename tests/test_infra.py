@@ -54,8 +54,17 @@ variable "memory_mb" {
 resource "aws_cloudwatch_metric_alarm" "function" {
   for_each            = toset(["Errors", "Throttles"])
 }
+
+resource "aws_cloudwatch_metric_alarm" "schedule" {
+  dynamic "metric_query" {
+    for_each = {
+      by_rule     = { RuleName = "r" }
+      by_bus_rule = { EventBusName = "default", RuleName = "r" }
+    }
+  }
+}
 """
-EXPECTED = {"lambda_memory_mb": 256, "athena_partitions": 252, "alarms": 4}
+EXPECTED = {"lambda_memory_mb": 256, "athena_partitions": 252, "alarm_metrics": 6}
 
 
 def test_the_glue_table_lists_silvers_columns_in_order_with_their_types() -> None:
@@ -95,8 +104,13 @@ def test_the_cost_estimate_refuses_what_it_cant_read(main: str, problem: str) ->
         aws_cost.deployment(main, INGEST)
 
 
-def test_the_cost_estimate_counts_the_alarms_it_reads() -> None:
+def test_the_cost_estimate_counts_the_alarm_metrics_it_reads() -> None:
     one = INGEST.replace('["Errors", "Throttles"]', '["Errors"]')
-    assert aws_cost.deployment(MAIN, one)["alarms"] == 3
-    with pytest.raises(SystemExit, match="alarms"):
-        aws_cost.deployment(MAIN, INGEST.replace('"function"', '"fn"'))
+    assert aws_cost.deployment(MAIN, one)["alarm_metrics"] == 5
+    rule_only = INGEST.replace(
+        '      by_bus_rule = { EventBusName = "default", RuleName = "r" }\n', ""
+    )
+    assert aws_cost.deployment(MAIN, rule_only)["alarm_metrics"] == 4
+    for broken in ('"function"', '"schedule"', "RuleName"):
+        with pytest.raises(SystemExit, match="alarms"):
+            aws_cost.deployment(MAIN, INGEST.replace(broken, '"x"'))

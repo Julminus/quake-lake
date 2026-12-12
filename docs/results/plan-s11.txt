@@ -1,5 +1,5 @@
 # terraform -chdir=infra plan -input=false -no-color -var plan_without_credentials=true
-# Terraform 1.17.1, hashicorp/aws 6.74.0, hashicorp/archive 2.8.1; 2026-12-12T18:56:25Z; re-recorded on Windows for the alarms (S12k); the same lines as CI's plan step on Linux (run 49012924970, colours stripped)
+# Terraform 1.17.1, hashicorp/aws 6.74.0, hashicorp/archive 2.8.1; 2026-12-12T19:08:54Z; re-recorded on Windows for the schedule alarms' two dimension sets (S12k, second review); CI's plan step on Linux prints the same lines
 module.ingest.data.archive_file.package: Reading...
 module.ingest.data.archive_file.package: Read complete after 0s [id=c024aff60583b6092091ea7f6b8bc1053c123aff]
 
@@ -1110,7 +1110,24 @@ Terraform will perform the following actions:
       + treat_missing_data                    = "breaching"
 
       + metric_query {
-          + id          = "handoffs"
+          + id          = "by_bus_rule"
+          + return_data = false
+            # (3 unchanged attributes hidden)
+
+          + metric {
+              + dimensions  = {
+                  + "EventBusName" = "default"
+                  + "RuleName"     = "quake-lake-ingest-bmkg"
+                }
+              + metric_name = "SuccessfulInvocationAttempts"
+              + namespace   = "AWS/Events"
+              + period      = 3600
+              + stat        = "Sum"
+                # (1 unchanged attribute hidden)
+            }
+        }
+      + metric_query {
+          + id          = "by_rule"
           + return_data = false
             # (3 unchanged attributes hidden)
 
@@ -1126,7 +1143,7 @@ Terraform will perform the following actions:
             }
         }
       + metric_query {
-          + expression  = "FILL(handoffs, 0)"
+          + expression  = "FILL(by_rule, 0) + FILL(by_bus_rule, 0)"
           + id          = "runs"
           + label       = "Events from quake-lake-ingest-bmkg Lambda accepted"
           + return_data = true
@@ -1156,7 +1173,24 @@ Terraform will perform the following actions:
       + treat_missing_data                    = "breaching"
 
       + metric_query {
-          + id          = "handoffs"
+          + id          = "by_bus_rule"
+          + return_data = false
+            # (3 unchanged attributes hidden)
+
+          + metric {
+              + dimensions  = {
+                  + "EventBusName" = "default"
+                  + "RuleName"     = "quake-lake-ingest-usgs"
+                }
+              + metric_name = "SuccessfulInvocationAttempts"
+              + namespace   = "AWS/Events"
+              + period      = 3600
+              + stat        = "Sum"
+                # (1 unchanged attribute hidden)
+            }
+        }
+      + metric_query {
+          + id          = "by_rule"
           + return_data = false
             # (3 unchanged attributes hidden)
 
@@ -1172,7 +1206,7 @@ Terraform will perform the following actions:
             }
         }
       + metric_query {
-          + expression  = "FILL(handoffs, 0)"
+          + expression  = "FILL(by_rule, 0) + FILL(by_bus_rule, 0)"
           + id          = "runs"
           + label       = "Events from quake-lake-ingest-usgs Lambda accepted"
           + return_data = true

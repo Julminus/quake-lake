@@ -77,20 +77,25 @@ def deployment(main: str, ingest: str) -> dict[str, int]:
     memory = root[1] if root else default[1] if default else None
     if not years or memory is None or not memory.isdigit():
         raise SystemExit(f"can't read silver_years or memory_mb (got {memory!r}) from infra/")
-    # The function's alarms, one per metric, plus one per schedule.
+    # CloudWatch bills an alarm per metric it reads: the function's alarms one each, each
+    # schedule's alarm one per RuleName dimension set it queries.
     metrics = re.search(
         r'^resource "aws_cloudwatch_metric_alarm" "function" \{\n'
         r"\s*for_each\s*=\s*toset\(\[(.*)\]\)$",
         ingest,
         re.M,
     )
-    if metrics is None:
-        raise SystemExit("can't read the function's alarms from modules/ingest/main.tf")
+    per_schedule = re.search(
+        r'^resource "aws_cloudwatch_metric_alarm" "schedule" \{\n(.*?)^\}', ingest, re.M | re.S
+    )
+    if metrics is None or per_schedule is None or "RuleName =" not in per_schedule[1]:
+        raise SystemExit("can't read the alarms from modules/ingest/main.tf")
     return {
         "lambda_memory_mb": int(memory),
         # Athena projects every month of these years, data or not: one LIST each (assumed).
         "athena_partitions": (int(years[2]) - int(years[1]) + 1) * 12,
-        "alarms": len(re.findall(r'"[^"]+"', metrics[1])) + len(schedules),
+        "alarm_metrics": len(re.findall(r'"[^"]+"', metrics[1]))
+        + len(schedules) * per_schedule[1].count("RuleName ="),
     }
 
 
@@ -169,7 +174,7 @@ def month(
         "bronze_puts": puts * usd["s3_put_list"],
         "storage": (bronze_bytes + m["silver_bytes"]) / GB * usd["s3_storage_gb_month"],
         "logs": invocations * LOG_BYTES_PER_INVOCATION / GB * usd["logs_ingest_gb"],
-        "alarms": d["alarms"] * usd["alarm_month"],
+        "alarms": d["alarm_metrics"] * usd["alarm_month"],
         # Every rebuild reads every bronze object and rewrites silver's.
         "silver_rebuild_requests": SILVER_RUNS
         * (
