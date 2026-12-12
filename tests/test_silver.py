@@ -194,7 +194,9 @@ def test_a_fetch_by_update_time_brings_late_events_and_late_revisions(tmp_path):
         )
 
     fetch()
-    assert urls == [recorded["metadata"]["url"]]  # the query the recording answers
+    # The query the recording answers, recorded before the fetch asked for deletions too
+    # (no event in the box was deleted after September: docs/results/usgs-deletions-s12h.json).
+    assert urls == [recorded["metadata"]["url"].replace("&minlat", "&includedeleted=true&minlat")]
     out = LocalStorage(tmp_path / "silver")
     result = build_silver(bronze, out)
     assert (result.records, result.repeats, result.events) == (64, 1, 63)
@@ -211,6 +213,61 @@ def test_a_fetch_by_update_time_brings_late_events_and_late_revisions(tmp_path):
     assert len(bronze.list()) == 2
     build_silver(bronze, out)
     assert files_of(out) == first
+
+
+def test_an_event_usgs_deleted_leaves_silver(tmp_path):
+    body = fixture("usgs-deleted-2026-03-03.json")
+    recorded = json.loads(body)
+    gone = next(f for f in recorded["features"] if f["id"] == "us6000sgm9")
+    assert gone["properties"]["status"] == "deleted"
+    # us6000sgm9 as a backfill before 12 May had it: reviewed, with its place and magType.
+    live = {
+        **gone,
+        "properties": {
+            **gone["properties"],
+            "status": "reviewed",
+            "place": "Simeulue, Indonesia",
+            "magType": "mb",
+            "updated": gone["properties"]["time"] + 86_400_000,
+        },
+    }
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(
+        "source=usgs/ingest_date=2026-03-10/20260301T000000Z_20260310T000000Z.json", usgs(live)
+    )
+    # A BMKG event 2 s after it, which was merged into it.
+    bmkg_key = "source=bmkg/ingest_date=2026-03-03/gempaterkini_20260303T060500Z.json"
+    t = datetime.fromtimestamp(gone["properties"]["time"] / 1000, UTC) + timedelta(seconds=2)
+    bronze.put(bmkg_key, bmkg(gempa(t=t, lat=2.54, lon=97.12)))
+    out = LocalStorage(tmp_path / "silver")
+    assert build_silver(bronze, out).merged == 1
+
+    urls: list[str] = []
+    ingest_usgs(
+        bronze,
+        [(datetime(2026, 3, 3, tzinfo=UTC), datetime(2026, 3, 4, tzinfo=UTC))],
+        now=datetime(2026, 12, 12, 17, tzinfo=UTC),
+        updated_after=datetime(2026, 5, 12, tzinfo=UTC),
+        fetch=lambda u: urls.append(u) or body,
+    )
+    assert urls == [recorded["metadata"]["url"]]
+    result = build_silver(bronze, out)
+    df = events(out)
+    assert (result.records, result.retracted, result.merged) == (8, 1, 0)
+    assert "us6000sgm9" not in set(df["event_id"])
+    assert len(df[df["source"] == "usgs"]) == 5  # the answer's other, live events
+    assert df[df["source"] == "bmkg"]["bmkg_id"].tolist() == ["bmkg-20260303T055954Z"]
+
+
+def test_a_live_version_after_the_deletion_brings_the_event_back(tmp_path):
+    objects = {
+        USGS_KEY: usgs(feature("us1", status="deleted", updated=T0 + timedelta(1))),
+        "source=usgs/ingest_date=2026-11-21/20261101T000000Z_20261121T000000Z.json": usgs(
+            feature("us1", status="reviewed", updated=T0 + timedelta(2))
+        ),
+    }
+    result, out = build(tmp_path, objects)
+    assert (result.retracted, events(out)["event_id"].tolist()) == (0, ["us1"])
 
 
 def test_with_the_same_updated_the_later_fetch_wins(tmp_path):
@@ -518,13 +575,14 @@ def test_cli_silver(tmp_path, capsys):
     code = main(["silver", "--bronze", str(bronze.root), "--silver", str(tmp_path / "silver")])
     out = capsys.readouterr().out.splitlines()
     assert code == 0
-    assert out[:4] == [
+    assert out[:5] == [
         "read 2 bronze objects, 4 records",
         "quarantined 1 record (quarantine/events.jsonl)",
         "dropped 1 repeat of an event id",
+        "dropped 0 events USGS deleted",
         "merged 1 BMKG event into the USGS event it matches",
     ]
-    assert out[4].startswith(f"wrote 1 event in 1 monthly partition to {tmp_path / 'silver'} in ")
+    assert out[5].startswith(f"wrote 1 event in 1 monthly partition to {tmp_path / 'silver'} in ")
 
 
 def test_cli_silver_with_no_bronze_is_an_error(tmp_path, capsys):

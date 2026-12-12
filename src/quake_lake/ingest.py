@@ -64,14 +64,18 @@ def month_windows(start: datetime, end: datetime) -> list[Window]:
 
 def usgs_url(start: datetime, end: datetime, updated_after: datetime | None = None) -> str:
     """Events with an origin time from ``start`` to ``end``; with ``updated_after``, only
-    those USGS added or revised after it."""
+    those USGS added, revised or deleted after it (a deleted one has status "deleted")."""
     # USGS treats both ends as inclusive, so an event exactly on a boundary can
     # appear in two windows; silver deduplicates on the event id.
     query = {
         "format": "geojson",
         "starttime": _iso(start),
         "endtime": _iso(end),
-        **({"updatedafter": _iso(updated_after)} if updated_after else {}),
+        # A monthly backfill leaves deleted events out; a query by update time must carry
+        # them, or silver would keep the last version it had (measured: 4 in a year).
+        **(
+            {"updatedafter": _iso(updated_after), "includedeleted": "true"} if updated_after else {}
+        ),
         **INDONESIA_BBOX,
         "orderby": "time-asc",
     }

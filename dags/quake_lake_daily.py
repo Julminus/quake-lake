@@ -5,10 +5,10 @@ quake-lake and dbt executables from the image's own virtualenv (/app/.venv), so 
 dependencies and the pipeline's never meet. Bronze and silver are on MinIO (BRONZE_URI,
 SILVER_URI); gold is /app/lake/gold.duckdb.
 
-- usgs fetches every event USGS added or revised from 7 days before the run's date on,
-  whatever its origin time (before the run's date), so every run, a catch-up or backfill
-  run included, covers its own week (its new events are in it) and picks up late events
-  and late revisions too.
+- usgs fetches every event USGS added, revised or deleted from 7 days before the run's
+  date on, whatever its origin time (before the run's date), so every run, a catch-up or
+  backfill run included, covers its own week (its new events are in it) and picks up late
+  events, late revisions and deletions too.
 - bmkg snapshots BMKG's feeds, which only hold the latest events, so only the latest run
   polls them; latest_only skips it in catch-up runs.
 - gold is `dbt build`: the models, and dbt's data tests between them, so a failing test

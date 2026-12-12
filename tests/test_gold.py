@@ -253,6 +253,7 @@ def test_an_incremental_run_matches_a_full_refresh(lake):
             feature("revised", t=t0 + timedelta(hours=1), mag=5.0, **place),
             feature("renamed", t=t0 + timedelta(hours=2), **place),
             feature("quiet", t=quiet, mag=4.0, **place),
+            feature("deleted", t=t0 + timedelta(hours=6), **place),
         ),
         "source=bmkg/ingest_date=2026-11-20/gempaterkini_20261120T180000Z.json": bmkg(
             # BMKG-only for now; USGS lists it in the next fetch.
@@ -269,6 +270,7 @@ def test_an_incremental_run_matches_a_full_refresh(lake):
         "revised",
         "renamed",
         "quiet",
+        "deleted",
         "bmkg-20261110T030000Z",
         "bmkg-20261110T050000Z",
     }
@@ -294,6 +296,8 @@ def test_an_incremental_run_matches_a_full_refresh(lake):
             ),
             feature("new", t=t0 + timedelta(hours=4), **place),
             feature("quiet", t=quiet, mag=4.6, **place),  # same `updated` as before
+            # USGS deleted it: silver drops it, and the fact's clean-up hook with it.
+            feature("deleted", t=t0 + timedelta(hours=6), updated=later, status="deleted"),
         ),
         "source=bmkg/ingest_date=2026-11-21/gempaterkini_20261121T180000Z.json": bmkg(
             gempa(t=quiet, lat=-5.0, lon=105.0, mag="3.4")

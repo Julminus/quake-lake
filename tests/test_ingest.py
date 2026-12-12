@@ -78,10 +78,11 @@ def test_usgs_url_asks_for_the_indonesia_box_in_utc():
 def test_a_query_by_update_time_is_named_by_it(tmp_path):
     url = usgs_url(HISTORY_START, NOW, NOW - timedelta(days=7))
     q = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
-    assert (q["starttime"], q["endtime"], q["updatedafter"]) == (
+    assert (q["starttime"], q["endtime"], q["updatedafter"], q["includedeleted"]) == (
         "2015-01-01T00:00:00",
         "2026-11-20T18:04:32",
         "2026-11-13T18:04:32",
+        "true",
     )
     (w,) = ingest_usgs(
         LocalStorage(tmp_path),

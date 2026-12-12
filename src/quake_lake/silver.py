@@ -7,7 +7,8 @@ Layout under the silver root:
 
 Each run rebuilds silver from all of bronze, so it is idempotent: the same bronze
 gives byte-identical files, an event revised in a later fetch replaces its older
-version, and a BMKG event that USGS only lists later is merged on the next run.
+version, an event whose newest USGS version is deleted leaves silver (bronze keeps every
+version), and a BMKG event that USGS only lists later is merged on the next run.
 """
 
 from __future__ import annotations
@@ -91,6 +92,7 @@ RECORD = DataFrameSchema(
         "event_type": Column(str),
         "updated": Column("datetime64[ms, UTC]", nullable=True),
         "ids": Column(str, nullable=True),  # USGS: every id the event has had, ",a,b,"
+        "deleted": Column(bool),  # USGS status "deleted" (only a query by update time has them)
         "fetched": Column("datetime64[ms, UTC]"),
     },
     checks=Check(
@@ -110,6 +112,7 @@ class Result:
     events: int
     partitions: int
     deleted: int  # stale partitions from an earlier run
+    retracted: int  # USGS events whose newest version is deleted
 
 
 def build_silver(bronze: Storage, silver: Storage) -> Result:
@@ -175,6 +178,11 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
     }
     df = df[~df["event_id"].isin(replaced)]
     repeats = before - len(df)
+    # Dropped, not flagged: gold mirrors silver (fct_earthquakes deletes the ids silver no
+    # longer has), so a retracted event leaves the marts too. Before the BMKG merge, so a
+    # BMKG event matched to it stands on its own.
+    retracted = int(df["deleted"].sum())
+    df = df[~df["deleted"]]
     df, merged = _merge_sources(df)
     df = df.sort_values(["time", "event_id"], ignore_index=True)
     df["province_code"], df["province"], df["province_km"] = _nearest_province(
@@ -202,6 +210,7 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
         events=len(df),
         partitions=len(parts),
         deleted=len(stale),
+        retracted=retracted,
     )
 
 
@@ -253,6 +262,7 @@ def _usgs(f: dict[str, Any]) -> dict[str, Any]:
         "event_type": _text(p.get("type")),
         "updated": _epoch_ms(p.get("updated")),
         "ids": _text(p.get("ids")),
+        "deleted": p.get("status") == "deleted",
     }
 
 
@@ -276,6 +286,7 @@ def _bmkg(r: dict[str, Any]) -> dict[str, Any]:
         "event_type": "earthquake",
         "updated": None,
         "ids": None,
+        "deleted": False,
     }
 
 
@@ -327,6 +338,7 @@ def _frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
         df[col] = df[col].astype("float64")
     for col in ("event_id", "source", "mag_type", "place", "event_type", "ids", "bronze_key"):
         df[col] = df[col].astype("str")
+    df["deleted"] = df["deleted"].astype(bool)
     return df
 
 

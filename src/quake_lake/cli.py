@@ -82,8 +82,8 @@ def _steps(
     # A window that ends in the future would be named as if it were complete.
     until = min(args.until or now, now)
     if args.since is None:
-        # Every event USGS added or revised in the --days before --until, whatever its origin
-        # time: an origin-time window would miss the events USGS adds or revises late.
+        # Every event USGS added, revised or deleted in the --days before --until, whatever its
+        # origin time: an origin-time window would miss the events USGS adds or revises late.
         if until <= HISTORY_START:
             raise ValueError(f"--until ({until.isoformat()}) must be after {HISTORY_START.date()}")
         changed = until - timedelta(days=args.days)
@@ -117,6 +117,7 @@ def _silver(args: argparse.Namespace, started: float) -> int:
     print(f"read {_count(r.objects, 'bronze object')}, {_count(r.records, 'record')}")
     print(f"quarantined {_count(r.quarantined, 'record')} (quarantine/events.jsonl)")
     print(f"dropped {_count(r.repeats, 'repeat')} of an event id")
+    print(f"dropped {_count(r.retracted, 'event')} USGS deleted")
     print(f"merged {_count(r.merged, 'BMKG event')} into the USGS event it matches")
     print(
         f"wrote {_count(r.events, 'event')} in {_count(r.partitions, 'monthly partition')} "
@@ -178,8 +179,8 @@ def _parser() -> argparse.ArgumentParser:
         parents=[bronze],
         help="fetch USGS events in the Indonesia box",
         description="Without --since: one query for every event (origin time since "
-        f"{HISTORY_START.date()}) USGS added or revised since --days days before --until "
-        "(and up to now: USGS has no end for update time). "
+        f"{HISTORY_START.date()}) USGS added, revised or deleted since --days days before "
+        "--until (and up to now: USGS has no end for update time). "
         "With --since: a backfill by origin time, one query per calendar month.",
     )
     when = usgs.add_mutually_exclusive_group()
@@ -187,7 +188,7 @@ def _parser() -> argparse.ArgumentParser:
         "--days",
         type=_days,
         default=DEFAULT_DAYS,
-        help="events added or revised in this many days (default: 7)",
+        help="events added, revised or deleted in this many days (default: 7)",
     )
     when.add_argument("--since", type=_utc_time, help="backfill start, e.g. 2015-01-01 (UTC)")
     usgs.add_argument("--until", type=_utc_time, help="end of either (default: now)")
