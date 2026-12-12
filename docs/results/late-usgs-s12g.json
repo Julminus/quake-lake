@@ -1,0 +1,102 @@
+{
+  "measured_at": "2026-12-12T16:19:07+00:00",
+  "before_lake": "lake-backup-20261212",
+  "after_lake": "lake",
+  "late_means": "updated - time > 7 days: the old fetch (origin time in the 7 days before the run) never saw that version",
+  "november_between_the_lakes": {
+    "after_object": "source=usgs/ingest_date=2026-12-12/20261101T000000Z_20261201T000000Z.json",
+    "origin_from": "2026-11-01T00:00:00+00:00",
+    "origin_before": "2026-11-22T18:57:36+00:00",
+    "events_before": 70,
+    "events_after": 120,
+    "added": 50,
+    "added_late": 50,
+    "added_days_after_origin": {
+      "min": 8.0,
+      "50%": 22.0,
+      "max": 32.9
+    },
+    "revised": 54,
+    "revised_late": 54,
+    "revised_days_after_origin": {
+      "min": 9.9,
+      "50%": 22.1,
+      "max": 38.1
+    },
+    "renamed": 0,
+    "dropped": 0,
+    "dropped_ids": [],
+    "unchanged": 16
+  },
+  "gold_indonesian_earthquakes": {
+    "lake-backup-20261212": 20638,
+    "lake": 20739
+  },
+  "usgs_updated_since_the_backfill": {
+    "command": "quake-lake usgs --days 22",
+    "object": "source=usgs/ingest_date=2026-12-12/updated_20261120T161907Z_20261212T161907Z.json",
+    "bytes": 222645,
+    "seconds": 1.46,
+    "before_lake_backfill": "2026-11-20T18:58:43+00:00",
+    "events": 314,
+    "updated_since_the_backfill": 311,
+    "by_status": {
+      "revised": 169,
+      "new": 133,
+      "unchanged": 12
+    },
+    "changed": 302,
+    "changed_late": 248,
+    "changed_late_by_status": {
+      "revised": 169,
+      "new": 79
+    },
+    "changed_by_origin_month": {
+      "2026-06": {
+        "revised_late": 2
+      },
+      "2026-08": {
+        "revised_late": 1
+      },
+      "2026-09": {
+        "revised_late": 91,
+        "new_late": 2
+      },
+      "2026-10": {
+        "revised_late": 21,
+        "new_late": 9
+      },
+      "2026-11": {
+        "revised_late": 54,
+        "new_late": 66,
+        "new": 22
+      },
+      "2026-12": {
+        "new": 32,
+        "new_late": 2
+      }
+    },
+    "daily_7_day_query_events": {
+      "runs": 15,
+      "min": 50,
+      "median": 114,
+      "max": 176
+    }
+  },
+  "after_the_fix": {
+    "caught_up_events": 26907,
+    "after_events": 26896,
+    "origin_before_november": {
+      "only_in_caught_up": 11,
+      "only_in_after": 0,
+      "updated_differs": 115,
+      "caught_up_is_newer": 115
+    },
+    "origin_from_november": {
+      "only_in_caught_up": 0,
+      "only_in_after": 0,
+      "updated_differs": 0,
+      "caught_up_is_newer": 0
+    }
+  }
+}
