@@ -392,12 +392,12 @@ dashboard joined the stack on 2026-12-12, so without its container):
   coverage of the Python package (CI fails below 90%). On Windows 262 of them run, in about
   25 s (one run on 2026-12-13; 37 s with coverage); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 17
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 21
   test the DAG's alert callbacks, which need no Airflow: the messages (a run's queued time
   missing, without a zone or unreadable leaves the age out), and the webhook
   against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
   an HTTP 500, a closed port, a timeout and a malformed URL each logged as one warning
-  without the URL, never raised). 5 run
+  without the URL, never raised; a 301, 302, 303 or 307 logged, not followed). 5 run
   dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 9 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers,
   alarms included, from the Terraform); the gold tables' columns are checked against what the export writes in
@@ -1204,7 +1204,8 @@ AI agents. The results that most need a person:
   fixed (its manual run would fetch BMKG and USGS live, so CI would need them pointed at
   recorded responses). (Done: failures and the deadline alert posted to a chat webhook,
   2026-12-13.)
-- **Gold, later:** nothing open. (Done: local days per time zone, 2026-12-11; the marts as
+- **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
+  owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
 - **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3.
   (Done: province polygons, 2026-12-13.)
