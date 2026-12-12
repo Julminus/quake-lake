@@ -186,7 +186,10 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
     retracted = int(df["deleted"].sum())
     df = df[~df["deleted"]]
     if df.empty:
-        raise ValueError(f"every event under {bronze.uri} is deleted; silver is left as it was")
+        raise ValueError(
+            f"no live event under {bronze.uri} ({retracted} deleted, {len(bad)} quarantined);"
+            " silver is left as it was"
+        )
     df, merged = _merge_sources(df)
     df = df.sort_values(["time", "event_id"], ignore_index=True)
     df["province_code"], df["province"], df["province_km"] = _nearest_province(

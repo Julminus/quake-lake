@@ -296,7 +296,7 @@ def test_a_bronze_whose_every_event_is_deleted_leaves_silver_as_it_was(tmp_path)
     first = files_of(out)
     bronze = LocalStorage(tmp_path / "bronze")
     bronze.put(LATER_KEY, usgs(feature("us1", status="deleted", updated=T0 + timedelta(1))))
-    with pytest.raises(ValueError, match=r"every event under .* is deleted"):
+    with pytest.raises(ValueError, match=r"no live event under .* \(\d+ deleted, 0 quarantined\)"):
         build_silver(bronze, out)
     assert files_of(out) == first
 
