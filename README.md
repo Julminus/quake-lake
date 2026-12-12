@@ -238,6 +238,30 @@ Built with dbt from the silver above (26,782 events).
   Sarangani, Philippines" that is 10 km from a Sulawesi Utara point. Some of those are
   Indonesian; the ones near the Timor-Leste border may not be. Polygons of territory would
   settle it (see the design decisions).
+- **`in_indonesia` against the province polygons, measured, rule unchanged (2026-12-13).**
+  `scripts/measure_in_indonesia.py` reads gold read-only and scores today's rule (20,740 of
+  26,919) against polygon rules
+  ([`in-indonesia-s12j.json`](docs/results/in-indonesia-s12j.json)): inside a province
+  4,118 (agree 37.2%, Cohen's kappa 0.09); inside or offshore within 12 nmi (22.2 km, the
+  territorial sea's width) 10,405 (51.7%, 0.14); within 50 km 17,055 (65.9%, 0.20);
+  within 100 km 22,627 (76.2%, **0.25, the closest match**); within 200 nmi (370.4 km)
+  26,857 (77.0%, 0.005: it calls almost everything Indonesian, and calling everything
+  Indonesian agrees 77.05% for free). No polygon rule reproduces the place-text rule; they
+  answer different questions. Today's rule counts the open Indian Ocean ("southwest of
+  Sumatra, Indonesia", 622 km from Sumatera Barat, M7.8) and leaves out 147 events inside
+  Indonesian provinces that USGS names by a foreign town, such as "47 km NW of Maubara,
+  Timor Leste" (inside Nusa Tenggara Timur's polygon, by its coordinates on Alor) and
+  "207 km SE of Sarangani, Philippines" (inside Sulawesi Utara's, the Talaud Islands), and
+  water 1.3 km from Maluku's islands ("125 km NNE of Lospalos, Timor Leste", M7.3).
+  Distance rules err the other way: within 200 nmi takes in 3,727 Philippine-placed events,
+  such as an M7.8 "25 km SW of Kablalan, Philippines" 169 km from Indonesia. What the
+  polygons can't tell: they cover Indonesia only, so an event outside them is at sea or on
+  another country's land (Timor-Leste, Sabah, Papua New Guinea, Mindanao) and the data
+  can't say which; 720 offshore events within 22.2 km have a Timor-Leste place and 27 a
+  Papua New Guinea one, while Malaysia hardly matters (23 events in all). Nor can a distance
+  from the coast see Indonesia's archipelagic baselines (the Banda Sea is Indonesian water
+  however far from land) or the median lines with its neighbours; that needs maritime
+  boundaries. **The rule is left as it was until the owner chooses one.**
 - **Where they are:** Maluku 3,943, Maluku Utara 3,616, Sulawesi Utara 2,056, Nusa Tenggara
   Timur 1,596 and Papua 1,100 lead the 36 provinces with any; by region, Maluku has 7,559 and
   Kalimantan 42. With polygons (2026-12-13, 20,740 Indonesian earthquakes): Maluku Utara
