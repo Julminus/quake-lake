@@ -125,6 +125,13 @@ def receiver():
             body = self.rfile.read(int(self.headers["Content-Length"]))
             received.append((self.path, self.headers["Content-Type"], body))
             self.send_response(status[0])
+            if 300 <= status[0] < 400:
+                self.send_header("Location", "/moved")
+            self.end_headers()
+
+        def do_GET(self):  # where urllib would send a redirected POST, body dropped
+            received.append((self.path, None, b""))
+            self.send_response(200)
             self.end_headers()
 
         def log_message(self, *args):
@@ -166,9 +173,22 @@ def test_no_webhook_no_network(monkeypatch, value):
     def no_network(*args, **kwargs):
         raise AssertionError("urlopen called")
 
-    monkeypatch.setattr(quake_lake_alerts.urllib.request, "urlopen", no_network)
+    monkeypatch.setattr(quake_lake_alerts, "_open", no_network)
     task_failed({"ti": FakeTaskInstance()})
     missed_deadline({})
+
+
+@pytest.mark.parametrize("code", [301, 302, 303, 307])
+def test_a_redirect_is_logged_not_followed(monkeypatch, receiver, caplog, code):
+    # Followed, a 301-303 would turn the POST into a body-less GET that answers 200: lost.
+    url, received, status = receiver
+    status[0] = code
+    monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", f"{url}/hooks/SECRET")
+    with caplog.at_level(logging.WARNING, logger="quake_lake_alerts"):
+        task_failed({"ti": FakeTaskInstance()})
+    assert [r[0] for r in received] == ["/hooks/SECRET"]
+    assert f"HTTPError {code}" in caplog.text
+    assert "SECRET" not in caplog.text
 
 
 def silent_port():

@@ -22,6 +22,17 @@ WEBHOOK = "QUAKE_LAKE_ALERT_WEBHOOK"
 TIMEOUT_S = 5
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib turns a 301/302/303 after a POST into a body-less GET, which can answer 200 and
+    lose the alert unnoticed; refusing redirects makes any 3xx an HTTPError that gets logged."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_open = urllib.request.build_opener(_NoRedirect).open
+
+
 def notify(text: str) -> None:
     """POST the message to the webhook, if one is set. Never raises: an alert that can't be
     sent must not fail (or retry) the task. The URL is a secret and is never logged."""
@@ -37,7 +48,7 @@ def notify(text: str) -> None:
         )
         # shortcut: the timeout bounds the connect and each read, not the DNS lookup or the
         # total; a thread with a join timeout would, if a slow resolver ever stalls an alert.
-        with urllib.request.urlopen(request, timeout=TIMEOUT_S):
+        with _open(request, timeout=TIMEOUT_S):
             pass
     except Exception as exc:
         # The type and an HTTP status only: some errors' text quotes the URL.

@@ -388,8 +388,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **276 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 258 of them run, in about
+- **280 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 262 of them run, in about
   25 s (one run on 2026-12-13; 37 s with coverage); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 17
@@ -992,8 +992,9 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   the DAG, task, try number, run id and Airflow's link to the task's log. When
   `QUAKE_LAKE_ALERT_WEBHOOK` is set, it and the deadline callback (which adds how long ago
   the run was queued) also POST `{"text": message}` there, with the standard library's
-  `urllib`, a 5-second timeout on the connection and each read (not on the DNS lookup) and
-  no retry. That is the payload of a Slack incoming
+  `urllib`, a 5-second timeout on the connection and each read (not on the DNS lookup), no
+  retry, and no redirects: a 3xx is logged as a failed alert, because urllib would turn a
+  redirected POST into a body-less GET that can answer 200 (give the final `https://` URL). That is the payload of a Slack incoming
   webhook, a Discord webhook with `/slack` on the end and Mattermost's, and ntfy takes it
   with its template parameters (`?tpl=yes&m={{.text}}`): all from their docs, none tried
   here (the live check below used a local receiver). Unset, nothing leaves the machine. A failed POST never fails or
