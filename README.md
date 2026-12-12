@@ -374,8 +374,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **254 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 237 of them run, in about
+- **259 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 242 of them run, in about
   19 s (one run on 2026-12-13; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
