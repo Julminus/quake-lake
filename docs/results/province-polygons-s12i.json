@@ -1,0 +1,246 @@
+{
+  "events": 26920,
+  "seconds": {
+    "nearest_point": 0.019,
+    "polygons": 1.191
+  },
+  "polygons": {
+    "inside_a_province": 4119,
+    "offshore": 22801,
+    "offshore_km_quantiles": {
+      "0.25": 20.0,
+      "0.5": 42.8,
+      "0.75": 83.7,
+      "0.95": 188.5
+    }
+  },
+  "changed_province": {
+    "events": 1863,
+    "share": 0.069,
+    "inside_a_province": 167,
+    "offshore": 1696,
+    "top_moves": [
+      {
+        "move": "ID-SA -> ID-MU",
+        "events": 621
+      },
+      {
+        "move": "ID-BE -> ID-SB",
+        "events": 147
+      },
+      {
+        "move": "ID-GO -> ID-ST",
+        "events": 97
+      },
+      {
+        "move": "ID-GO -> ID-SA",
+        "events": 85
+      },
+      {
+        "move": "ID-MA -> ID-SG",
+        "events": 59
+      },
+      {
+        "move": "ID-LA -> ID-BE",
+        "events": 55
+      },
+      {
+        "move": "ID-NT -> ID-SG",
+        "events": 54
+      },
+      {
+        "move": "ID-NB -> ID-SN",
+        "events": 50
+      },
+      {
+        "move": "ID-SN -> ID-NT",
+        "events": 50
+      },
+      {
+        "move": "ID-PE -> ID-PA",
+        "events": 44
+      },
+      {
+        "move": "ID-SB -> ID-SU",
+        "events": 36
+      },
+      {
+        "move": "ID-JB -> ID-JT",
+        "events": 34
+      },
+      {
+        "move": "ID-LA -> ID-BT",
+        "events": 30
+      },
+      {
+        "move": "ID-BA -> ID-JI",
+        "events": 29
+      },
+      {
+        "move": "ID-PA -> ID-PE",
+        "events": 26
+      }
+    ],
+    "indonesian_earthquakes": 1710
+  },
+  "vs_ocha_adm1": {
+    "on_land": 4132,
+    "at_sea": 22788,
+    "nearest_point": {
+      "agree": 0.9352,
+      "on_land": 0.9814,
+      "at_sea": 0.9268
+    },
+    "polygons": {
+      "agree": 0.9977,
+      "on_land": 0.9993,
+      "at_sea": 0.9974,
+      "offshore_by_our_polygons": 0.9974,
+      "inside_our_polygons": 0.9993
+    },
+    "at_sea_by_km_from_a_reference_point": {
+      "0_50": {
+        "events": 2989,
+        "nearest_point": 0.992,
+        "polygons": 0.9967
+      },
+      "50_100": {
+        "events": 6446,
+        "nearest_point": 0.9375,
+        "polygons": 0.9964
+      },
+      "100_200": {
+        "events": 8558,
+        "nearest_point": 0.8744,
+        "polygons": 0.9972
+      },
+      "200_10000": {
+        "events": 4795,
+        "nearest_point": 0.9654,
+        "polygons": 0.9994
+      }
+    }
+  },
+  "vs_osm_adm1": {
+    "on_land": 4115,
+    "at_sea": 22805,
+    "nearest_point": {
+      "agree": 0.9417,
+      "on_land": 0.9796,
+      "at_sea": 0.9348
+    },
+    "polygons": {
+      "agree": 0.9902,
+      "on_land": 0.9961,
+      "at_sea": 0.9891,
+      "offshore_by_our_polygons": 0.9891,
+      "inside_our_polygons": 0.9961
+    },
+    "at_sea_by_km_from_a_reference_point": {
+      "0_50": {
+        "events": 3001,
+        "nearest_point": 0.9917,
+        "polygons": 0.9983
+      },
+      "50_100": {
+        "events": 6445,
+        "nearest_point": 0.9401,
+        "polygons": 0.9943
+      },
+      "100_200": {
+        "events": 8560,
+        "nearest_point": 0.8905,
+        "polygons": 0.9801
+      },
+      "200_10000": {
+        "events": 4799,
+        "nearest_point": 0.9712,
+        "polygons": 0.9923
+      }
+    }
+  },
+  "indonesian_earthquakes": 20740,
+  "gold_before": {
+    "indonesian_earthquakes_by_province": {
+      "Maluku": 3955,
+      "Maluku Utara": 3627,
+      "Sulawesi Utara": 2077,
+      "Nusa Tenggara Timur": 1605,
+      "Papua": 1103,
+      "Aceh": 815,
+      "Sumatera Utara": 762,
+      "Nusa Tenggara Barat": 761,
+      "Bengkulu": 720,
+      "Sulawesi Tengah": 697,
+      "Jawa Timur": 588,
+      "Gorontalo": 581,
+      "Jawa Barat": 546,
+      "Sumatera Barat": 441,
+      "Lampung": 365,
+      "Papua Barat": 318,
+      "Banten": 282,
+      "Sulawesi Selatan": 263,
+      "Papua Pegunungan": 205,
+      "Papua Tengah": 176,
+      "Bali": 164,
+      "Papua Barat Daya": 134,
+      "Sulawesi Tenggara": 115,
+      "DI Yogyakarta": 113,
+      "Jawa Tengah": 85,
+      "Sulawesi Barat": 79,
+      "Jambi": 57,
+      "Sumatera Selatan": 42,
+      "Kalimantan Timur": 17,
+      "Kalimantan Utara": 15,
+      "DKI Jakarta": 14,
+      "Riau": 7,
+      "Kalimantan Barat": 4,
+      "Kalimantan Selatan": 4,
+      "Kalimantan Tengah": 2,
+      "Papua Selatan": 1
+    },
+    "provinces_with_any": 36
+  },
+  "gold_after": {
+    "indonesian_earthquakes_by_province": {
+      "Maluku Utara": 4230,
+      "Maluku": 3948,
+      "Nusa Tenggara Timur": 1610,
+      "Sulawesi Utara": 1533,
+      "Papua": 1160,
+      "Aceh": 839,
+      "Sulawesi Tengah": 810,
+      "Sumatera Utara": 764,
+      "Nusa Tenggara Barat": 731,
+      "Jawa Timur": 631,
+      "Bengkulu": 615,
+      "Sumatera Barat": 577,
+      "Jawa Barat": 532,
+      "Gorontalo": 404,
+      "Papua Barat": 299,
+      "Banten": 298,
+      "Sulawesi Selatan": 287,
+      "Lampung": 286,
+      "Papua Tengah": 166,
+      "Papua Pegunungan": 160,
+      "Papua Barat Daya": 137,
+      "Sulawesi Tenggara": 130,
+      "Jawa Tengah": 121,
+      "DI Yogyakarta": 114,
+      "Bali": 111,
+      "Sulawesi Barat": 82,
+      "Sumatera Selatan": 54,
+      "Jambi": 43,
+      "Kalimantan Timur": 23,
+      "Kalimantan Utara": 13,
+      "Papua Selatan": 11,
+      "Riau": 10,
+      "Kalimantan Barat": 3,
+      "Kalimantan Selatan": 3,
+      "Kalimantan Tengah": 3,
+      "DKI Jakarta": 1,
+      "Kepulauan Riau": 1
+    },
+    "provinces_with_any": 37
+  }
+}
