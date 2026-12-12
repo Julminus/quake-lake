@@ -196,13 +196,16 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   ([design decisions](#design-decisions)). **1,863 events (6.9%) changed province, 1,710 of
   them Indonesian**; 1,696 of the 1,863 are outside every polygon. The commonest move is
   Sulawesi Utara to Maluku Utara (621 events, the northern Molucca Sea), then Bengkulu to
-  Sumatera Barat (147, at sea south of the Mentawai Islands). Against OCHA's ADM1, the reference S8
-  used, agreement went from 93.5% to 99.8%, but that is close to circular: the new polygons
-  are OCHA's own regencies, so it measures the simplification and the offshore rule. Against
-  OpenStreetMap's ADM1 (2017, drawn independently, also 34 provinces) it went from **94.2%
-  to 99.0%**: on land 98.0% to 99.6%, at sea 93.5% to 98.9%, and at sea 100 to 200 km from
-  a reference point 89.1% to 98.0%
-  ([`province-polygons-s12i.json`](docs/results/province-polygons-s12i.json)).
+  Sumatera Barat (147, at sea south of the Mentawai Islands). Against OCHA's ADM1, the
+  reference S8 used, agreement went from 93.5% to 99.8%, but that is close to circular: the
+  new polygons are OCHA's own regencies, so it measures the simplification and the offshore
+  rule. The independent check is OpenStreetMap's ADM1 (2017, drawn independently, also 34
+  provinces) **on land: 98.0% to 99.6% of the 4,115 events inside an OSM province**. At sea
+  it went from 93.5% to 98.9% (89.1% to 98.0% at sea 100 to 200 km from a reference point),
+  but there the "truth" is the nearest OSM province and the new rule is the nearest of our
+  provinces, so that mostly shows two nearest-province rules agree, not that either is
+  right. All events: 94.2% to 99.0%
+  ([`province-polygons-s12i.json`](docs/results/province-polygons-s12i.json), `vs_osm_adm1`).
   4,119 events are inside a province and 22,801 outside all of them, a median 43 km from the
   nearest province's boundary vertex (95% within 189 km). The step takes 1.2 to 1.6 s of the silver
   build (two runs; the nearest point took 0.02 s).
@@ -606,6 +609,23 @@ one run of about 10 s. Then watch it at http://127.0.0.1:8080 (the dashboard:
 http://127.0.0.1:8502); `docker compose down` stops it, and `docker compose down -v` also
 deletes MinIO's data, Airflow's database and gold.
 
+### Upgrading a gold built before 2026-12-13
+
+The province polygons added an `offshore` column to `fct_earthquakes`, which fails on a
+schema change, so a gold built before them fails its next incremental `dbt build` until one
+full refresh. Locally, once (then `make gold` as before):
+
+```bash
+uv run dbt build --full-refresh --project-dir transform --profiles-dir transform
+```
+
+In the Airflow stack, after `docker compose up -d --build` (the new image), rebuild the gold
+volume once (not run here):
+
+```bash
+docker compose run --rm -w /app --entrypoint /app/.venv/bin/dbt airflow-cli build --full-refresh
+```
+
 `make test` runs the offline tests (recorded responses, no network).
 
 **The AWS deployment, planned**, with [Terraform](https://developer.hashicorp.com/terraform/install)
@@ -750,8 +770,10 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   takes its province from `provinces.csv` (the 2022 split applied), they merge into 38
   provinces, which are simplified together at 0.01 degrees (about 1.1 km; GEOS coverage
   simplification, so neighbours keep one shared border), islands under 1 km² are dropped
-  (3,909 of 5,130 islands, 0.04% of the land), edges are cut to at most 0.05 degrees and
-  coordinates rounded to 0.001. The result, `src/quake_lake/provinces.json`, is 442 KB
+  (3,909 of 5,130 islands, 0.04% of the area, which counts the lake regencies as land; the
+  area was taken without the cos(latitude) factor, which changes no island's side of 1 km²
+  in the committed file), edges are cut to at most 0.05 degrees and coordinates rounded to
+  0.001. The result, `src/quake_lake/provinces.json`, is 442 KB
   (142 KB gzipped) with 1,226 rings and 30,344 vertices. It is committed, not downloaded at
   build time, so silver needs no network and gives the same answer everywhere; the ingest
   Lambda's zip carries it too (it zips `src/`), about 140 KB more.
@@ -769,7 +791,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   two files have the same 38.
   The new `offshore` column changes `fct_earthquakes`' columns, and the fact fails on a
   schema change (`on_schema_change='fail'`), so a gold built before it needs one
-  `dbt build --full-refresh` (the local lake had it on 2026-12-13).
+  `dbt build --full-refresh` (the local lake had it on 2026-12-13; for the Airflow stack's
+  gold volume, see [upgrading](#upgrading-a-gold-built-before-2026-12-13)).
 - **Every event type stays in silver.** USGS lists one volcanic eruption among the 26,769;
   silver keeps it as `event_type = volcanic eruption`, and gold's `int_earthquakes` drops it.
 - **The country list is a seed, not code.** The box USGS is queried with reaches the
@@ -788,8 +811,10 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   typo such as `id` would make the 19,430 events USGS places in Indonesia foreign). A
   distance rule ("within 50 km of a reference point is Indonesian") would fix Sangihe and
   break the Timor-Leste border, so the upgrade is territory polygons, not another
-  threshold. The province polygons settle it on land (`offshore = false` is Indonesian land)
-  but not at sea, where 85% of the events are.
+  threshold. The province polygons settle it on land (`offshore = false` is almost always
+  Indonesian land: within about 1 km of the land borders with Timor-Leste, Sabah and Papua
+  New Guinea the simplified line can fall either side) but not at sea, where 85% of the
+  events are.
 - **The fact keeps every earthquake; the aggregates count the Indonesian ones.**
   `fct_earthquakes` has all 26,781 earthquakes in the box with `in_indonesia`, so a question
   about the whole region still has the data, while the daily and province marts answer for
@@ -1054,7 +1079,8 @@ AI agents. The results that most need a person:
   another country) is a default chosen in S9 and still open; its measured limit is under
   "The country list is a seed, not code" in the design decisions.
 - **The provinces.** Each event's province was measured against OCHA's and OpenStreetMap's
-  polygons (99.8% and 99.0% agree since the polygons of 2026-12-13, [Silver](#silver)), not
+  polygons (on land, 99.6% agree with OpenStreetMap's since the polygons of 2026-12-13;
+  at sea the reference is itself a nearest-province rule, [Silver](#silver)), not
   spot-checked by someone who knows the places; at sea, "nearest province" is a convention.
 
 ## What's next
@@ -1085,7 +1111,7 @@ Earthquake data from the [USGS Earthquake Hazards Program](https://earthquake.us
 
 The province reference points are derived from OCHA's
 [Indonesia administrative boundaries](https://data.humdata.org/dataset/cod-ab-idn) (COD-AB,
-from BPS and BIG), licensed [CC BY-IGO 3.0](https://creativecommons.org/licenses/by/3.0/igo/);
+from BPS and BIG), licensed [CC BY 3.0 IGO](https://creativecommons.org/licenses/by/3.0/igo/);
 the 2022 Papua provinces were checked against [Wikidata](https://www.wikidata.org/) (CC0).
 The province polygons (`src/quake_lake/provinces.json`) are adapted from the same dataset's
 level 2 (522 regencies), as redistributed by [geoBoundaries](https://www.geoboundaries.org/)

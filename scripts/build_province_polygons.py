@@ -68,15 +68,21 @@ def main(argv: list[str]) -> int:
     if sorted(set(province)) != codes or not len(used) == len(features) == len(points):
         raise SystemExit("the regencies don't cover provinces.csv one to one")
 
+    # Both coverage functions assume edge-matched, non-overlapping polygons and don't check.
+    if not shapely.coverage_is_valid(geoms):
+        raise SystemExit("the regencies overlap or their shared edges don't match")
     merged = np.array(
         [shapely.coverage_union_all(geoms[np.array(province) == c]) for c in codes], dtype=object
     )
     simple = shapely.coverage_simplify(merged, TOLERANCE)
+    if not shapely.coverage_is_valid(simple):
+        raise SystemExit("the simplified provinces overlap or their shared edges don't match")
     out, vertices, dropped, dropped_km2, land_km2 = {}, 0, 0, 0.0, 0.0
     for code, geom in zip(codes, simple, strict=True):
         rings = []
         for part in shapely.get_parts(geom):
-            km2 = shapely.area(part) * 111.32**2  # from deg², about right near the equator
+            # deg² to km²: a degree of longitude is cos(latitude) of a degree of latitude.
+            km2 = shapely.area(part) * 111.32**2 * np.cos(np.radians(part.centroid.y))
             land_km2 += km2
             if km2 < MIN_KM2:
                 dropped, dropped_km2 = dropped + 1, dropped_km2 + km2
