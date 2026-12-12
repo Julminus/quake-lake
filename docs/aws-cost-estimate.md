@@ -1,7 +1,9 @@
 # What the AWS deployment would cost
 
-**About 3 cents a month as deployed, and $0.59 to $1.16 with a daily silver rebuild and 300
-Athena queries a month ($0.51 to $0.80 inside AWS's free 100 GB of transfer).** Nothing here
+**About 43 cents a month as deployed, 40 of them the four CloudWatch alarms (3 cents
+without them, and CloudWatch's first 10 alarms are free), and $0.99 to $1.56 with a daily
+silver rebuild and 300 Athena queries a month ($0.91 to $1.20 inside AWS's free 100 GB of
+transfer).** Nothing here
 has run on AWS: `infra/` is planned, never applied. These are estimates from AWS's own price
 list, not a bill.
 
@@ -9,7 +11,7 @@ Numbers below come from [`results/aws-cost-s11.json`](results/aws-cost-s11.json)
 by `uv run python scripts/aws_cost.py`. The script downloads the on-demand prices for
 `ap-southeast-1` (Singapore, the default region in `infra/variables.tf`) from the
 [AWS Price List bulk API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-ppslong.html)
-(published 2026-11-19 to 2026-11-25), takes usage from earlier measurements in
+(published 2026-12-01 to 2026-12-11; re-fetched 2026-12-13 for the alarms, every price but theirs unchanged), takes usage from earlier measurements in
 `docs/results/`, and applies no free tier. `--region ap-southeast-3` prices Jakarta.
 
 ## The estimate
@@ -23,18 +25,21 @@ month 12 has a year of hourly BMKG snapshots in bronze.
 | Bronze writes | 2,190 S3 PUTs (3 BMKG feeds an hour, 1 USGS object a day) | 0.0110 | 0.0110 |
 | Storage | bronze (19.0 MB backfill + 7.4 MB a month) and silver (3.1 MB) | 0.0007 | 0.0026 |
 | Logs | about 1 KB of CloudWatch Logs per invocation | 0.0005 | 0.0005 |
-| **As deployed** | what runs with nobody using it | **0.0259** | **0.0278** |
+| Alarms | 4 CloudWatch alarms, one metric each: the function's errors and throttles, and each schedule's missed runs | 0.4000 | 0.4000 |
+| **As deployed** | what runs with nobody using it | **0.4259** | **0.4278** |
 | Silver rebuild, requests | a daily rebuild from outside AWS: a GET of every bronze object, silver's 144 PUTs | 0.0499 | 0.3426 |
 | Silver rebuild, transfer | the same rebuild downloading all of bronze, 30 times | 0.0884 | 0.3599 |
 | Athena, scans | 300 queries, each billed Athena's 10 MB minimum (silver is 3.1 MB) | 0.0143 | 0.0143 |
 | Athena, S3 requests | the same queries' S3 requests, mostly listing projected partitions (below) | 0.4156 | 0.4156 |
-| Glue | 600 catalog requests, 2 catalog objects | 0.0006 | 0.0006 |
-| **With use** | | **0.5947** | **1.1608** |
+| Glue | 600 catalog requests, 7 catalog objects (the database, silver's table and five gold tables) | 0.0007 | 0.0007 |
+| **With use** | | **0.9947** | **1.5608** |
 
-**Free tiers** change the "as deployed" cost more than the rest: Lambda's always-free
-1 million requests and 400,000 GB-seconds cover the function, about half of the 3 cents.
+**Free tiers** change the "as deployed" cost more than the rest: CloudWatch's first 10
+alarm metrics in an account are free (the price list's global tier), which covers the four
+alarms, 40 of the 43 cents, in an account with no others; Lambda's always-free 1 million
+requests and 400,000 GB-seconds cover the function, about half of the other 3 cents.
 AWS's 100 GB a month of free transfer to the internet covers the silver download (leaving
-**$0.51 and $0.80** with use), and Glue's first million catalog objects and requests are
+**$0.91 and $1.20** with use), and Glue's first million catalog objects and requests are
 free. Athena's S3 requests, the biggest line, have no free tier. The table applies none of
 them.
 
@@ -92,6 +97,9 @@ them.
   (about $0.00002 at the cold start above; a USGS request stalled until the 5-minute
   timeout, $0.0013), and when only some feeds failed it writes the others again (up to
   about 10 KB and 3 PUTs, $0.000015).
+- **The alarms' SNS topic:** an alarm notifies only when its state changes; the first
+  1,000 emails and million SNS requests a month are free, and beyond them an email costs
+  $0.00002.
 - **Old versions in bronze:** bronze keys are written once, except a backfill re-run on
   the same UTC day, which overwrites its 143 objects; the 19 MB of old versions stay 30 days.
 - **A Terraform state bucket**, once state moves to S3 (a few KB), and tax.

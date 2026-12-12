@@ -2,7 +2,8 @@
   "region": "ap-southeast-1",
   "deployment": {
     "lambda_memory_mb": 256,
-    "athena_partitions": 252
+    "athena_partitions": 252,
+    "alarms": 4
   },
   "assumptions": {
     "days": 30,
@@ -32,70 +33,77 @@
       "per": "GB-second",
       "description": "AWS Lambda - Total Compute - Asia Pacific (Singapore)-Tier-1",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-1/index.json",
-      "published": "2026-11-20T20:36:47Z"
+      "published": "2026-12-10T23:59:12Z"
     },
     "lambda_request": {
       "usd": 2e-07,
       "per": "request",
       "description": "AWS Lambda - Total Requests - Asia Pacific (Singapore)",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-1/index.json",
-      "published": "2026-11-20T20:36:47Z"
+      "published": "2026-12-10T23:59:12Z"
     },
     "s3_storage_gb_month": {
       "usd": 0.025,
       "per": "GB-month",
       "description": "$0.025 per GB - first 50 TB / month of storage used",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-1/index.json",
-      "published": "2026-11-25T15:26:11Z"
+      "published": "2026-12-10T17:55:31Z"
     },
     "s3_put_list": {
       "usd": 5e-06,
       "per": "request",
       "description": "$0.005 per 1,000 PUT, COPY, POST, or LIST requests",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-1/index.json",
-      "published": "2026-11-25T15:26:11Z"
+      "published": "2026-12-10T17:55:31Z"
     },
     "s3_get": {
       "usd": 4e-07,
       "per": "request",
       "description": "$0.004 per 10,000 GET and all other requests",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-1/index.json",
-      "published": "2026-11-25T15:26:11Z"
+      "published": "2026-12-10T17:55:31Z"
     },
     "internet_out_gb": {
       "usd": 0.12,
       "per": "GB",
       "description": "$0.120 per GB - first 10 TB / month data transfer out beyond the global free tier",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDataTransfer/current/ap-southeast-1/index.json",
-      "published": "2026-11-19T10:58:41Z"
+      "published": "2026-12-10T23:28:59Z"
     },
     "athena_tb_scanned": {
       "usd": 5.0,
       "per": "TB",
       "description": "5.00 USD per Terabytes for DataScannedInTB in Asia Pacific (Singapore)",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonAthena/current/ap-southeast-1/index.json",
-      "published": "2026-11-20T16:46:52Z"
+      "published": "2026-12-01T16:03:06Z"
     },
     "glue_request": {
       "usd": 1e-06,
       "per": "request",
       "description": "$1 per 1,000,000 requests for AWS Glue Data Catalog request",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSGlue/current/ap-southeast-1/index.json",
-      "published": "2026-11-25T15:01:50Z"
+      "published": "2026-12-11T00:29:33Z"
     },
     "glue_object_month": {
       "usd": 1e-05,
       "per": "object-month",
       "description": "$1 per 100,000 objects per month for AWS Glue Data Catalog storage",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSGlue/current/ap-southeast-1/index.json",
-      "published": "2026-11-25T15:01:50Z"
+      "published": "2026-12-11T00:29:33Z"
     },
     "logs_ingest_gb": {
       "usd": 0.7,
       "per": "GB",
       "description": "$0.70 per GB custom log data ingested in Standard log class - Asia Pacific (Singapore)",
       "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-southeast-1/index.json",
-      "published": "2026-11-25T15:02:40Z"
+      "published": "2026-12-11T17:45:47Z"
+    },
+    "alarm_month": {
+      "usd": 0.1,
+      "per": "alarm-month",
+      "description": "$0.10 per alarm metric month (standard resolution) - Asia Pacific (Singapore)",
+      "source": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCloudWatch/current/ap-southeast-1/index.json",
+      "published": "2026-12-11T17:45:47Z"
     }
   },
   "months": {
@@ -105,14 +113,15 @@
         "bronze_puts": 0.01095,
         "storage": 0.000687,
         "logs": 0.000489,
+        "alarms": 0.4,
         "silver_rebuild_requests": 0.049946,
         "silver_rebuild_transfer_out": 0.088357,
         "athena_scans": 0.014305,
         "athena_s3_requests": 0.41556,
-        "glue": 0.00062
+        "glue": 0.00067
       },
-      "deployed_only_usd": 0.0259,
-      "total_usd": 0.5947
+      "deployed_only_usd": 0.4259,
+      "total_usd": 0.9947
     },
     "12": {
       "items_usd": {
@@ -120,14 +129,15 @@
         "bronze_puts": 0.01095,
         "storage": 0.002572,
         "logs": 0.000489,
+        "alarms": 0.4,
         "silver_rebuild_requests": 0.342639,
         "silver_rebuild_transfer_out": 0.359911,
         "athena_scans": 0.014305,
         "athena_s3_requests": 0.41556,
-        "glue": 0.00062
+        "glue": 0.00067
       },
-      "deployed_only_usd": 0.0278,
-      "total_usd": 1.1608
+      "deployed_only_usd": 0.4278,
+      "total_usd": 1.5608
     }
   }
 }

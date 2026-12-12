@@ -1,7 +1,7 @@
 # terraform -chdir=infra plan -input=false -no-color -var plan_without_credentials=true
-# Terraform 1.17.1, hashicorp/aws 6.74.0, hashicorp/archive 2.8.1; 2026-11-25T19:21:56Z; the same bytes from Windows and from hashicorp/terraform:1.17.1 on Linux
+# Terraform 1.17.1, hashicorp/aws 6.74.0, hashicorp/archive 2.8.1; 2026-12-12T18:38:28Z; re-recorded on Windows for the alarms (S12k); the same lines as CI's plan step on Linux (run 49011861751, colours stripped)
 module.ingest.data.archive_file.package: Reading...
-module.ingest.data.archive_file.package: Read complete after 0s [id=84e62badadbee02f52b1419ce012a0e1f77f61f4]
+module.ingest.data.archive_file.package: Read complete after 0s [id=c024aff60583b6092091ea7f6b8bc1053c123aff]
 
 Terraform used the selected providers to generate the following execution
 plan. Resource actions are indicated with the following symbols:
@@ -13,7 +13,7 @@ Terraform will perform the following actions:
   + resource "aws_iam_policy" "pipeline" {
       + arn              = (known after apply)
       + attachment_count = (known after apply)
-      + description      = "Build quake-lake's silver from bronze."
+      + description      = "Build quake-lake's silver from bronze and export gold's marts."
       + id               = (known after apply)
       + name             = "quake-lake-pipeline"
       + name_prefix      = (known after apply)
@@ -293,6 +293,421 @@ Terraform will perform the following actions:
       + create_table_default_permission (known after apply)
     }
 
+  # module.catalog.aws_glue_catalog_table.gold["agg_daily_activity"] will be created
+  + resource "aws_glue_catalog_table" "gold" {
+      + arn           = (known after apply)
+      + catalog_id    = (known after apply)
+      + database_name = "quake_lake"
+      + description   = "Gold mart agg_daily_activity (dbt, transform/models/marts/), as export-gold writes it."
+      + id            = (known after apply)
+      + name          = "agg_daily_activity"
+      + parameters    = {
+          + "EXTERNAL"       = "TRUE"
+          + "classification" = "parquet"
+        }
+      + region        = "ap-southeast-1"
+      + table_type    = "EXTERNAL_TABLE"
+
+      + partition_index (known after apply)
+
+      + storage_descriptor {
+          + additional_locations = (known after apply)
+          + bucket_columns       = (known after apply)
+          + input_format         = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+          + location             = (known after apply)
+          + output_format        = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
+          + parameters           = (known after apply)
+
+          + columns {
+              + name       = "activity_date"
+              + parameters = (known after apply)
+              + type       = "date"
+            }
+          + columns {
+              + name       = "earthquakes"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "m5_plus"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "m6_plus"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "shallow"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "max_magnitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+
+          + ser_de_info {
+              + parameters            = (known after apply)
+              + serialization_library = "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+            }
+        }
+
+      + view_definition (known after apply)
+    }
+
+  # module.catalog.aws_glue_catalog_table.gold["agg_daily_activity_local"] will be created
+  + resource "aws_glue_catalog_table" "gold" {
+      + arn           = (known after apply)
+      + catalog_id    = (known after apply)
+      + database_name = "quake_lake"
+      + description   = "Gold mart agg_daily_activity_local (dbt, transform/models/marts/), as export-gold writes it."
+      + id            = (known after apply)
+      + name          = "agg_daily_activity_local"
+      + parameters    = {
+          + "EXTERNAL"       = "TRUE"
+          + "classification" = "parquet"
+        }
+      + region        = "ap-southeast-1"
+      + table_type    = "EXTERNAL_TABLE"
+
+      + partition_index (known after apply)
+
+      + storage_descriptor {
+          + additional_locations = (known after apply)
+          + bucket_columns       = (known after apply)
+          + input_format         = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+          + location             = (known after apply)
+          + output_format        = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
+          + parameters           = (known after apply)
+
+          + columns {
+              + name       = "time_zone"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "activity_date_local"
+              + parameters = (known after apply)
+              + type       = "date"
+            }
+          + columns {
+              + name       = "earthquakes"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "m5_plus"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "max_magnitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+
+          + ser_de_info {
+              + parameters            = (known after apply)
+              + serialization_library = "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+            }
+        }
+
+      + view_definition (known after apply)
+    }
+
+  # module.catalog.aws_glue_catalog_table.gold["agg_province_magnitude"] will be created
+  + resource "aws_glue_catalog_table" "gold" {
+      + arn           = (known after apply)
+      + catalog_id    = (known after apply)
+      + database_name = "quake_lake"
+      + description   = "Gold mart agg_province_magnitude (dbt, transform/models/marts/), as export-gold writes it."
+      + id            = (known after apply)
+      + name          = "agg_province_magnitude"
+      + parameters    = {
+          + "EXTERNAL"       = "TRUE"
+          + "classification" = "parquet"
+        }
+      + region        = "ap-southeast-1"
+      + table_type    = "EXTERNAL_TABLE"
+
+      + partition_index (known after apply)
+
+      + storage_descriptor {
+          + additional_locations = (known after apply)
+          + bucket_columns       = (known after apply)
+          + input_format         = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+          + location             = (known after apply)
+          + output_format        = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
+          + parameters           = (known after apply)
+
+          + columns {
+              + name       = "province_code"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "magnitude_class"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "earthquakes"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "max_magnitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "mean_depth_km"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "first_utc"
+              + parameters = (known after apply)
+              + type       = "timestamp"
+            }
+          + columns {
+              + name       = "last_utc"
+              + parameters = (known after apply)
+              + type       = "timestamp"
+            }
+
+          + ser_de_info {
+              + parameters            = (known after apply)
+              + serialization_library = "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+            }
+        }
+
+      + view_definition (known after apply)
+    }
+
+  # module.catalog.aws_glue_catalog_table.gold["dim_province"] will be created
+  + resource "aws_glue_catalog_table" "gold" {
+      + arn           = (known after apply)
+      + catalog_id    = (known after apply)
+      + database_name = "quake_lake"
+      + description   = "Gold mart dim_province (dbt, transform/models/marts/), as export-gold writes it."
+      + id            = (known after apply)
+      + name          = "dim_province"
+      + parameters    = {
+          + "EXTERNAL"       = "TRUE"
+          + "classification" = "parquet"
+        }
+      + region        = "ap-southeast-1"
+      + table_type    = "EXTERNAL_TABLE"
+
+      + partition_index (known after apply)
+
+      + storage_descriptor {
+          + additional_locations = (known after apply)
+          + bucket_columns       = (known after apply)
+          + input_format         = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+          + location             = (known after apply)
+          + output_format        = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
+          + parameters           = (known after apply)
+
+          + columns {
+              + name       = "province_code"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "province"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "region"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "time_zone"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "utc_offset_hours"
+              + parameters = (known after apply)
+              + type       = "int"
+            }
+          + columns {
+              + name       = "reference_points"
+              + parameters = (known after apply)
+              + type       = "bigint"
+            }
+          + columns {
+              + name       = "mean_latitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "mean_longitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+
+          + ser_de_info {
+              + parameters            = (known after apply)
+              + serialization_library = "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+            }
+        }
+
+      + view_definition (known after apply)
+    }
+
+  # module.catalog.aws_glue_catalog_table.gold["fct_earthquakes"] will be created
+  + resource "aws_glue_catalog_table" "gold" {
+      + arn           = (known after apply)
+      + catalog_id    = (known after apply)
+      + database_name = "quake_lake"
+      + description   = "Gold mart fct_earthquakes (dbt, transform/models/marts/), as export-gold writes it."
+      + id            = (known after apply)
+      + name          = "fct_earthquakes"
+      + parameters    = {
+          + "EXTERNAL"       = "TRUE"
+          + "classification" = "parquet"
+        }
+      + region        = "ap-southeast-1"
+      + table_type    = "EXTERNAL_TABLE"
+
+      + partition_index (known after apply)
+
+      + storage_descriptor {
+          + additional_locations = (known after apply)
+          + bucket_columns       = (known after apply)
+          + input_format         = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetInputFormat"
+          + location             = (known after apply)
+          + output_format        = "org.apache.hadoop.hive.ql.io.parquet.MapredParquetOutputFormat"
+          + parameters           = (known after apply)
+
+          + columns {
+              + name       = "event_id"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "row_source"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "origin_time_utc"
+              + parameters = (known after apply)
+              + type       = "timestamp"
+            }
+          + columns {
+              + name       = "origin_date_utc"
+              + parameters = (known after apply)
+              + type       = "date"
+            }
+          + columns {
+              + name       = "updated_utc"
+              + parameters = (known after apply)
+              + type       = "timestamp"
+            }
+          + columns {
+              + name       = "latitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "longitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "depth_km"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "depth_class"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "magnitude"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "mag_type"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "magnitude_class"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "place"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "place_region"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "place_country_code"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "in_indonesia"
+              + parameters = (known after apply)
+              + type       = "boolean"
+            }
+          + columns {
+              + name       = "province_code"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "province_km"
+              + parameters = (known after apply)
+              + type       = "double"
+            }
+          + columns {
+              + name       = "offshore"
+              + parameters = (known after apply)
+              + type       = "boolean"
+            }
+          + columns {
+              + name       = "bmkg_id"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+          + columns {
+              + name       = "bmkg_listed"
+              + parameters = (known after apply)
+              + type       = "boolean"
+            }
+          + columns {
+              + name       = "row_hash"
+              + parameters = (known after apply)
+              + type       = "string"
+            }
+
+          + ser_de_info {
+              + parameters            = (known after apply)
+              + serialization_library = "org.apache.hadoop.hive.ql.io.parquet.serde.ParquetHiveSerDe"
+            }
+        }
+
+      + view_definition (known after apply)
+    }
+
   # module.catalog.aws_glue_catalog_table.silver_events will be created
   + resource "aws_glue_catalog_table" "silver_events" {
       + arn           = (known after apply)
@@ -409,6 +824,11 @@ Terraform will perform the following actions:
               + type       = "double"
             }
           + columns {
+              + name       = "offshore"
+              + parameters = (known after apply)
+              + type       = "boolean"
+            }
+          + columns {
               + name       = "bronze_key"
               + parameters = (known after apply)
               + type       = "string"
@@ -427,7 +847,7 @@ Terraform will perform the following actions:
   + resource "aws_iam_policy" "query" {
       + arn              = (known after apply)
       + attachment_count = (known after apply)
-      + description      = "Query silver_events with Athena in the quake-lake workgroup."
+      + description      = "Query silver_events and gold's marts with Athena in the quake-lake workgroup."
       + id               = (known after apply)
       + name             = "quake-lake-query"
       + name_prefix      = (known after apply)
@@ -612,6 +1032,120 @@ Terraform will perform the following actions:
         }
     }
 
+  # module.ingest.aws_cloudwatch_metric_alarm.function["Errors"] will be created
+  + resource "aws_cloudwatch_metric_alarm" "function" {
+      + actions_enabled                       = true
+      + alarm_actions                         = (known after apply)
+      + alarm_description                     = "quake-lake-ingest: errors in the last hour. Its logs: /aws/lambda/quake-lake-ingest."
+      + alarm_name                            = "quake-lake-ingest-errors"
+      + arn                                   = (known after apply)
+      + comparison_operator                   = "GreaterThanOrEqualToThreshold"
+      + dimensions                            = {
+          + "FunctionName" = "quake-lake-ingest"
+        }
+      + evaluate_low_sample_count_percentiles = (known after apply)
+      + evaluation_periods                    = 1
+      + id                                    = (known after apply)
+      + metric_name                           = "Errors"
+      + namespace                             = "AWS/Lambda"
+      + ok_actions                            = (known after apply)
+      + period                                = 3600
+      + region                                = "ap-southeast-1"
+      + statistic                             = "Sum"
+      + tags_all                              = {
+          + "managed-by" = "terraform"
+          + "project"    = "quake-lake"
+        }
+      + threshold                             = 1
+      + treat_missing_data                    = "notBreaching"
+    }
+
+  # module.ingest.aws_cloudwatch_metric_alarm.function["Throttles"] will be created
+  + resource "aws_cloudwatch_metric_alarm" "function" {
+      + actions_enabled                       = true
+      + alarm_actions                         = (known after apply)
+      + alarm_description                     = "quake-lake-ingest: throttles in the last hour. Its logs: /aws/lambda/quake-lake-ingest."
+      + alarm_name                            = "quake-lake-ingest-throttles"
+      + arn                                   = (known after apply)
+      + comparison_operator                   = "GreaterThanOrEqualToThreshold"
+      + dimensions                            = {
+          + "FunctionName" = "quake-lake-ingest"
+        }
+      + evaluate_low_sample_count_percentiles = (known after apply)
+      + evaluation_periods                    = 1
+      + id                                    = (known after apply)
+      + metric_name                           = "Throttles"
+      + namespace                             = "AWS/Lambda"
+      + ok_actions                            = (known after apply)
+      + period                                = 3600
+      + region                                = "ap-southeast-1"
+      + statistic                             = "Sum"
+      + tags_all                              = {
+          + "managed-by" = "terraform"
+          + "project"    = "quake-lake"
+        }
+      + threshold                             = 1
+      + treat_missing_data                    = "notBreaching"
+    }
+
+  # module.ingest.aws_cloudwatch_metric_alarm.schedule["bmkg"] will be created
+  + resource "aws_cloudwatch_metric_alarm" "schedule" {
+      + actions_enabled                       = true
+      + alarm_actions                         = (known after apply)
+      + alarm_description                     = "No bmkg run (rate(1 hour)) reached quake-lake-ingest in 2 hours."
+      + alarm_name                            = "quake-lake-ingest-bmkg-missed"
+      + arn                                   = (known after apply)
+      + comparison_operator                   = "LessThanThreshold"
+      + datapoints_to_alarm                   = 2
+      + dimensions                            = {
+          + "RuleName" = "quake-lake-ingest-bmkg"
+        }
+      + evaluate_low_sample_count_percentiles = (known after apply)
+      + evaluation_periods                    = 2
+      + id                                    = (known after apply)
+      + metric_name                           = "SuccessfulInvocationAttempts"
+      + namespace                             = "AWS/Events"
+      + ok_actions                            = (known after apply)
+      + period                                = 3600
+      + region                                = "ap-southeast-1"
+      + statistic                             = "Sum"
+      + tags_all                              = {
+          + "managed-by" = "terraform"
+          + "project"    = "quake-lake"
+        }
+      + threshold                             = 1
+      + treat_missing_data                    = "breaching"
+    }
+
+  # module.ingest.aws_cloudwatch_metric_alarm.schedule["usgs"] will be created
+  + resource "aws_cloudwatch_metric_alarm" "schedule" {
+      + actions_enabled                       = true
+      + alarm_actions                         = (known after apply)
+      + alarm_description                     = "No usgs run (cron(0 0 * * ? *)) reached quake-lake-ingest in 25 hours."
+      + alarm_name                            = "quake-lake-ingest-usgs-missed"
+      + arn                                   = (known after apply)
+      + comparison_operator                   = "LessThanThreshold"
+      + datapoints_to_alarm                   = 25
+      + dimensions                            = {
+          + "RuleName" = "quake-lake-ingest-usgs"
+        }
+      + evaluate_low_sample_count_percentiles = (known after apply)
+      + evaluation_periods                    = 25
+      + id                                    = (known after apply)
+      + metric_name                           = "SuccessfulInvocationAttempts"
+      + namespace                             = "AWS/Events"
+      + ok_actions                            = (known after apply)
+      + period                                = 3600
+      + region                                = "ap-southeast-1"
+      + statistic                             = "Sum"
+      + tags_all                              = {
+          + "managed-by" = "terraform"
+          + "project"    = "quake-lake"
+        }
+      + threshold                             = 1
+      + treat_missing_data                    = "breaching"
+    }
+
   # module.ingest.aws_iam_role.this will be created
   + resource "aws_iam_role" "this" {
       + arn                   = (known after apply)
@@ -679,7 +1213,7 @@ Terraform will perform the following actions:
       + signing_job_arn                = (known after apply)
       + signing_profile_version_arn    = (known after apply)
       + skip_destroy                   = false
-      + source_code_hash               = "EytSGLSWarxBFn377y6GQCDpqZMmPkSUYAS0VsT43DM="
+      + source_code_hash               = "9zcegJCbDz++wkK0WNfjRfucj3wEwW7JuqYYP6kBOL8="
       + source_code_size               = (known after apply)
       + tags_all                       = {
           + "managed-by" = "terraform"
@@ -732,6 +1266,28 @@ Terraform will perform the following actions:
       + source_arn          = (known after apply)
       + statement_id        = "events-usgs"
       + statement_id_prefix = (known after apply)
+    }
+
+  # module.ingest.aws_sns_topic.alarms will be created
+  + resource "aws_sns_topic" "alarms" {
+      + arn                         = (known after apply)
+      + beginning_archive_time      = (known after apply)
+      + content_based_deduplication = false
+      + fifo_throughput_scope       = (known after apply)
+      + fifo_topic                  = false
+      + id                          = (known after apply)
+      + maximum_message_size        = (known after apply)
+      + name                        = "quake-lake-ingest-alarms"
+      + name_prefix                 = (known after apply)
+      + owner                       = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-southeast-1"
+      + signature_version           = (known after apply)
+      + tags_all                    = {
+          + "managed-by" = "terraform"
+          + "project"    = "quake-lake"
+        }
+      + tracing_config              = (known after apply)
     }
 
   # module.silver.aws_s3_bucket.this will be created
@@ -820,11 +1376,18 @@ Terraform will perform the following actions:
       + restrict_public_buckets = true
     }
 
-Plan: 33 to add, 0 to change, 0 to destroy.
+Plan: 43 to add, 0 to change, 0 to destroy.
 
 Changes to Outputs:
   + athena    = {
       + database         = "quake_lake"
+      + gold_locations   = {
+          + agg_daily_activity       = (known after apply)
+          + agg_daily_activity_local = (known after apply)
+          + agg_province_magnitude   = (known after apply)
+          + dim_province             = (known after apply)
+          + fct_earthquakes          = (known after apply)
+        }
       + results_location = (known after apply)
       + table_location   = (known after apply)
       + workgroup        = "quake-lake"
@@ -836,28 +1399,42 @@ Changes to Outputs:
       + silver         = (known after apply)
     }
   + ingest    = {
+      + alarms    = {
+          + email     = false
+          + function  = {
+              + Errors    = "quake-lake-ingest-errors"
+              + Throttles = "quake-lake-ingest-throttles"
+            }
+          + schedules = {
+              + bmkg = "quake-lake-ingest-bmkg-missed"
+              + usgs = "quake-lake-ingest-usgs-missed"
+            }
+          + topic_arn = (known after apply)
+        }
       + function  = {
           + bronze_uri         = (known after apply)
           + log_retention_days = 30
           + memory_mb          = 256
           + name               = "quake-lake-ingest"
-          + package_bytes      = 24956
+          + package_bytes      = 174395
           + retries            = 2
           + timeout_s          = 300
         }
       + schedules = {
           + bmkg = {
-              + event      = jsonencode(
+              + alarm_after_hours = 2
+              + event             = jsonencode(
                     {
                       + sources = [
                           + "bmkg",
                         ]
                     }
                 )
-              + expression = "rate(1 hour)"
+              + expression        = "rate(1 hour)"
             }
           + usgs = {
-              + event      = jsonencode(
+              + alarm_after_hours = 25
+              + event             = jsonencode(
                     {
                       + days    = 7
                       + sources = [
@@ -865,7 +1442,7 @@ Changes to Outputs:
                         ]
                     }
                 )
-              + expression = "cron(0 0 * * ? *)"
+              + expression        = "cron(0 0 * * ? *)"
             }
         }
     }

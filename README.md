@@ -330,16 +330,19 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Terraform (planned, not applied)
 
-- **`make plan` plans 38 resources with no AWS account** (2 to 3 s once initialised): four
+- **`make plan` plans 43 resources with no AWS account** (2 to 3 s once initialised): four
   buckets with their access blocks, TLS-only policies and lifecycle rules, the ingest
-  Lambda with its role, log group, retry setting and two EventBridge schedules, a Glue
+  Lambda with its role, log group, retry setting, two EventBridge schedules and four alarms
+  with an SNS topic (added 2026-12-13), a Glue
   database with silver's table and one per gold mart (the five added 2026-12-12), an Athena
-  workgroup and two IAM policies ([the plan](docs/results/plan-s11.txt), from S11, before
-  the gold tables: 33). The plan is byte-identical from Windows and from
-  Linux, down to the hash of the Lambda's 24,956-byte zip.
-- **About 3 cents a month as deployed** ($0.026 in the first month, $0.028 in the twelfth),
-  from AWS's own price list for Singapore with no free tier applied. A daily silver rebuild
-  from a PC and 300 Athena queries a month bring it to $0.59 and $1.16 ($0.51 and $0.80
+  workgroup and two IAM policies ([the plan](docs/results/plan-s11.txt), first recorded in
+  S11 with 33, re-recorded 2026-12-13). The plan is byte-identical from Windows and from
+  Linux (CI's plan step), down to the hash of the Lambda's 174,395-byte zip.
+- **About 43 cents a month as deployed** ($0.426 in the first month, $0.428 in the twelfth),
+  from AWS's own price list for Singapore with no free tier applied; 40 cents of it are the
+  four alarms, which CloudWatch's first 10 alarms in an account make free (3 cents without
+  them). A daily silver rebuild
+  from a PC and 300 Athena queries a month bring it to $0.99 and $1.56 ($0.91 and $1.20
   inside the free 100 GB of transfer); the biggest line is Athena considering partitions
   that don't exist yet (an assumed S3 LIST each). Details and assumptions:
   [`docs/aws-cost-estimate.md`](docs/aws-cost-estimate.md).
@@ -353,20 +356,22 @@ dashboard joined the stack on 2026-12-12, so without its container):
   (0.76 against 1.09 for the slowest cold start, about $0.004 a month less); for an hourly
   poll either is fine, so the Lambda uses the faster 256 MB.
 - **Checks:** `terraform fmt`, `terraform validate`, `tflint` with the AWS ruleset on the
-  root and every module (no findings), and 5 `terraform test` runs against a mocked AWS
+  root and every module (no findings), and 7 `terraform test` runs against a mocked AWS
   provider, which check what the modules build: public access blocked and plain HTTP denied
   on every bucket, the lifecycle rules and which buckets keep old versions, every IAM policy
   compared whole (an ingest role that can only put objects into bronze and write its own
   logs, a pipeline policy that reads bronze, rewrites silver and puts gold's marts, a query
   policy limited to silver's events, the gold bucket (read only) and the results bucket),
-  each schedule's rule, event and permission, the memory, timeout and retries, the Glue
+  each schedule's rule, event and permission, the memory, timeout and retries, each
+  alarm's metric, function or rule, statistic, threshold, window and missing-data rule and
+  the topic it notifies (and an email only when `alarm_email` is set), the Glue
   tables' locations, format, columns, partition types and projection, and the wiring between modules
   (the Lambda writes bronze, Athena reads silver and gold and writes results). To see that the checks have teeth, `scripts/mutate_infra.py` plants
-  56 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
-  condition, an hourly schedule made daily, ...): 55 fail a test; the one left is the
-  projection's year range, a setting
+  86 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
+  condition, an hourly schedule made daily, an alarm on the wrong metric or rule, ...): 85
+  fail a test; the one left is the projection's year range, a setting
   ([`mutations-s11.txt`](docs/results/mutations-s11.txt), re-run 2026-12-12 with 8 bugs for
-  gold's tables; the tests missed 2 of those, a table's column types and a table left with one
+  gold's tables and 2026-12-13 with 30 for the alarms, all 30 caught; the tests missed 2 of gold's, a table's column types and a table left with one
   column, until they compared each table's columns with `gold_columns.json`). Two reviews got there: the first
   version of the tests let 13 of 14 of a reviewer's mutations through, the second missed the
   root's wiring. CI runs all of it, plus the plan, on every push to `main` and every pull
@@ -374,14 +379,14 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **259 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 242 of them run, in about
+- **260 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 243 of them run, in about
   19 s (one run on 2026-12-13; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
-  dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 8 check `infra/` from
-  Python (the Glue table matches silver's schema; the cost estimate reads the right numbers
-  from the Terraform); the gold tables' columns are checked against what the export writes in
+  dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 9 check `infra/` from
+  Python (the Glue table matches silver's schema; the cost estimate reads the right numbers,
+  alarms included, from the Terraform); the gold tables' columns are checked against what the export writes in
   the dbt test that builds gold from the recorded feeds. 15 test the dashboard, 13 of them by running it headless with
   Streamlit's `AppTest` on a small gold: the filters, read back from the metrics, the
   table, the map's points (one exactly: position, radius, colour, tooltip) and both charts'
@@ -392,7 +397,7 @@ dashboard joined the stack on 2026-12-12, so without its container):
   changes memory, not the page ([`mutations-s12.txt`](docs/results/mutations-s12.txt)).
   Two reviews got there: the first tests let 8 of a reviewer's 11 bugs through, the second
   12 of another's 12, most of them in the map's details. Two more run against a real
-  MinIO (a storage round trip and a silver rebuild); CI runs them too. The Terraform has 5
+  MinIO (a storage round trip and a silver rebuild); CI runs them too. The Terraform has 7
   tests of its own (above).
 
 ## How it works
@@ -590,6 +595,8 @@ flowchart LR
     EB2["EventBridge<br/>cron, 00:00 UTC"] -->|"{sources: [usgs], days: 7}"| L
     L["Lambda quake-lake-ingest<br/>python3.12, 256 MB, 5 min"] -->|"PutObject only"| BR[("S3 bronze<br/>old versions kept 30 days")]
     L --> CW["CloudWatch Logs<br/>30 days"]
+    L -.-> AL["4 CloudWatch alarms<br/>errors, throttles, a schedule's missed runs"]
+    AL --> SN["SNS topic<br/>email if alarm_email is set"]
     PC["quake-lake silver<br/>(CLI, pipeline policy)"] -->|read| BR
     PC -->|rewrite| SV[("S3 silver<br/>events/year=/month=")]
     GT["Glue table silver_events<br/>partition projection"] -.->|describes| SV
@@ -661,13 +668,16 @@ is created. The first run downloads the AWS provider (about 800 MB unpacked, in
 
 ```bash
 make infra-check   # fmt, validate, tflint, terraform test (mocked AWS provider)
-make plan          # terraform plan of all 38 resources, with no credentials
+make plan          # terraform plan of all 43 resources, with no credentials
 ```
 
 With an AWS account, `terraform -chdir=infra plan` plans against it with your usual AWS
 credentials. Applying it is a decision of its own: read
 [`docs/aws-cost-estimate.md`](docs/aws-cost-estimate.md) and set a budget alert first. The
 outputs then give `BRONZE_URI` and `SILVER_URI` for the CLI, and the policies to attach.
+For the alarms to email you, add `-var alarm_email=you@example.com` (or set
+`TF_VAR_alarm_email`) and click the link AWS sends; without it they only show in the
+CloudWatch console, or subscribe anything to the topic in the `ingest.alarms` output.
 Queries go to the `quake-lake` workgroup with `quake_lake` as the database (with the AWS
 CLI, `--work-group quake-lake --query-execution-context Database=quake_lake`); none of this
 has been run, since nothing has been applied.
@@ -1012,6 +1022,22 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   turned retries off to avoid that; a review pointed out it traded a lost snapshot for
   10 KB. The 5-minute timeout is the cap on a stalled request (see "BMKG must be polled
   often, and first"); a run takes about 1 to 4 s.
+- **Alarms for a run that fails and for a run that never happens.** For a scheduled
+  ingest the worse failure is the silent one: a rule disabled or deleted, or the function's
+  permission gone, raises no error anywhere, and BMKG's feeds forget what wasn't fetched.
+  So besides an alarm on the function's `Errors` (one in an hour; the handler fails when
+  any feed or source does), each schedule has its own alarm on EventBridge's
+  `SuccessfulInvocationAttempts` for its rule: BMKG's goes off after 2 hours without a
+  handoff to the function, USGS's after 25 (a day plus an hour's slack), and an hour with
+  no data counts as missed. `Throttles` has an alarm too, since Lambda retries a throttled
+  asynchronous event for up to 6 hours and then drops it without an error. Errors and
+  throttles are per function (Lambda's metrics can't tell which schedule invoked it),
+  missed runs per rule. All four notify one SNS topic, on alarm and on recovery; an email
+  subscription exists only when `alarm_email` is set (none is committed). Not watched: a
+  run that succeeds but writes little (the handler fails rather than skip a feed), and the
+  alarms themselves; after an apply each schedule's alarm is in ALARM until its first run.
+  They cost $0.10 a month each without CloudWatch's 10 free alarms, the biggest line of the
+  as-deployed estimate.
 - **Partition projection, not a crawler.** The Glue table computes silver's
   `year=/month=` partitions from its properties, so a new month needs no crawler run and no
   `MSCK REPAIR TABLE`. The cost is the range: Athena sees 2015 to 2035 (`silver_years`),
@@ -1082,7 +1108,7 @@ province reference table (`src/quake_lake/provinces.csv`, built by
   them run `dbt build`, with its 41 data tests and 2 unit tests, on a small gold); CI runs the
   other 15 (the Airflow DAG tests in the Airflow image, a Linux-only test and the 2 against
   MinIO). See [Tests](#tests).
-- Run during the sessions, not on every commit: the planted-bug runs (55 of 56 caught in
+- Run during the sessions, not on every commit: the planted-bug runs (85 of 86 caught in
   `infra/`, 32 of 33 in the dashboard).
 - CI on GitHub during the sessions: 34 runs from 2026-11-21 to 2026-11-27. 31 green, 1
   cancelled by a newer push, 2 red: on `28d1d2e`, a CI step looked for an error message the
@@ -1117,7 +1143,8 @@ AI agents. The results that most need a person:
   and memory, a month's bill; an Athena query on the gold tables); a remote state backend;
   the export of gold's marts run on a schedule (it's a CLI command today); dbt reading silver
   on S3 (its `minio` target
-  is MinIO-only); an alarm with a notification on the function's errors.
+  is MinIO-only). (Done: alarms on the function's errors and throttles and on each
+  schedule's missed runs, with an SNS topic, 2026-12-13.)
 - **Airflow, later:** a Slack or email notifier on the deadline alert and on failures; a
   whole-DAG test with `airflow dags test` once apache/airflow#73428 is fixed (its manual run
   would fetch BMKG and USGS live, so CI would need them pointed at recorded responses).
