@@ -44,6 +44,8 @@ x-airflow: &airflow
     # No login: the UI and API listen on 127.0.0.1 only, and everyone is an admin.
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
     QUAKE_LAKE_START_DATE: ${QUAKE_LAKE_START_DATE:-}
+    # Unset: failures and the deadline alert are only logged. Set (in .env): also posted there.
+    QUAKE_LAKE_ALERT_WEBHOOK: ${QUAKE_LAKE_ALERT_WEBHOOK:-}
   volumes:
     - ./dags:/opt/airflow/dags:ro
     - ./plugins:/opt/airflow/plugins:ro

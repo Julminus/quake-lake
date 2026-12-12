@@ -1,17 +1,21 @@
-"""The Airflow DAG (dags/) and its deadline callback (plugins/).
+"""The Airflow DAG (dags/) and its alert callbacks (plugins/).
 
 Airflow isn't a dev dependency (it doesn't run on Windows, and its pins would have to
 agree with dbt's), so the DAG tests skip without it; CI runs them in the Airflow image
 (`docker compose run airflow-cli`) with QUAKE_LAKE_AIRFLOW=1, which makes a missing or
-broken Airflow fail them instead. The callback is plain Python and runs everywhere.
+broken Airflow fail them instead. The callbacks are plain Python and run everywhere.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
+import socket
 import sys
+import threading
 from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -20,7 +24,13 @@ import pytest
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "plugins"))  # Airflow puts its plugins folder on the path too
 
-from quake_lake_alerts import missed_deadline  # noqa: E402
+import quake_lake_alerts  # noqa: E402
+from quake_lake_alerts import (  # noqa: E402
+    deadline_message,
+    failure_message,
+    missed_deadline,
+    task_failed,
+)
 
 
 def test_the_deadline_callback_logs_the_run_and_the_deadline(caplog):
@@ -41,6 +51,150 @@ def test_the_deadline_callback_survives_an_empty_context(caplog):
     with caplog.at_level(logging.ERROR, logger="quake_lake_alerts"):
         missed_deadline({})
     assert caplog.messages == ["quake_lake run None missed its deadline of None (state: None)"]
+
+
+def test_the_deadline_message_says_how_long_ago_the_run_was_queued():
+    context = {
+        "dag_run": {
+            "dag_run_id": "scheduled__2026-11-24T00:00:00+00:00",
+            "state": "running",
+            "queued_at": "2026-11-24T00:00:02.5Z",  # the JSON the REST API model dumps
+        },
+        "deadline": {"id": "x", "deadline_time": "2026-11-24 01:00:02.5+00:00"},
+    }
+    now = datetime(2026, 11, 24, 1, 0, 5, tzinfo=UTC)
+    assert deadline_message(context, now) == (
+        "quake_lake run scheduled__2026-11-24T00:00:00+00:00 missed its deadline of "
+        "2026-11-24 01:00:02.5+00:00 (state: running), queued 60 min ago"
+    )
+
+
+class FakeTaskInstance:
+    task_id = "usgs"
+    try_number = 3
+    run_id = "scheduled__2026-11-24T00:00:00+00:00"
+    log_url = (
+        "http://localhost:8080/dags/quake_lake/runs/scheduled__2026-11-24T00%3A00%3A00%2B00%3A00"
+        "/tasks/usgs?try_number=3"
+    )
+
+
+class NoConfigTaskInstance(FakeTaskInstance):
+    @property
+    def log_url(self) -> str:
+        raise RuntimeError("no [api] base_url")
+
+
+def test_the_failure_message_names_the_task_try_and_run_and_links_the_log():
+    assert failure_message({"ti": FakeTaskInstance()}) == (
+        "quake_lake task usgs failed for good (try 3) in run scheduled__2026-11-24T00:00:00+00:00"
+        f"\nLog: {FakeTaskInstance.log_url}"
+    )
+
+
+def test_the_failure_message_without_a_log_url_or_a_task_instance():
+    assert failure_message({"ti": NoConfigTaskInstance()}) == (
+        "quake_lake task usgs failed for good (try 3) in run scheduled__2026-11-24T00:00:00+00:00"
+    )
+    assert failure_message({}) == "quake_lake task None failed for good (try None) in run None"
+
+
+@pytest.fixture
+def receiver():
+    """A local webhook: records each POST's path, headers and body, answers `status`."""
+    received: list[tuple[str, str | None, bytes]] = []
+    status = [200]
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            received.append((self.path, self.headers["Content-Type"], body))
+            self.send_response(status[0])
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}", received, status
+    server.shutdown()
+    server.server_close()
+
+
+def test_the_failure_callback_posts_slack_json_to_the_webhook(monkeypatch, receiver, caplog):
+    url, received, _ = receiver
+    monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", f"{url}/hooks/T000/SECRET")
+    with caplog.at_level(logging.INFO, logger="quake_lake_alerts"):
+        task_failed({"ti": FakeTaskInstance()})
+    ((path, content_type, body),) = received
+    assert (path, content_type) == ("/hooks/T000/SECRET", "application/json")
+    assert json.loads(body) == {"text": failure_message({"ti": FakeTaskInstance()})}
+    assert "SECRET" not in caplog.text
+
+
+def test_the_deadline_callback_posts_to_the_webhook(monkeypatch, receiver):
+    url, received, _ = receiver
+    monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", url)
+    missed_deadline({"dag_run": {"dag_run_id": "manual__x"}})
+    ((_, _, body),) = received
+    assert json.loads(body)["text"].startswith("quake_lake run manual__x missed its deadline")
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_no_webhook_no_network(monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv("QUAKE_LAKE_ALERT_WEBHOOK", raising=False)
+    else:
+        monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", value)
+
+    def no_network(*args, **kwargs):
+        raise AssertionError("urlopen called")
+
+    monkeypatch.setattr(quake_lake_alerts.urllib.request, "urlopen", no_network)
+    task_failed({"ti": FakeTaskInstance()})
+    missed_deadline({})
+
+
+def silent_port():
+    """A port that accepts connections and never answers."""
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    sock.listen()
+    return sock
+
+
+@pytest.mark.parametrize(
+    "case",
+    ["http 500", "refused", "timeout", "bad url"],
+)
+def test_a_failed_post_is_logged_without_the_url_and_never_raises(
+    monkeypatch, receiver, caplog, case
+):
+    url, _, status = receiver
+    sock = silent_port()
+    monkeypatch.setattr(quake_lake_alerts, "TIMEOUT_S", 0.2)
+    if case == "http 500":
+        status[0] = 500
+        hook = f"{url}/SECRET"
+    elif case == "refused":
+        port = sock.getsockname()[1]
+        sock.close()  # nothing listens there now
+        hook = f"http://127.0.0.1:{port}/SECRET"
+    elif case == "timeout":
+        hook = f"http://127.0.0.1:{sock.getsockname()[1]}/SECRET"
+    else:
+        hook = "hooks.example/SECRET"  # urllib's error quotes it: "unknown url type"
+    monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", hook)
+    with caplog.at_level(logging.WARNING, logger="quake_lake_alerts"):
+        task_failed({"ti": FakeTaskInstance()})
+    sock.close()
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert warnings[0].startswith("could not send the alert to QUAKE_LAKE_ALERT_WEBHOOK: ")
+    assert "SECRET" not in caplog.text
+    if case == "http 500":
+        assert warnings[0].endswith("HTTPError 500")
 
 
 def load_dags():
@@ -142,6 +296,13 @@ def test_a_run_not_done_an_hour_after_it_was_queued_calls_the_callback(dag):
     assert type(alert.reference).__name__ == "DagRunQueuedAtDeadline"
     assert alert.interval == timedelta(hours=1)
     assert alert.callback.path == "quake_lake_alerts.missed_deadline"
+
+
+def test_a_task_that_fails_for_good_calls_the_failure_callback(dag):
+    for task in dag.tasks:
+        callbacks = [f"{c.__module__}.{c.__name__}" for c in task.on_failure_callback]
+        assert callbacks == ["quake_lake_alerts.task_failed"], task.task_id
+        assert not task.on_retry_callback, task.task_id  # a retried try isn't an alert
 
 
 def test_dbt_runs_from_the_image_root(dag):

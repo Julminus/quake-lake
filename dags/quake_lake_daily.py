@@ -27,7 +27,7 @@ from datetime import UTC, datetime, timedelta
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.providers.standard.operators.latest_only import LatestOnlyOperator
 from airflow.sdk import DAG, DeadlineAlert, DeadlineReference, SyncCallback
-from quake_lake_alerts import missed_deadline
+from quake_lake_alerts import missed_deadline, task_failed
 
 QUAKE_LAKE = "/app/.venv/bin/quake-lake"
 DBT = "/app/.venv/bin/dbt"
@@ -54,9 +54,11 @@ with DAG(
         "retry_delay": timedelta(minutes=2),
         # A stalled USGS can hold one request for 11 minutes (see the README).
         "execution_timeout": timedelta(minutes=30),
+        # Once a task has used up its retries: a log line, and QUAKE_LAKE_ALERT_WEBHOOK if set.
+        "on_failure_callback": task_failed,
     },
     # Airflow 3's replacement for SLAs: alert when a run hasn't succeeded an hour after
-    # it was queued (a normal run takes about 10 s).
+    # it was queued (a normal run takes about 10 s); the webhook gets it too.
     deadline=DeadlineAlert(
         reference=DeadlineReference.DAGRUN_QUEUED_AT,
         interval=timedelta(hours=1),
