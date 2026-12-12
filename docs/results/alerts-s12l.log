@@ -1,0 +1,15 @@
+# The quake_lake DAG's alerts posted to a webhook, checked live (S12l, 2026-12-12 UTC).
+# A separate compose project (fresh volumes) with three changes, none committed: the deadline
+# edited to 30 s (committed: 1 hour), SILVER_URI pointed at a bucket that doesn't exist (so
+# silver fails all 3 tries), and QUAKE_LAKE_ALERT_WEBHOOK=http://receiver:8765/hooks/T000/SECRET,
+# a small Python HTTP server in the compose network that prints each POST.
+# A manual run was triggered at 19:20:01; silver failed at 19:20:06, 19:22 and 19:24.
+# The receiver got exactly two POSTs (none for the two tries that were retried):
+POST /hooks/T000/SECRET application/json {"text": "quake_lake run manual__2026-12-12T19:20:01.176451+00:00 missed its deadline of 2026-12-12 19:20:31.198757+00:00 (state: running), queued 1 min ago"}
+172.21.0.7 - - [12/Dec/2026 19:20:32] "POST /hooks/T000/SECRET HTTP/1.1" 200 -
+POST /hooks/T000/SECRET application/json {"text": "quake_lake task silver failed for good (try 3) in run manual__2026-12-12T19:20:01.176451+00:00\nLog: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-12T19%3A20%3A01.176451%2B00%3A00/tasks/silver?try_number=3"}
+172.21.0.7 - - [12/Dec/2026 19:24:08] "POST /hooks/T000/SECRET HTTP/1.1" 200 -
+# "SECRET" (the webhook's path) in the scheduler, API server and DAG processor container logs
+# and in the task logs under /opt/airflow/logs: 0 matches. The callbacks' own log lines:
+{"timestamp":"2026-12-12T19:20:32.579886Z","level":"error","event":"quake_lake run manual__2026-12-12T19:20:01.176451+00:00 missed its deadline of 2026-12-12 19:20:31.198757+00:00 (state: running), queued 1 min ago","logger":"quake_lake_alerts","filename":"quake_lake_alerts.py","lineno":90}
+{"timestamp":"2026-12-12T19:24:08.693972Z","level":"error","event":"quake_lake task silver failed for good (try 3) in run manual__2026-12-12T19:20:01.176451+00:00\nLog: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-12T19%3A20%3A01.176451%2B00%3A00/tasks/silver?try_number=3","logger":"quake_lake_alerts","map_index":-1,"task_id":"silver","ti_id":"01a26bb4-99fc-794b-99dc-8ed7effc1136","try_number":3,"dag_id":"quake_lake","run_id":"manual__2026-12-12T19:20:01.176451+00:00","filename":"quake_lake_alerts.py","lineno":68}

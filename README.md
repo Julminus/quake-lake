@@ -317,6 +317,13 @@ dashboard joined the stack on 2026-12-12, so without its container):
 - **The deadline alert fires:** with the DAG's deadline edited to 1 s for one run (the
   committed value is 1 hour), the callback logged the miss 3 s after the deadline
   ([`deadline-s10.log`](docs/results/deadline-s10.log), 2026-11-23).
+- **The alerts reach a webhook** (2026-12-12 UTC, a separate compose project on fresh
+  volumes): with the deadline edited to 30 s, silver pointed at a bucket that doesn't exist
+  and `QUAKE_LAKE_ALERT_WEBHOOK` set to a small HTTP server in the compose network, a manual
+  run made exactly two POSTs: the deadline 1 s after it passed, and silver's failure on its
+  third try (none for the two that were retried), with the try number and the link to its
+  log. The webhook's path appeared in no container or task log
+  ([`alerts-s12l.log`](docs/results/alerts-s12l.log)).
 - **Memory:** 1,294 MiB with the stack idle (scheduler 741, API server 267, DAG
   processor 155, MinIO 71, Postgres 60); during the whole-history run the scheduler peaked
   at 1,199 MiB and MinIO at 253 (`docker stats`, sampled in a loop). Docker's VM here has
@@ -381,11 +388,15 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **260 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 243 of them run, in about
-  19 s (one run on 2026-12-13; 33 s with coverage); the other 17 are the 13 that test the
+- **273 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 255 of them run, in about
+  25 s (one run on 2026-12-13; 37 s with coverage); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 14
+  test the DAG's alert callbacks, which need no Airflow: the messages, and the webhook
+  against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
+  an HTTP 500, a refused connection, a timeout and a malformed URL each logged as one warning
+  without the URL, never raised). 5 run
   dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 9 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers,
   alarms included, from the Terraform); the gold tables' columns are checked against what the export writes in
@@ -570,7 +581,9 @@ flowchart LR
   In a catch-up or backfill run, `latest_only` skips `bmkg` (BMKG's feeds only hold the latest events)
   and `freshness` (which compares with now); `silver` runs when `bmkg` was skipped, not when
   it failed. Every task retries twice, two minutes apart, and stops after 30 minutes; a run
-  that hasn't succeeded an hour after it was queued calls a deadline alert. The UI is at
+  that hasn't succeeded an hour after it was queued calls a deadline alert. A task that
+  fails for good and the deadline alert are logged, and posted to a chat webhook when
+  `QUAKE_LAKE_ALERT_WEBHOOK` is set in `.env` (see [`.env.example`](.env.example)). The UI is at
   http://127.0.0.1:8080 (no login, local only). The stack also serves the dashboard at
   http://127.0.0.1:8502 (added 2026-12-12; 8502, so `make dashboard` keeps 8501): its own image (`docker build --target dashboard`,
   1.36 GB, the CLI's build plus the dashboard extra) reads the marts `export_gold` writes to
@@ -967,11 +980,26 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   SLAs; their replacement is a deadline alert, still marked experimental: a run that hasn't
   succeeded an hour after it was queued calls `missed_deadline` in
   [`plugins/quake_lake_alerts.py`](plugins/quake_lake_alerts.py), which logs an error in
-  the scheduler's log. That is where a Slack or email notifier would go; none is set up.
+  the scheduler's log, and posts it to the alert webhook if one is set (next bullet).
   Airflow clears a run's deadline only when the run succeeds, so a run that failed early
   is still reported when its hour is up: its data isn't there either.
   The callback lives in a plugin module because Airflow stores it as an import path and a
   DAG file can't be imported by name.
+- **Alerts to a chat webhook, off by default** (added 2026-12-13). Every task's
+  `on_failure_callback` (`task_failed`, same module) runs once the task has used up its
+  retries (a try that will be retried calls `on_retry_callback`, which isn't set), and logs
+  the DAG, task, try number, run id and Airflow's link to the task's log. When
+  `QUAKE_LAKE_ALERT_WEBHOOK` is set, it and the deadline callback (which adds how long ago
+  the run was queued) also POST `{"text": message}` there, with the standard library's
+  `urllib`, a 5-second timeout and no retry. That is the payload of a Slack incoming
+  webhook, a Discord webhook with `/slack` on the end and Mattermost's, and ntfy takes it
+  with its template parameters (`?tpl=yes&m={{.text}}`): all from their docs, none tried
+  here (the live check below used a local receiver). Unset, nothing leaves the machine. A failed POST never fails or
+  retries the task: it logs a warning with the error's type and HTTP status only, since
+  some errors' text quotes the URL, which is a secret. Plain callables rather than
+  Airflow's `BaseNotifier`: the deadline callback must be an import path anyway, the
+  messages need no templating, and the module stays importable (and tested) without
+  Airflow. No email: that would need an SMTP server and credentials in the stack.
 - **LocalExecutor, no Celery.** The scheduler runs the tasks as its own subprocesses, so
   there is no Redis and no worker container; a run takes about 10 s of work a day. The
   official compose file adds Redis and a Celery worker (and Flower, behind a profile) for
@@ -1167,9 +1195,10 @@ AI agents. The results that most need a person:
   on S3 (its `minio` target
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
-- **Airflow, later:** a Slack or email notifier on the deadline alert and on failures; a
-  whole-DAG test with `airflow dags test` once apache/airflow#73428 is fixed (its manual run
-  would fetch BMKG and USGS live, so CI would need them pointed at recorded responses).
+- **Airflow, later:** a whole-DAG test with `airflow dags test` once apache/airflow#73428 is
+  fixed (its manual run would fetch BMKG and USGS live, so CI would need them pointed at
+  recorded responses). (Done: failures and the deadline alert posted to a chat webhook,
+  2026-12-13.)
 - **Gold, later:** nothing open. (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
 - **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3.
