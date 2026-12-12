@@ -1,4 +1,4 @@
--- Indonesian earthquakes per province (nearest reference point) and magnitude class.
+-- Indonesian earthquakes per province (its polygon, or the nearest at sea) and magnitude class.
 select
     province_code,
     magnitude_class,

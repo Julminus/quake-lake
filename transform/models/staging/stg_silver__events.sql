@@ -14,5 +14,6 @@ select
     event_type,
     bmkg_id,
     province_code,
-    province_km
+    province_km,
+    offshore
 from {{ source('silver', 'events') }}

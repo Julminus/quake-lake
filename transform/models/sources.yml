@@ -25,8 +25,9 @@ sources:
     tables:
       - name: provinces
         description: >
-          522 regency, city and lake reference points with their province, the table
-          silver's province step uses (built by scripts/build_provinces.py).
+          522 regency, city and lake reference points with their province, built by
+          scripts/build_provinces.py; silver's province polygons (provinces.json) have the
+          same 38 provinces, which tests/test_silver.py checks.
         config:
           meta:
             external_location: "read_csv('src/quake_lake/provinces.csv', header = true)"

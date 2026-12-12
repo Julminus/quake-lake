@@ -1,4 +1,4 @@
--- The 38 provinces, with the reference points silver measures distance to, and the time zone
+-- The 38 provinces, with their regency reference points (provinces.csv), and the time zone
 -- their clocks keep (WIB = UTC+7, WITA = UTC+8, WIT = UTC+9; Indonesia has no daylight time).
 select
     p.province_code,

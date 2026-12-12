@@ -47,7 +47,9 @@ models:
         description: False when USGS's place is in another country (seeds/usgs_place_regions.csv).
         data_tests: [not_null]
       - name: province_code
-        description: The province of the nearest regency reference point (silver's province step).
+        description: >
+          The province whose polygon holds the epicentre, or for one outside every polygon
+          the nearest province (silver's province step).
         data_tests:
           - not_null
           - relationships:
@@ -55,7 +57,12 @@ models:
                 to: ref('dim_province')
                 field: province_code
       - name: province_km
-        description: Distance to that reference point.
+        description: 0 inside the province's polygon; outside, the distance to its nearest edge.
+      - name: offshore
+        description: >
+          Outside every province polygon: at sea, or on another country's land (Mindanao,
+          Timor-Leste); the province is then the nearest one.
+        data_tests: [not_null]
       - name: row_hash
         description: md5 of the row's other columns; the incremental run rewrites a row when it changes.
         data_tests: [unique, not_null]

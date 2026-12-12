@@ -554,36 +554,77 @@ def test_other_event_types_are_kept_and_typed(tmp_path):
     [
         (-6.1754, 106.8272, "ID-JK"),  # Monas, Jakarta
         (-0.8917, 119.8707, "ID-ST"),  # Palu
-        (-2.5337, 140.7181, "ID-PA"),  # Jayapura
+        (-2.5900, 140.6700, "ID-PA"),  # Sentani, near Jayapura
         (-8.4932, 140.4018, "ID-PS"),  # Merauke, Papua Selatan since 2022
         (-0.8762, 131.2558, "ID-PD"),  # Kota Sorong, Papua Barat Daya since 2022
         (-8.6500, 115.2167, "ID-BA"),  # Denpasar
         (5.5483, 95.3238, "ID-AC"),  # Banda Aceh
         (-7.7956, 110.3695, "ID-YO"),  # Yogyakarta
+        (2.6000, 98.8000, "ID-SU"),  # Samosir, the island in Lake Toba
+        (-6.2000, 106.5500, "ID-BT"),  # Tangerang, just west of Jakarta's border
     ],
 )
-def test_nearest_province_of_known_places(lat, lon, code):
-    codes, _, km = silver._nearest_province(np.array([lat]), np.array([lon]))
-    assert codes[0] == code
-    # The distance is to a regency's reference point, not to a border: Merauke town is
-    # 82 km from the centre of Merauke regency, which is the size of Belgium.
-    assert km[0] < 100
+def test_the_province_polygon_holds_known_places(lat, lon, code):
+    codes, _, km, offshore = silver._province(np.array([lat]), np.array([lon]))
+    assert (codes[0], km[0], offshore[0]) == (code, 0.0, False)
 
 
-def test_nearest_province_reports_the_distance_at_sea():
-    # Deep in the Indian Ocean, well south of Java.
-    _, names, km = silver._nearest_province(np.array([-11.5]), np.array([110.0]))
-    assert names[0] in {"Jawa Tengah", "DI Yogyakarta", "Jawa Timur"}
-    assert 350 < km[0] < 500
+def test_offshore_events_get_the_nearest_province_and_its_distance():
+    codes, _, km, offshore = silver._province(
+        np.array([-11.5, 7.07, -8.56]), np.array([110.0, 125.6, 125.57])
+    )
+    # Deep in the Indian Ocean, south of Java; Davao on Mindanao; Dili in Timor-Leste:
+    # outside every Indonesian polygon, so flagged, with the nearest province.
+    assert offshore.tolist() == [True, True, True]
+    assert codes[0] in {"ID-JT", "ID-YO", "ID-JI"}
+    assert 300 < km[0] < 400
+    assert codes[1] == "ID-SA"
+    assert 150 < km[1] < 250
+    assert codes[2] == "ID-NT"
+    assert 0 < km[2] < 100
 
 
-def test_the_province_table_has_the_38_provinces():
+def test_point_in_polygon_follows_the_even_odd_rule(monkeypatch):
+    square = np.array([[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]], dtype=float)
+    hole = np.array([[1, 1], [3, 1], [3, 3], [1, 3], [1, 1]], dtype=float)
+    island = np.array([[6, 0], [7, 0], [6.5, 1], [6, 0]], dtype=float)
+    rings = [(0, square), (0, hole), (1, island)]
+    xy = np.concatenate([r for _, r in rings])
+    shapes = (
+        np.array(["ID-AA", "ID-BB"]),
+        np.array(["A", "B"]),
+        rings,
+        silver._unit(xy[:, 1], xy[:, 0]),
+        np.concatenate([np.full(len(r), p) for p, r in rings]),
+    )
+    monkeypatch.setattr(silver, "_province_shapes", lambda: shapes)
+    lon = np.array([0.5, 2.0, 6.5, 5.0, 4.0, 2.0])
+    lat = np.array([0.5, 2.0, 0.4, 0.5, 2.0, 0.0])
+    codes, _, km, offshore = silver._province(lat, lon)
+    # In the square; in its hole; in the island; between them; on the square's east edge
+    # (x == edge counts as outside); on its south edge (y == vertex counts as below).
+    assert offshore.tolist() == [False, True, False, True, True, False]
+    assert codes.tolist() == ["ID-AA", "ID-AA", "ID-BB", "ID-AA", "ID-AA", "ID-AA"]
+    assert km[1] == pytest.approx(silver.EARTH_KM * np.radians(np.sqrt(2)), rel=1e-3)
+
+
+def test_the_province_tables_have_the_38_provinces():
     with (files("quake_lake") / "provinces.csv").open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     assert len(rows) == 522
     names = {(r["province_code"], r["province"]) for r in rows}
     assert len(names) == len({c for c, _ in names}) == 38
     assert {"ID-PS", "ID-PT", "ID-PE", "ID-PD"} <= {c for c, _ in names}
+    polygons = json.loads((files("quake_lake") / "provinces.json").read_bytes())["provinces"]
+    assert set(polygons) == {c for c, _ in names}
+    # Every ring is closed and has an area; the file stays small (the Lambda bundles src/).
+    for rings in polygons.values():
+        assert rings
+        for ring in rings:
+            assert len(ring) >= 8
+            assert len(ring) % 2 == 0
+            assert ring[:2] == ring[-2:]
+    assert (files("quake_lake") / "provinces.json").stat().st_size < 600_000
 
 
 def test_a_failure_not_tied_to_a_row_is_a_bug(tmp_path, monkeypatch):

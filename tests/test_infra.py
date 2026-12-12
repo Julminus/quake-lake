@@ -16,6 +16,7 @@ GLUE_TYPES = {
     pa.string(): "string",
     pa.float64(): "double",
     pa.timestamp("ms", tz="UTC"): "timestamp",
+    pa.bool_(): "boolean",
 }
 
 _spec = importlib.util.spec_from_file_location("aws_cost", ROOT / "scripts" / "aws_cost.py")

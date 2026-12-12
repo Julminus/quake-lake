@@ -47,6 +47,7 @@ select
     coalesce(r.country_code, 'ID') = 'ID' as in_indonesia,
     e.province_code,
     e.province_km,
+    e.offshore,
     e.bmkg_id,
     e.bmkg_id is not null as bmkg_listed
 from earthquakes as e

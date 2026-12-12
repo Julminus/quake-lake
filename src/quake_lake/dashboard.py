@@ -213,7 +213,7 @@ def main() -> None:
                 "largest": st.column_config.NumberColumn("Largest", format="M%.1f"),
             },
         )
-        st.caption("The province of the nearest regency reference point.")
+        st.caption("The province whose boundary holds the epicentre; at sea, the nearest one.")
 
     left, right = st.columns(2)
     with left:

@@ -14,5 +14,6 @@
   {"name": "province_code", "type": "string"},
   {"name": "province", "type": "string"},
   {"name": "province_km", "type": "double"},
+  {"name": "offshore", "type": "boolean"},
   {"name": "bronze_key", "type": "string"}
 ]

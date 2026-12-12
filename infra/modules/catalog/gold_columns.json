@@ -28,6 +28,7 @@
     {"name": "in_indonesia", "type": "boolean"},
     {"name": "province_code", "type": "string"},
     {"name": "province_km", "type": "double"},
+    {"name": "offshore", "type": "boolean"},
     {"name": "bmkg_id", "type": "string"},
     {"name": "bmkg_listed", "type": "boolean"},
     {"name": "row_hash", "type": "string"}

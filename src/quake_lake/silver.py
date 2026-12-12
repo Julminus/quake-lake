@@ -67,6 +67,7 @@ EVENTS = pa.schema(
         ("province_code", pa.string()),
         ("province", pa.string()),
         ("province_km", pa.float64()),
+        ("offshore", pa.bool_()),
         ("bronze_key", pa.string()),
     ]
 )
@@ -192,7 +193,7 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
         )
     df, merged = _merge_sources(df)
     df = df.sort_values(["time", "event_id"], ignore_index=True)
-    df["province_code"], df["province"], df["province_km"] = _nearest_province(
+    df["province_code"], df["province"], df["province_km"], df["offshore"] = _province(
         df["latitude"].to_numpy(), df["longitude"].to_numpy()
     )
 
@@ -416,37 +417,63 @@ def _km(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> np.ndarra
 
 
 @cache
-def _province_points() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _province_shapes() -> tuple[
+    np.ndarray, np.ndarray, list[tuple[int, np.ndarray]], np.ndarray, np.ndarray
+]:
+    """Codes, names, every ring as (province, closed n x 2 lon/lat), its vertices and theirs."""
     with (files("quake_lake") / "provinces.csv").open(encoding="utf-8") as f:
-        table = list(csv.DictReader(f))
-    codes = np.array([r["province_code"] for r in table])
-    names = np.array([r["province"] for r in table])
+        name_of = {r["province_code"]: r["province"] for r in csv.DictReader(f)}
+    shapes = json.loads((files("quake_lake") / "provinces.json").read_bytes())["provinces"]
+    codes = np.array(sorted(shapes))
+    rings = [
+        (p, np.array(flat).reshape(-1, 2)) for p, code in enumerate(codes) for flat in shapes[code]
+    ]
+    owner = np.concatenate([np.full(len(r), p) for p, r in rings])
+    xy = np.concatenate([r for _, r in rings])
     return (
         codes,
-        names,
-        _unit(
-            np.array([float(r["latitude"]) for r in table]),
-            np.array([float(r["longitude"]) for r in table]),
-        ),
+        np.array([name_of[c] for c in codes]),
+        rings,
+        _unit(xy[:, 1], xy[:, 0]),
+        owner,
     )
 
 
-def _nearest_province(lats: np.ndarray, lons: np.ndarray) -> tuple[Any, Any, Any]:
-    """The province of the nearest of 522 regency reference points, and its distance in km.
+def _province(lats: np.ndarray, lons: np.ndarray) -> tuple[Any, Any, Any, Any]:
+    """The province polygon each point is in; outside all, the nearest one.
 
-    shortcut: nearest reference point, not point-in-polygon, so an event near a
-    border can get the neighbour; bundle province polygons if that matters.
+    Returns codes, names, km to the province (0 inside it) and whether the point is
+    outside every polygon (at sea, or on another country's land). Point in polygon is the
+    even-odd rule over each province's rings (holes included); the distance outside is
+    to the nearest boundary vertex, which the bundled file keeps at most 0.05 degrees
+    (5.5 km) apart, so it overstates the distance to the coast by at most about 2.8 km.
     """
-    codes, names, points = _province_points()
-    best = np.empty(len(lats), dtype=np.int64)
-    cos = np.empty(len(lats))
-    events = _unit(lats, lons)
-    for i in range(0, len(lats), 4096):  # 4096 x 522 dot products per step, about 17 MB
-        dots = events[i : i + 4096] @ points.T
-        best[i : i + 4096] = dots.argmax(axis=1)
-        cos[i : i + 4096] = dots.max(axis=1)
-    km = EARTH_KM * np.arccos(np.clip(cos, -1.0, 1.0))
-    return codes[best], names[best], km.round(1)
+    codes, names, rings, vertices, owner = _province_shapes()
+    inside = np.zeros((len(lats), len(codes)), dtype=bool)
+    for p, ring in rings:
+        (x0, y0), (x1, y1) = ring.min(axis=0), ring.max(axis=0)
+        near = np.flatnonzero((lons >= x0) & (lons <= x1) & (lats >= y0) & (lats <= y1))
+        if near.size == 0:
+            continue
+        ax, ay, bx, by = ring[:-1, 0], ring[:-1, 1], ring[1:, 0], ring[1:, 1]
+        px, py = lons[near, None], lats[near, None]
+        spans = (ay > py) != (by > py)  # the edge crosses the point's latitude
+        with np.errstate(divide="ignore", invalid="ignore"):  # flat edges never span
+            cross = spans & (px < ax + (py - ay) * (bx - ax) / (by - ay))
+        inside[near, p] ^= cross.sum(axis=1) % 2 == 1
+    best = inside.argmax(axis=1)
+    km = np.zeros(len(lats))
+    out = np.flatnonzero(~inside.any(axis=1))
+    events = _unit(lats[out], lons[out])
+    for i in range(0, len(out), 256):  # 256 x 30,000 vertices per step, about 60 MB
+        dots = events[i : i + 256] @ vertices.T
+        j = dots.argmax(axis=1)
+        best[out[i : i + 256]] = owner[j]
+        cos = dots[np.arange(len(j)), j]
+        km[out[i : i + 256]] = EARTH_KM * np.arccos(np.clip(cos, -1.0, 1.0))
+    offshore = np.zeros(len(lats), dtype=bool)
+    offshore[out] = True
+    return codes[best], names[best], km.round(1), offshore
 
 
 def _unit(lats: np.ndarray, lons: np.ndarray) -> np.ndarray:
