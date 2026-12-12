@@ -87,7 +87,8 @@ def ingest_usgs(
     fetch: Fetch = fetch,
 ) -> list[Written]:
     """One request and one bronze object per window (``updated_<updated_after>_<end>`` with
-    ``updated_after``: its start is always HISTORY_START)."""
+    ``updated_after``: its start is always HISTORY_START, and ``end`` is the end of the
+    origin times; changes after ``end`` are in the answer too)."""
     written = []
     for start, end in windows:
         body = fetch(usgs_url(start, end, updated_after))

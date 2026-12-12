@@ -87,6 +87,10 @@ def _steps(
         if until <= HISTORY_START:
             raise ValueError(f"--until ({until.isoformat()}) must be after {HISTORY_START.date()}")
         changed = until - timedelta(days=args.days)
+        if changed < HISTORY_START:  # the whole catalogue: over USGS's 20,000-event limit
+            raise ValueError(
+                f"--days {args.days} reaches before {HISTORY_START.date()}: use --since"
+            )
         window = (HISTORY_START, until)
         return [partial(ingest_usgs, storage, [window], now=now, updated_after=changed)]
     if args.since > now:
@@ -174,7 +178,8 @@ def _parser() -> argparse.ArgumentParser:
         parents=[bronze],
         help="fetch USGS events in the Indonesia box",
         description="Without --since: one query for every event (origin time since "
-        f"{HISTORY_START.date()}) USGS added or revised in the --days days before --until. "
+        f"{HISTORY_START.date()}) USGS added or revised since --days days before --until "
+        "(and up to now: USGS has no end for update time). "
         "With --since: a backfill by origin time, one query per calendar month.",
     )
     when = usgs.add_mutually_exclusive_group()

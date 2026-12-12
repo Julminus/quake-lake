@@ -122,14 +122,16 @@ request (`scripts/measure_late_usgs.py`,
 - **The daily fetch used to miss most of it.** Until 2026-12-12 it asked for the 7 days of
   origin time before each run, so it never saw a change made more than 7 days after an
   event's origin time. In the 22 days after the backfill, USGS added or revised 302 events
-  in the box, **248 of them (82%) more than 7 days after their origin time**: 169
-  revisions and 79 additions, to events from June to December (93 to September's, USGS
+  in the box, **248 of them (82%) last changed more than 7 days after their origin time**:
+  169 revisions and 79 events new to the lake (USGS gives no creation time, so some of
+  those 79 may have had an earlier version within the 7 days), to events from June to December (93 to September's, USGS
   reviewing them two to three months on). On 2026-12-12 the DAG's own export had 20,710
   Indonesian earthquakes; the local lake, refetched from 1 November, 20,739.
 - **The fix asks by update time.** The daily fetch now asks for every event USGS added or
   revised in the 7 days before the run (`updatedafter`), whatever its origin time since 2015.
   The 22 days' changes took one 1.5 s request (314 events, 223 KB), and a daily 7-day query
-  would have returned 50 to 176 events (median 114) on each of the 15 days the answer
+  would have returned at least 50 to 176 events (a lower bound: an event changed twice
+  counts only at its last change) (median 114) on each of the 15 days the answer
   covers, far below USGS's 20,000-event limit. The November lake plus that one request gave
   the same events in the same versions (`updated`) as a refetch of November and December,
   for every event from November on, and newer versions of 115 older events plus 11 older
@@ -218,11 +220,12 @@ dashboard joined the stack on 2026-12-12, so without its container):
   others); `bmkg` and `freshness` were skipped in the three older runs and ran in the
   latest, as designed.
 - **Airflow's own backfill** of the 3 days before the start date (`POST /api/v2/backfills`,
-  what `airflow backfill create` does): three runs of 6.7 to 7.1 s, each fetching the 7 days
+  what `airflow backfill create` does; measured with the origin-time fetch used before
+  2026-12-12): three runs of 6.7 to 7.1 s, each fetching the 7 days of origin time
   before its date (11 to 18, 12 to 19 and 13 to 20 November, as Airflow rendered the
   command), with `bmkg` and `freshness` skipped.
 - **A daily run over the whole history: 11.9 s.** With the local bronze (the S7 backfill
-  and later fetches, 151 objects) copied into MinIO, the next run (BMKG and 7 days of USGS)
+  and later fetches, 151 objects) copied into MinIO, the next run (BMKG and 7 days of USGS by origin time)
   rebuilt silver from all of bronze in 2.1 s and built and tested gold in 3.3 s. After the
   measurement, MinIO's bronze held 171 objects and 27,286 records: 26,799 events.
 - **The gold Airflow built equals a local build, row for row.** Rebuilding silver and gold
@@ -295,8 +298,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **242 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 225 of them run, in about
+- **244 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 227 of them run, in about
   19 s (one run on 2026-12-12; 33 s with coverage); the other 17 are the 13 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 5 run
@@ -361,7 +364,7 @@ bronze/
 ```
 
 - **`quake-lake usgs`** fetches every event (origin time since 2015) that USGS added or
-  revised in the 7 days before now (`--days N`, `--until ...`), or backfills by origin
+  revised from 7 days before now on (`--days N`, `--until ...`), or backfills by origin
   time, month by month (`--since 2015-01-01 [--until ...]`). **`quake-lake bmkg`**
   snapshots the three feeds. Both
   print each object as it lands, so a failure part-way shows what reached bronze.
@@ -602,8 +605,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   The library refuses a naive (zone-less) time rather than read it as the machine's local
   time; the CLI reads a `--since` or `--until` without a zone as UTC.
 - **A look-back by update time, not origin time, and no watermark.** The Airflow DAG's USGS
-  task asks for every event USGS added or revised in the 7 days before the run (FDSN's
-  `updatedafter`), whatever its origin time since 2015 (the Lambda handler's default is the
+  task asks for every event USGS added or revised from 7 days before the run on (FDSN's
+  `updatedafter`, which has no end), whatever its origin time since 2015 (the Lambda handler's default is the
   same 7 days). It needs no state: re-running it the same day rewrites the same object
   (on another day silver drops the repeats), silver keeps the version with the newest
   `updated`, and the 7 days still cover six failed runs in a row before it.

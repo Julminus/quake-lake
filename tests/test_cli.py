@@ -59,6 +59,13 @@ def _stamp(t: datetime) -> str:
     return t.strftime("%Y%m%dT%H%M%SZ")
 
 
+def test_a_future_until_is_clamped_to_now_for_changes_too(net, tmp_path):
+    assert main(["usgs", "--until", "2999-01-01", "--bronze", str(tmp_path)]) == 0
+    q = {k: v[0] for k, v in parse_qs(urlsplit(net.urls[0]).query).items()}
+    end = datetime.fromisoformat(q["endtime"]).replace(tzinfo=UTC)
+    assert abs(end - datetime.now(UTC)) < timedelta(minutes=1)
+
+
 def test_a_future_until_is_clamped_to_now(net, tmp_path):
     since = (datetime.now(UTC) - timedelta(days=3)).date().isoformat()
     assert main(["usgs", "--since", since, "--until", "2999-01-01", "--bronze", str(tmp_path)]) == 0
@@ -115,6 +122,7 @@ def test_a_failure_part_way_reports_what_landed(net, tmp_path, capsys):
         (["usgs", "--bronze", ""], "empty storage URI"),
         (["usgs", "--since", "2999-01-01"], "--since (2999-01-01T00:00:00+00:00) is in the future"),
         (["usgs", "--until", "2015-01-01"], "--until (2015-01-01T00:00:00+00:00) must be after"),
+        (["usgs", "--days", "5000"], "--days 5000 reaches before 2015-01-01: use --since"),
     ],
 )
 def test_errors_exit_1_with_a_message(net, argv, message, capsys):
