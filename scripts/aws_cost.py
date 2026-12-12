@@ -36,6 +36,12 @@ PRICES = {
     "glue_object_month": ("AWSGlue", "Catalog-Storage", "objects", "object-month"),
     # Lambda's logs may be billed as vended logs; their first tier is the same $0.70 here.
     "logs_ingest_gb": ("AmazonCloudWatch", "DataProcessing-Bytes", "Standard log class", "GB"),
+    "alarm_month": (
+        "AmazonCloudWatch",
+        "CW:AlarmMonitorUsage",
+        "standard resolution",
+        "alarm-month",
+    ),
 }
 
 # Assumptions: a 30-day month, the schedules in infra/main.tf (checked in deployment()),
@@ -71,10 +77,20 @@ def deployment(main: str, ingest: str) -> dict[str, int]:
     memory = root[1] if root else default[1] if default else None
     if not years or memory is None or not memory.isdigit():
         raise SystemExit(f"can't read silver_years or memory_mb (got {memory!r}) from infra/")
+    # The function's alarms, one per metric, plus one per schedule.
+    metrics = re.search(
+        r'^resource "aws_cloudwatch_metric_alarm" "function" \{\n'
+        r"\s*for_each\s*=\s*toset\(\[(.*)\]\)$",
+        ingest,
+        re.M,
+    )
+    if metrics is None:
+        raise SystemExit("can't read the function's alarms from modules/ingest/main.tf")
     return {
         "lambda_memory_mb": int(memory),
         # Athena projects every month of these years, data or not: one LIST each (assumed).
         "athena_partitions": (int(years[2]) - int(years[1]) + 1) * 12,
+        "alarms": len(re.findall(r'"[^"]+"', metrics[1])) + len(schedules),
     }
 
 
@@ -138,7 +154,7 @@ def measured(memory_mb: int) -> dict[str, float]:
 
 
 def month(
-    n: int, m: dict[str, float], partitions: int, p: dict[str, dict[str, object]]
+    n: int, m: dict[str, float], d: dict[str, int], p: dict[str, dict[str, object]]
 ) -> dict[str, float]:
     """Cost of month n after deploying (the backfill loaded first), with no free tier."""
     usd = {k: float(v["usd"]) for k, v in p.items()}  # type: ignore[arg-type]
@@ -153,6 +169,7 @@ def month(
         "bronze_puts": puts * usd["s3_put_list"],
         "storage": (bronze_bytes + m["silver_bytes"]) / GB * usd["s3_storage_gb_month"],
         "logs": invocations * LOG_BYTES_PER_INVOCATION / GB * usd["logs_ingest_gb"],
+        "alarms": d["alarms"] * usd["alarm_month"],
         # Every rebuild reads every bronze object and rewrites silver's.
         "silver_rebuild_requests": SILVER_RUNS
         * (
@@ -163,8 +180,12 @@ def month(
         "athena_scans": ATHENA_QUERIES * ATHENA_MIN_BYTES / 2**40 * usd["athena_tb_scanned"],
         # Partition projection: every projected month is a LIST, data or not; 2 PUTs of results.
         "athena_s3_requests": ATHENA_QUERIES
-        * ((partitions + 2) * usd["s3_put_list"] + 2 * m["silver_objects"] * usd["s3_get"]),
-        "glue": ATHENA_QUERIES * 2 * usd["glue_request"] + 2 * usd["glue_object_month"],
+        * (
+            (d["athena_partitions"] + 2) * usd["s3_put_list"]
+            + 2 * m["silver_objects"] * usd["s3_get"]
+        ),
+        # A database and six tables: silver's and one per gold mart.
+        "glue": ATHENA_QUERIES * 2 * usd["glue_request"] + 7 * usd["glue_object_month"],
     }
 
 
@@ -179,8 +200,14 @@ def main() -> None:
         (infra / "modules" / "ingest" / "main.tf").read_text(encoding="utf-8"),
     )
     prices, m = fetch_prices(a.region), measured(d["lambda_memory_mb"])
-    months = {n: month(n, m, d["athena_partitions"], prices) for n in (1, 12)}
-    deployed = ("lambda", "bronze_puts", "storage", "logs")  # what runs with no one using it
+    months = {n: month(n, m, d, prices) for n in (1, 12)}
+    deployed = (
+        "lambda",
+        "bronze_puts",
+        "storage",
+        "logs",
+        "alarms",
+    )  # what runs with no one using it
     result = {
         "region": a.region,
         "deployment": d,

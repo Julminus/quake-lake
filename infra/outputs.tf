@@ -9,10 +9,11 @@ output "buckets" {
 }
 
 output "ingest" {
-  description = "The ingest Lambda (aws lambda invoke --function-name <function.name> out.json) and its schedules."
+  description = "The ingest Lambda (aws lambda invoke --function-name <function.name> out.json), its schedules, and its alarms' SNS topic (subscribe to alarms.topic_arn, or set alarm_email)."
   value = {
     function  = module.ingest.function
     schedules = module.ingest.schedules
+    alarms    = module.ingest.alarms
   }
 }
 

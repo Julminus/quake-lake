@@ -36,16 +36,20 @@ module "ingest" {
   schedules = {
     # BMKG's feeds only hold the latest events, so they are polled every hour;
     # USGS once a day: every event it added, revised or deleted in the last 7 days, any
-    # origin time.
+    # origin time. An alarm goes off when BMKG hasn't run for 2 hours, or USGS for 25 (a
+    # day plus an hour's slack).
     bmkg = {
-      expression = "rate(1 hour)"
-      event      = jsonencode({ sources = ["bmkg"] })
+      expression        = "rate(1 hour)"
+      event             = jsonencode({ sources = ["bmkg"] })
+      alarm_after_hours = 2
     }
     usgs = {
-      expression = "cron(0 0 * * ? *)"
-      event      = jsonencode({ sources = ["usgs"], days = 7 })
+      expression        = "cron(0 0 * * ? *)"
+      event             = jsonencode({ sources = ["usgs"], days = 7 })
+      alarm_after_hours = 25
     }
   }
+  alarm_email = var.alarm_email
 }
 
 module "catalog" {

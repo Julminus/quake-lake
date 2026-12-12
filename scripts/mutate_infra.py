@@ -2,7 +2,7 @@
 
 Every file is restored afterwards, even on Ctrl-C. Needs an initialised infra/
 (`make infra-check` once). docs/results/mutations-s11.txt is one run (first made in S11,
-re-run 2026-12-12 with gold's tables):
+re-run 2026-12-12 with gold's tables, 2026-12-13 with the ingest alarms):
 
     uv run python scripts/mutate_infra.py > docs/results/mutations-s11.txt
 
@@ -70,6 +70,75 @@ MUTATIONS = [
     (ING, "default     = 256", "default     = 10240"),
     (ING, "default     = 300", "default     = 900"),
     (ING, "  default     = 30\n", "  default     = 3653\n"),
+    # the ingest module: its alarms (added 2026-12-13). The function's alarm comes first in
+    # the file, so a line both alarms share mutates the function's.
+    (ING, 'toset(["Errors", "Throttles"])', 'toset(["Errors"])'),
+    (ING, 'namespace           = "AWS/Lambda"', 'namespace           = "AWS/Events"'),
+    (ING, "metric_name         = each.key", 'metric_name         = "Invocations"'),
+    (
+        ING,
+        "dimensions          = { FunctionName = aws_lambda_function.this.function_name }",
+        'dimensions          = { FunctionName = "other" }',
+    ),
+    (ING, 'statistic           = "Sum"', 'statistic           = "Average"'),
+    (ING, "period              = 3600", "period              = 86400"),
+    (ING, "evaluation_periods  = 1\n", "evaluation_periods  = 3\n"),
+    (ING, "threshold           = 1", "threshold           = 5"),
+    (ING, '"GreaterThanOrEqualToThreshold"', '"GreaterThanThreshold"'),
+    (ING, 'treat_missing_data  = "notBreaching"', 'treat_missing_data  = "breaching"'),
+    (ING, "alarm_actions       = [aws_sns_topic.alarms.arn]", "alarm_actions       = []"),
+    (ING, "ok_actions          = [aws_sns_topic.alarms.arn]", "ok_actions          = []"),
+    (ING, 'namespace           = "AWS/Events"', 'namespace           = "AWS/Lambda"'),
+    (
+        ING,
+        'metric_name         = "SuccessfulInvocationAttempts"',
+        'metric_name         = "Invocations"',
+    ),
+    (
+        ING,
+        "RuleName = aws_cloudwatch_event_rule.this[each.key].name",
+        "RuleName = values(aws_cloudwatch_event_rule.this)[0].name",
+    ),
+    (
+        ING,
+        "evaluation_periods  = each.value.alarm_after_hours",
+        "evaluation_periods  = 1",
+    ),
+    (
+        ING,
+        "datapoints_to_alarm = each.value.alarm_after_hours",
+        "datapoints_to_alarm = 1",
+    ),
+    (
+        ING,
+        'statistic           = "Sum"\n  period              = 3600\n  evaluation_periods  = e',
+        'statistic           = "Average"\n  period              = 3600\n  evaluation_periods  = e',
+    ),
+    (
+        ING,
+        "period              = 3600\n  evaluation_periods  = each",
+        "period              = 86400\n  evaluation_periods  = each",
+    ),
+    (
+        ING,
+        'threshold           = 1\n  comparison_operator = "LessThanThreshold"',
+        'threshold           = 0\n  comparison_operator = "LessThanThreshold"',
+    ),
+    (ING, '"LessThanThreshold"', '"LessThanOrEqualToThreshold"'),
+    (ING, 'treat_missing_data  = "breaching"', 'treat_missing_data  = "notBreaching"'),
+    (
+        ING,
+        '"breaching"\n  alarm_actions       = [aws_sns_topic.alarms.arn]',
+        '"breaching"\n  alarm_actions       = []',
+    ),
+    (ING, 'count     = var.alarm_email == "" ? 0 : 1', "count     = 0"),
+    (ING, 'protocol  = "email"', 'protocol  = "email-json"'),
+    (ING, "s.alarm_after_hours >= 2", "s.alarm_after_hours >= 1"),
+    (ING, '"^$|^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$"', '".*"'),
+    # the root: the alarms' settings
+    (ROOT, "alarm_after_hours = 2\n", "alarm_after_hours = 24\n"),
+    (ROOT, "alarm_after_hours = 25", "alarm_after_hours = 48"),
+    (ROOT, "  alarm_email = var.alarm_email\n", ""),
     # the catalog module
     (CAT, '"projection.month.digits" = "2"', '"projection.month.digits" = "1"'),
     (CAT, 'Resource = "${var.silver.arn}/events/*"', 'Resource = "${var.silver.arn}/*"'),
@@ -146,7 +215,7 @@ MUTATIONS = [
     (BKT, "for_each = var.versioned ? [1] : []", "for_each = []"),
     (BKT, "expired_object_delete_marker = true", "expired_object_delete_marker = false"),
     # the root: settings and the wiring between modules
-    (ROOT, 'expression = "rate(1 hour)"', 'expression = "rate(1 day)"'),
+    (ROOT, 'expression        = "rate(1 hour)"', 'expression        = "rate(1 day)"'),
     (
         ROOT,
         'jsonencode({ sources = ["usgs"], days = 7 })',

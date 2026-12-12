@@ -21,3 +21,9 @@ variable "plan_without_credentials" {
   type        = bool
   default     = false
 }
+
+variable "alarm_email" {
+  description = "An address the ingest alarms email (AWS first sends it a link to confirm). Empty, the default: no subscription; the alarms still show in the console."
+  type        = string
+  default     = ""
+}

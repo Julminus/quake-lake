@@ -50,7 +50,12 @@ variable "memory_mb" {
   type        = number
   default     = 256
 }
+
+resource "aws_cloudwatch_metric_alarm" "function" {
+  for_each            = toset(["Errors", "Throttles"])
+}
 """
+EXPECTED = {"lambda_memory_mb": 256, "athena_partitions": 252, "alarms": 4}
 
 
 def test_the_glue_table_lists_silvers_columns_in_order_with_their_types() -> None:
@@ -67,11 +72,11 @@ def test_partition_columns_are_not_table_columns() -> None:
 def test_the_cost_estimate_reads_the_real_infra() -> None:
     main = (ROOT / "infra" / "main.tf").read_text(encoding="utf-8")
     ingest = (ROOT / "infra" / "modules" / "ingest" / "main.tf").read_text(encoding="utf-8")
-    assert aws_cost.deployment(main, ingest) == {"lambda_memory_mb": 256, "athena_partitions": 252}
+    assert aws_cost.deployment(main, ingest) == EXPECTED
 
 
 def test_the_cost_estimate_skips_comments_and_takes_the_roots_memory() -> None:
-    assert aws_cost.deployment(MAIN, INGEST) == {"lambda_memory_mb": 256, "athena_partitions": 252}
+    assert aws_cost.deployment(MAIN, INGEST) == EXPECTED
     root = MAIN.replace("  # memory_mb = 128\n", "  memory_mb = 512\n")
     assert aws_cost.deployment(root, INGEST)["lambda_memory_mb"] == 512
 
@@ -88,3 +93,10 @@ def test_the_cost_estimate_skips_comments_and_takes_the_roots_memory() -> None:
 def test_the_cost_estimate_refuses_what_it_cant_read(main: str, problem: str) -> None:
     with pytest.raises(SystemExit, match=problem):
         aws_cost.deployment(main, INGEST)
+
+
+def test_the_cost_estimate_counts_the_alarms_it_reads() -> None:
+    one = INGEST.replace('["Errors", "Throttles"]', '["Errors"]')
+    assert aws_cost.deployment(MAIN, one)["alarms"] == 3
+    with pytest.raises(SystemExit, match="alarms"):
+        aws_cost.deployment(MAIN, INGEST.replace('"function"', '"fn"'))

@@ -14,6 +14,9 @@ mock_provider "aws" {
   mock_resource "aws_cloudwatch_event_rule" {
     defaults = { arn = "arn:aws:events:ap-southeast-1:123456789012:rule/test" }
   }
+  mock_resource "aws_sns_topic" {
+    defaults = { arn = "arn:aws:sns:ap-southeast-1:123456789012:test-ingest-alarms" }
+  }
   mock_resource "aws_glue_catalog_database" {
     defaults = { arn = "arn:aws:glue:ap-southeast-1:123456789012:database/test_lake" }
   }
@@ -112,9 +115,10 @@ run "the_ingest_role_can_only_write_bronze_and_its_logs" {
     package_path  = ".build/test-ingest.zip"
     bronze        = { bucket = "test-bronze", arn = "arn:aws:s3:::test-bronze" }
     schedules = {
-      hourly = { expression = "rate(1 hour)", event = "{\"sources\":[\"bmkg\"]}" }
-      daily  = { expression = "cron(0 0 * * ? *)", event = "{\"days\":7,\"sources\":[\"usgs\"]}" }
+      hourly = { expression = "rate(1 hour)", event = "{\"sources\":[\"bmkg\"]}", alarm_after_hours = 2 }
+      daily  = { expression = "cron(0 0 * * ? *)", event = "{\"days\":7,\"sources\":[\"usgs\"]}", alarm_after_hours = 25 }
     }
+    alarm_email = "alarms@example.com"
   }
   # Distinct ARNs per rule, so a permission or target wired to the wrong rule fails.
   override_resource {
@@ -185,6 +189,61 @@ run "the_ingest_role_can_only_write_bronze_and_its_logs" {
     }
     error_message = "Each rule, and only EventBridge, may invoke the function."
   }
+  assert {
+    condition = { for k, a in aws_cloudwatch_metric_alarm.function : k => [
+      a.alarm_name, a.namespace, a.metric_name, a.dimensions, a.statistic, a.period,
+      a.evaluation_periods, a.threshold, a.comparison_operator, a.treat_missing_data,
+      ] } == {
+      for m in ["Errors", "Throttles"] : m => [
+        "test-ingest-${lower(m)}", "AWS/Lambda", m, tomap({ FunctionName = aws_lambda_function.this.function_name }),
+        "Sum", 3600, 1, 1, "GreaterThanOrEqualToThreshold", "notBreaching",
+      ]
+    }
+    error_message = "One failed or throttled invocation of this function in an hour alarms; no invocation doesn't."
+  }
+  assert {
+    condition = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => [
+      a.alarm_name, a.namespace, a.metric_name, a.dimensions, a.statistic, a.period,
+      a.evaluation_periods, a.datapoints_to_alarm, a.threshold, a.comparison_operator, a.treat_missing_data,
+      ] } == {
+      for k, s in var.schedules : k => [
+        "test-ingest-${k}-missed", "AWS/Events", "SuccessfulInvocationAttempts",
+        tomap({ RuleName = aws_cloudwatch_event_rule.this[k].name }), "Sum", 3600,
+        s.alarm_after_hours, s.alarm_after_hours, 1, "LessThanThreshold", "breaching",
+      ]
+    }
+    error_message = "Each rule alarms when none of its events reached the function in its alarm_after_hours, every hour without one counting."
+  }
+  assert {
+    condition = alltrue([
+      for a in concat(values(aws_cloudwatch_metric_alarm.function), values(aws_cloudwatch_metric_alarm.schedule)) :
+      a.alarm_actions == toset([aws_sns_topic.alarms.arn]) && a.ok_actions == toset([aws_sns_topic.alarms.arn])
+    ])
+    error_message = "Every alarm notifies the topic when it goes off and when it clears."
+  }
+  assert {
+    condition = (
+      [for s in aws_sns_topic_subscription.email : [s.topic_arn, s.protocol, s.endpoint]]
+      == [[aws_sns_topic.alarms.arn, "email", "alarms@example.com"]]
+    )
+    error_message = "alarm_email subscribes that address to the alarms' topic."
+  }
+}
+
+run "alarm_hours_under_2_and_a_bad_address_are_refused" {
+  command = plan
+  module {
+    source = "./modules/ingest"
+  }
+  variables {
+    function_name = "test-ingest"
+    source_dir    = "../src"
+    package_path  = ".build/test-ingest.zip"
+    bronze        = { bucket = "test-bronze", arn = "arn:aws:s3:::test-bronze" }
+    schedules     = { hourly = { expression = "rate(1 hour)", event = "{}", alarm_after_hours = 1 } }
+    alarm_email   = "not an address"
+  }
+  expect_failures = [var.schedules, var.alarm_email]
 }
 
 run "the_catalog_reads_silver_and_the_query_policy_is_scoped" {
@@ -404,5 +463,33 @@ run "the_whole_configuration" {
       && output.policies == { pipeline = aws_iam_policy.pipeline.arn, query = module.catalog.query_policy_arn }
     )
     error_message = "The outputs people copy (BRONZE_URI, SILVER_URI, the policies to attach) name the right things."
+  }
+  assert {
+    condition = (
+      output.ingest.schedules.bmkg.alarm_after_hours == 2
+      && output.ingest.schedules.usgs.alarm_after_hours == 25
+    )
+    error_message = "BMKG's alarm goes off after 2 hours without a run (its feeds forget), USGS's after a day and an hour."
+  }
+  assert {
+    condition = output.ingest.alarms == {
+      topic_arn = output.ingest.alarms.topic_arn
+      email     = false
+      function  = { Errors = "quake-lake-ingest-errors", Throttles = "quake-lake-ingest-throttles" }
+      schedules = { bmkg = "quake-lake-ingest-bmkg-missed", usgs = "quake-lake-ingest-usgs-missed" }
+    }
+    error_message = "Four alarms on the topic, and no email subscribed unless alarm_email is set."
+  }
+}
+
+run "an_alarm_email_reaches_the_ingest_module" {
+  command = plan
+  variables {
+    alarm_email = "alarms@example.com"
+  }
+
+  assert {
+    condition     = output.ingest.alarms.email
+    error_message = "The root's alarm_email must subscribe that address."
   }
 }

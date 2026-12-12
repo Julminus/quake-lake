@@ -37,11 +37,28 @@ variable "bronze" {
 }
 
 variable "schedules" {
-  description = "EventBridge schedule expression and handler event (JSON) for each schedule."
+  description = "For each schedule: its EventBridge expression, the handler's event (JSON), and the hours without a run before its alarm."
   type = map(object({
-    expression = string
-    event      = string
+    expression        = string
+    event             = string
+    alarm_after_hours = number
   }))
+  validation {
+    # Every hourly bucket in the alarm's window must be empty: 2 at least, since the newest
+    # may not hold the latest run's metric yet; CloudWatch's limit is 7 days.
+    condition     = alltrue([for s in var.schedules : s.alarm_after_hours >= 2 && s.alarm_after_hours <= 168])
+    error_message = "alarm_after_hours must be 2 to 168."
+  }
+}
+
+variable "alarm_email" {
+  description = "An address the alarms email (AWS first sends it a link to confirm). Empty: no subscription."
+  type        = string
+  default     = ""
+  validation {
+    condition     = can(regex("^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alarm_email))
+    error_message = "alarm_email must be empty or one email address."
+  }
 }
 
 variable "memory_mb" {
@@ -171,6 +188,69 @@ resource "aws_lambda_permission" "this" {
   source_arn    = aws_cloudwatch_event_rule.this[each.key].arn
 }
 
+# Alarms. A scheduled ingest's real risk is stopping without a sound, so besides the
+# function's own failures each schedule has an alarm on its runs not happening at all.
+
+# Not KMS-encrypted: CloudWatch can't publish to a topic under the AWS-managed SNS key, and
+# a key of our own costs $1 a month; the messages hold alarm names and counts, nothing private.
+resource "aws_sns_topic" "alarms" {
+  name = "${var.function_name}-alarms"
+}
+
+resource "aws_sns_topic_subscription" "email" {
+  count     = var.alarm_email == "" ? 0 : 1
+  topic_arn = aws_sns_topic.alarms.arn
+  protocol  = "email"
+  endpoint  = var.alarm_email
+}
+
+# Errors: an invocation that failed (each retry counts again; the handler fails when any
+# feed or source does, after writing the rest). Throttles: Lambda retries a throttled
+# asynchronous event for up to 6 hours and then drops it with no error, so Errors alone
+# would miss it. Lambda's metrics can't tell which schedule invoked the function, so these
+# watch the function; the schedule alarms below are per rule.
+resource "aws_cloudwatch_metric_alarm" "function" {
+  for_each            = toset(["Errors", "Throttles"])
+  alarm_name          = "${var.function_name}-${lower(each.key)}"
+  alarm_description   = "${var.function_name}: ${lower(each.key)} in the last hour. Its logs: ${aws_cloudwatch_log_group.this.name}."
+  namespace           = "AWS/Lambda"
+  metric_name         = each.key
+  dimensions          = { FunctionName = aws_lambda_function.this.function_name }
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = 1
+  threshold           = 1
+  comparison_operator = "GreaterThanOrEqualToThreshold"
+  treat_missing_data  = "notBreaching" # no data: nothing failed (silence is watched below)
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
+# A schedule that stops (its rule disabled or deleted, the function's permission or the
+# function gone) raises no error anywhere. These alarm when EventBridge hasn't handed the
+# function an event from the rule for alarm_after_hours hours: SuccessfulInvocationAttempts
+# (RuleName alone: the default bus) counts the handoffs Lambda accepted, and an hour with
+# none publishes nothing, which counts as breaching. Every hourly bucket in the window must
+# breach, so one late metric doesn't alarm. After an apply, each is in ALARM until its
+# schedule first runs (the OK that follows says it did).
+resource "aws_cloudwatch_metric_alarm" "schedule" {
+  for_each            = var.schedules
+  alarm_name          = "${aws_cloudwatch_event_rule.this[each.key].name}-missed"
+  alarm_description   = "No ${each.key} run (${each.value.expression}) reached ${var.function_name} in ${each.value.alarm_after_hours} hours."
+  namespace           = "AWS/Events"
+  metric_name         = "SuccessfulInvocationAttempts"
+  dimensions          = { RuleName = aws_cloudwatch_event_rule.this[each.key].name }
+  statistic           = "Sum"
+  period              = 3600
+  evaluation_periods  = each.value.alarm_after_hours
+  datapoints_to_alarm = each.value.alarm_after_hours
+  threshold           = 1
+  comparison_operator = "LessThanThreshold"
+  treat_missing_data  = "breaching"
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+}
+
 output "function" {
   description = "The function as built: name, bucket, memory, timeout, retries, logs, zip size."
   value = {
@@ -185,9 +265,22 @@ output "function" {
 }
 
 output "schedules" {
-  description = "Each schedule's expression and the event it sends."
+  description = "Each schedule's expression, the event it sends, and the hours without a run before its alarm."
   value = {
-    for k, r in aws_cloudwatch_event_rule.this :
-    k => { expression = r.schedule_expression, event = aws_cloudwatch_event_target.this[k].input }
+    for k, r in aws_cloudwatch_event_rule.this : k => {
+      expression        = r.schedule_expression
+      event             = aws_cloudwatch_event_target.this[k].input
+      alarm_after_hours = aws_cloudwatch_metric_alarm.schedule[k].evaluation_periods
+    }
+  }
+}
+
+output "alarms" {
+  description = "The SNS topic the alarms notify, whether an email is subscribed, and each alarm's name."
+  value = {
+    topic_arn = aws_sns_topic.alarms.arn
+    email     = length(aws_sns_topic_subscription.email) == 1
+    function  = { for k, a in aws_cloudwatch_metric_alarm.function : k => a.alarm_name }
+    schedules = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => a.alarm_name }
   }
 }
