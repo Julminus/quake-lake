@@ -1,0 +1,123 @@
+{
+  "measured_at": "2026-12-12T16:40:40+00:00",
+  "lake": "lake",
+  "query": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2015-01-01T00%3A00%3A00&endtime=2026-12-12T16%3A40%3A40&updatedafter=2025-12-12T16%3A40%3A40&includedeleted=true&minlatitude=-15.0&maxlatitude=10.0&minlongitude=91.0&maxlongitude=145.0&orderby=time-asc",
+  "count_answer": {
+    "count": 4978,
+    "maxAllowed": 20000
+  },
+  "bytes": 3564693,
+  "events": 4978,
+  "events_in_box": 4428,
+  "by_status": {
+    "reviewed": 4974,
+    "deleted": 4
+  },
+  "property_keys_of_a_deleted_event": [
+    "alert",
+    "cdi",
+    "code",
+    "detail",
+    "dmin",
+    "felt",
+    "gap",
+    "ids",
+    "mag",
+    "magType",
+    "mmi",
+    "net",
+    "nst",
+    "place",
+    "rms",
+    "sig",
+    "sources",
+    "status",
+    "time",
+    "title",
+    "tsunami",
+    "type",
+    "types",
+    "tz",
+    "updated",
+    "url"
+  ],
+  "a_deleted_event": {
+    "type": "Feature",
+    "properties": {
+      "mag": 4,
+      "place": null,
+      "time": 1772517592169,
+      "updated": 1778618444040,
+      "tz": null,
+      "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000sgm9",
+      "detail": "https://earthquake.usgs.gov/fdsnws/event/1/query?eventid=us6000sgm9&format=geojson",
+      "felt": null,
+      "cdi": null,
+      "mmi": null,
+      "alert": null,
+      "status": "deleted",
+      "tsunami": 0,
+      "sig": 0,
+      "net": "us",
+      "code": "6000sgm9",
+      "ids": ",us6000sgm9,",
+      "sources": ",us,",
+      "types": null,
+      "nst": null,
+      "dmin": null,
+      "rms": null,
+      "gap": null,
+      "magType": null,
+      "type": "earthquake",
+      "title": "M 4.0 - "
+    },
+    "geometry": {
+      "type": "Point",
+      "coordinates": [
+        97.1182,
+        2.5413,
+        44.07
+      ]
+    },
+    "id": "us6000sgm9"
+  },
+  "deleted": {
+    "events": 4,
+    "in_box": 4,
+    "with_geometry": 4,
+    "with_magnitude": 4,
+    "by_type": {
+      "earthquake": 4
+    },
+    "by_net": {
+      "us": 4
+    },
+    "by_origin_year": {
+      "2026": 4
+    },
+    "by_month_deleted": {
+      "2026-05": 1,
+      "2026-07": 1,
+      "2026-08": 1,
+      "2026-09": 1
+    },
+    "days_from_origin_to_deletion": {
+      "min": 20.1,
+      "50%": 37.6,
+      "max": 70.6
+    },
+    "in_last_22_days": 0,
+    "still_in_lake_silver": 0,
+    "still_in_lake_gold": 0,
+    "still_in_lake_gold_magnitudes": [],
+    "ids_still_in_lake_silver": [],
+    "listed_by_a_live_event": 0
+  },
+  "moved_out_of_the_box": {
+    "margin_degrees": 3.0,
+    "live_events_outside_the_box": 550,
+    "in_lake_silver": 0,
+    "events": []
+  },
+  "lake_silver_usgs_events": 26896
+}
