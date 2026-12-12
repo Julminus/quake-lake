@@ -191,35 +191,53 @@ run "the_ingest_role_can_only_write_bronze_and_its_logs" {
   }
   assert {
     condition = { for k, a in aws_cloudwatch_metric_alarm.function : k => [
-      a.alarm_name, a.namespace, a.metric_name, a.dimensions, a.statistic, a.period,
-      a.evaluation_periods, a.threshold, a.comparison_operator, a.treat_missing_data,
+      a.alarm_name, a.namespace, a.metric_name, a.dimensions, a.statistic, a.period, a.unit == null,
+      a.evaluation_periods, a.datapoints_to_alarm == null, a.threshold, a.comparison_operator, a.treat_missing_data,
       ] } == {
       for m in ["Errors", "Throttles"] : m => [
         "test-ingest-${lower(m)}", "AWS/Lambda", m, tomap({ FunctionName = aws_lambda_function.this.function_name }),
-        "Sum", 3600, 1, 1, "GreaterThanOrEqualToThreshold", "notBreaching",
+        "Sum", 3600, true, 1, true, 1, "GreaterThanOrEqualToThreshold", "notBreaching",
       ]
     }
     error_message = "One failed or throttled invocation of this function in an hour alarms; no invocation doesn't."
   }
   assert {
     condition = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => [
-      a.alarm_name, a.namespace, a.metric_name, a.dimensions, a.statistic, a.period,
-      a.evaluation_periods, a.datapoints_to_alarm, a.threshold, a.comparison_operator, a.treat_missing_data,
+      a.alarm_name, a.namespace == null && a.metric_name == null && a.dimensions == null, a.evaluation_periods,
+      a.datapoints_to_alarm, a.threshold, a.comparison_operator, a.treat_missing_data, length(a.metric_query),
       ] } == {
       for k, s in var.schedules : k => [
-        "test-ingest-${k}-missed", "AWS/Events", "SuccessfulInvocationAttempts",
-        tomap({ RuleName = aws_cloudwatch_event_rule.this[k].name }), "Sum", 3600,
-        s.alarm_after_hours, s.alarm_after_hours, 1, "LessThanThreshold", "breaching",
+        "test-ingest-${k}-missed", true, s.alarm_after_hours, s.alarm_after_hours, 1,
+        "LessThanThreshold", "breaching", 2,
       ]
     }
-    error_message = "Each rule alarms when none of its events reached the function in its alarm_after_hours, every hour without one counting."
+    error_message = "Each rule alarms after alarm_after_hours hours, every one of them without a run."
+  }
+  assert {
+    # The hours with no handoff become 0s, so CloudWatch can't reach back past the window.
+    condition = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => [
+      for q in a.metric_query : [q.expression, q.return_data, length(q.metric)] if q.id == "runs"
+    ] } == { for k, s in var.schedules : k => [["FILL(handoffs, 0)", true, 0]] }
+    error_message = "Each rule's alarm watches its handoffs with every empty hour filled with 0."
+  }
+  assert {
+    condition = { for k, a in aws_cloudwatch_metric_alarm.schedule : k => [
+      for q in a.metric_query : [q.expression == null, q.return_data == true, [
+        for m in q.metric : [m.namespace, m.metric_name, m.dimensions, m.stat, m.period, m.unit == null]
+      ]] if q.id == "handoffs"
+      ] } == { for k, s in var.schedules : k => [[true, false, [[
+        "AWS/Events", "SuccessfulInvocationAttempts", tomap({ RuleName = aws_cloudwatch_event_rule.this[k].name }),
+        "Sum", 3600, true,
+    ]]]] }
+    error_message = "Each rule's alarm counts that rule's events Lambda accepted, hour by hour."
   }
   assert {
     condition = alltrue([
       for a in concat(values(aws_cloudwatch_metric_alarm.function), values(aws_cloudwatch_metric_alarm.schedule)) :
       a.alarm_actions == toset([aws_sns_topic.alarms.arn]) && a.ok_actions == toset([aws_sns_topic.alarms.arn])
-    ])
-    error_message = "Every alarm notifies the topic when it goes off and when it clears."
+      && a.actions_enabled != false # null in the mock: the provider defaults it to true
+    ]) && aws_sns_topic.alarms.kms_master_key_id == null
+    error_message = "Every alarm notifies the topic when it goes off and when it clears, and the topic has no KMS key CloudWatch can't use."
   }
   assert {
     condition = (

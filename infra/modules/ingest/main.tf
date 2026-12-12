@@ -44,10 +44,10 @@ variable "schedules" {
     alarm_after_hours = number
   }))
   validation {
-    # Every hourly bucket in the alarm's window must be empty: 2 at least, since the newest
-    # may not hold the latest run's metric yet; CloudWatch's limit is 7 days.
-    condition     = alltrue([for s in var.schedules : s.alarm_after_hours >= 2 && s.alarm_after_hours <= 168])
-    error_message = "alarm_after_hours must be 2 to 168."
+    # Every hour in the alarm's window must be empty: 2 at least, since the newest may not
+    # hold the latest run's metric yet. (CloudWatch refuses more than 168, on apply.)
+    condition     = alltrue([for s in var.schedules : s.alarm_after_hours >= 2])
+    error_message = "alarm_after_hours must be 2 or more."
   }
 }
 
@@ -207,7 +207,8 @@ resource "aws_sns_topic_subscription" "email" {
 # Errors: an invocation that failed (each retry counts again; the handler fails when any
 # feed or source does, after writing the rest). Throttles: Lambda retries a throttled
 # asynchronous event for up to 6 hours and then drops it with no error, so Errors alone
-# would miss it. Lambda's metrics can't tell which schedule invoked the function, so these
+# would miss it; this alarms at the first throttle, before anything is lost (rare at two
+# invocations an hour; AsyncEventsDropped would only alarm at the loss). Lambda's metrics can't tell which schedule invoked the function, so these
 # watch the function; the schedule alarms below are per rule.
 resource "aws_cloudwatch_metric_alarm" "function" {
   for_each            = toset(["Errors", "Throttles"])
@@ -229,19 +230,17 @@ resource "aws_cloudwatch_metric_alarm" "function" {
 # A schedule that stops (its rule disabled or deleted, the function's permission or the
 # function gone) raises no error anywhere. These alarm when EventBridge hasn't handed the
 # function an event from the rule for alarm_after_hours hours: SuccessfulInvocationAttempts
-# (RuleName alone: the default bus) counts the handoffs Lambda accepted, and an hour with
-# none publishes nothing, which counts as breaching. Every hourly bucket in the window must
-# breach, so one late metric doesn't alarm. After an apply, each is in ALARM until its
-# schedule first runs (the OK that follows says it did).
+# (RuleName alone: the default bus) counts the handoffs Lambda accepted. An hour with none
+# publishes nothing, and CloudWatch fills as few missing points as it can with "breaching"
+# (it looks further back for real ones), so FILL makes each such hour a real 0 and the
+# alarm goes off after exactly alarm_after_hours empty hours; "breaching" stays for a
+# window FILL returns nothing for. Every hour in the window must be empty, so one late
+# metric doesn't alarm. After an apply, each is in ALARM until its schedule first runs (the
+# OK that follows says it did).
 resource "aws_cloudwatch_metric_alarm" "schedule" {
   for_each            = var.schedules
   alarm_name          = "${aws_cloudwatch_event_rule.this[each.key].name}-missed"
   alarm_description   = "No ${each.key} run (${each.value.expression}) reached ${var.function_name} in ${each.value.alarm_after_hours} hours."
-  namespace           = "AWS/Events"
-  metric_name         = "SuccessfulInvocationAttempts"
-  dimensions          = { RuleName = aws_cloudwatch_event_rule.this[each.key].name }
-  statistic           = "Sum"
-  period              = 3600
   evaluation_periods  = each.value.alarm_after_hours
   datapoints_to_alarm = each.value.alarm_after_hours
   threshold           = 1
@@ -249,6 +248,23 @@ resource "aws_cloudwatch_metric_alarm" "schedule" {
   treat_missing_data  = "breaching"
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
+
+  metric_query {
+    id          = "runs"
+    expression  = "FILL(handoffs, 0)"
+    label       = "Events from ${aws_cloudwatch_event_rule.this[each.key].name} Lambda accepted"
+    return_data = true
+  }
+  metric_query {
+    id = "handoffs"
+    metric {
+      namespace   = "AWS/Events"
+      metric_name = "SuccessfulInvocationAttempts"
+      dimensions  = { RuleName = aws_cloudwatch_event_rule.this[each.key].name }
+      stat        = "Sum"
+      period      = 3600
+    }
+  }
 }
 
 output "function" {

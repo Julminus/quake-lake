@@ -363,15 +363,16 @@ dashboard joined the stack on 2026-12-12, so without its container):
   logs, a pipeline policy that reads bronze, rewrites silver and puts gold's marts, a query
   policy limited to silver's events, the gold bucket (read only) and the results bucket),
   each schedule's rule, event and permission, the memory, timeout and retries, each
-  alarm's metric, function or rule, statistic, threshold, window and missing-data rule and
-  the topic it notifies (and an email only when `alarm_email` is set), the Glue
+  alarm's metric, function or rule, statistic, unit, threshold, window, missing-data rule
+  and the topic it notifies (a topic with no KMS key, and an email only when `alarm_email`
+  is set), the Glue
   tables' locations, format, columns, partition types and projection, and the wiring between modules
   (the Lambda writes bronze, Athena reads silver and gold and writes results). To see that the checks have teeth, `scripts/mutate_infra.py` plants
-  86 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
-  condition, an hourly schedule made daily, an alarm on the wrong metric or rule, ...): 85
+  93 bugs one at a time (wider permissions, a module given the wrong bucket, a lost
+  condition, an hourly schedule made daily, an alarm on the wrong metric or rule, ...): 92
   fail a test; the one left is the projection's year range, a setting
   ([`mutations-s11.txt`](docs/results/mutations-s11.txt), re-run 2026-12-12 with 8 bugs for
-  gold's tables and 2026-12-13 with 30 for the alarms, all 30 caught; the tests missed 2 of gold's, a table's column types and a table left with one
+  gold's tables and 2026-12-13 with 37 for the alarms, all caught; the tests missed 2 of gold's, a table's column types and a table left with one
   column, until they compared each table's columns with `gold_columns.json`). Two reviews got there: the first
   version of the tests let 13 of 14 of a reviewer's mutations through, the second missed the
   root's wiring. CI runs all of it, plus the plan, on every push to `main` and every pull
@@ -586,7 +587,9 @@ flowchart LR
   Lambda handler polls BMKG every hour and USGS every day into a bronze bucket; silver is
   built from bronze by `quake-lake silver` with AWS credentials (the Airflow stack is wired
   to MinIO today); `quake-lake export-gold --out s3://<gold bucket>` puts gold's marts in the
-  gold bucket; Athena queries silver and the five marts through Glue tables. Three small modules (`bucket`, `ingest`, `catalog`) and a
+  gold bucket; Athena queries silver and the five marts through Glue tables; CloudWatch
+  alarms on the function's errors and throttles and on each schedule's missed runs notify an
+  SNS topic. Three small modules (`bucket`, `ingest`, `catalog`) and a
   root that wires them, with offline tests in `infra/tests/`:
 
 ```mermaid
@@ -1028,9 +1031,13 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   So besides an alarm on the function's `Errors` (one in an hour; the handler fails when
   any feed or source does), each schedule has its own alarm on EventBridge's
   `SuccessfulInvocationAttempts` for its rule: BMKG's goes off after 2 hours without a
-  handoff to the function, USGS's after 25 (a day plus an hour's slack), and an hour with
-  no data counts as missed. `Throttles` has an alarm too, since Lambda retries a throttled
-  asynchronous event for up to 6 hours and then drops it without an error. Errors and
+  handoff to the function, USGS's after 25 (a day plus an hour's slack). An hour with no
+  handoff publishes nothing, and CloudWatch fills as few missing points as it can with
+  "breaching", looking further back for real ones, so the alarm would fire some
+  undocumented time later; `FILL(handoffs, 0)` makes each empty hour a real 0 (a review
+  caught this). `Throttles` has an alarm too: Lambda retries a throttled asynchronous event
+  for up to 6 hours and then drops it without an error, and this alarms at the first
+  throttle, before anything is lost. Errors and
   throttles are per function (Lambda's metrics can't tell which schedule invoked it),
   missed runs per rule. All four notify one SNS topic, on alarm and on recovery; an email
   subscription exists only when `alarm_email` is set (none is committed). Not watched: a
@@ -1108,7 +1115,7 @@ province reference table (`src/quake_lake/provinces.csv`, built by
   them run `dbt build`, with its 41 data tests and 2 unit tests, on a small gold); CI runs the
   other 15 (the Airflow DAG tests in the Airflow image, a Linux-only test and the 2 against
   MinIO). See [Tests](#tests).
-- Run during the sessions, not on every commit: the planted-bug runs (85 of 86 caught in
+- Run during the sessions, not on every commit: the planted-bug runs (92 of 93 caught in
   `infra/`, 32 of 33 in the dashboard).
 - CI on GitHub during the sessions: 34 runs from 2026-11-21 to 2026-11-27. 31 green, 1
   cancelled by a newer push, 2 red: on `28d1d2e`, a CI step looked for an error message the
