@@ -8,7 +8,8 @@ sources:
           validated and deduplicated in silver (see the README's column table).
         config:
           meta:
-            external_location: "read_parquet('{{ env_var('SILVER_URI', 'lake/silver') }}/events/*/*/*.parquet', hive_partitioning = false)"
+            # rstrip: the CLI drops a trailing "/" too; on S3, silver//events/ is another prefix.
+            external_location: "read_parquet('{{ env_var('SILVER_URI', 'lake/silver').rstrip('/') }}/events/*/*/*.parquet', hive_partitioning = false)"
           # The newest origin time. From 2015 to 2026 the longest gap between two events in
           # this box was 49.7 hours; with a daily fetch's lag on top that is 73.7, so 4 days
           # without one means ingestion has stopped, not that the earth went quiet.

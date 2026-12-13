@@ -332,3 +332,12 @@ def test_freshness_follows_the_newest_origin_time(lake):
 
     silver(lake, {key: usgs(feature("now", t=now - timedelta(hours=1)))})
     assert dbt(lake, "source", "freshness").result.results[0].status == "pass"
+
+
+@pytest.mark.parametrize("uri", ["s3://lake/silver/", "s3://lake/silver"])
+def test_silver_is_read_where_the_cli_writes_it_whatever_the_trailing_slash(lake, monkeypatch, uri):
+    # open_storage strips a trailing "/"; on S3, "silver//events/" would be another prefix.
+    monkeypatch.setenv("SILVER_URI", uri)
+    dbt(lake, "compile", "--select", "stg_silver__events")
+    (sql,) = (lake / "target").rglob("stg_silver__events.sql")
+    assert "'s3://lake/silver/events/*/*/*.parquet'" in sql.read_text(encoding="utf-8")
