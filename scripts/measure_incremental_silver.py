@@ -15,8 +15,9 @@ Reads the lake's bronze and silver and never writes to them; everything else goe
    copies repeat events silver already has, so silver's output barely grows; what grows
    is what a full rebuild reads.
 
-Times are of ``build_silver`` in this process (imports excluded), the median of
-``--repeats``; an incremental repeat starts from the same state each time.
+Times are of ``build_silver`` in this process (imports excluded). Incremental and full
+runs alternate ``--repeats`` times, each incremental one from the same state; the speed-up
+is the median of each pair's ratio.
 """
 
 from __future__ import annotations
@@ -77,11 +78,12 @@ def main() -> None:
 
 
 def _real(bronze: LocalStorage, lake_silver: Path, scratch: Path, repeats: int) -> dict:
-    out = LocalStorage(scratch / "silver")
-    full, r = _timed(lambda: silver.build_silver(bronze, out), repeats)
-    full_files = _digests(out.root)
-    state = out.get(silver.STATE)
-    inc, ri = _timed(lambda: _incremental(bronze, out, state), repeats)
+    inc_out = LocalStorage(scratch / "silver-incremental")
+    full_out = LocalStorage(scratch / "silver")
+    silver.build_silver(bronze, inc_out)  # the state the incremental runs start from
+    state = inc_out.get(silver.STATE)
+    inc, full, ratios, ri, r = _paired(bronze, inc_out, full_out, state, repeats)
+    full_files = _digests(full_out.root)
     return {
         "objects": r.listed,
         "bytes": _bytes(bronze, bronze.list()),
@@ -90,11 +92,12 @@ def _real(bronze: LocalStorage, lake_silver: Path, scratch: Path, repeats: int) 
         "full_seconds": full,
         "state_bytes": len(state),
         "incremental_seconds": inc,
+        "speedup": round(statistics.median(ratios), 1),
         "incremental_objects_read": ri.objects,
-        "incremental_bytes_read": _bytes(bronze, _todo(bronze, out)) + len(state),
+        "incremental_bytes_read": _bytes(bronze, _todo(bronze, inc_out)) + len(state),
         "full_equals_lake_silver_files": _same_files(full_files, _digests(lake_silver)),
-        "incremental_equals_full_files": _digests(out.root) == full_files,
-        "rows_only_in_lake_or_incremental": _row_diff(lake_silver, out.root),
+        "incremental_equals_full_files": _digests(inc_out.root) == full_files,
+        "rows_only_in_lake_or_incremental": _row_diff(lake_silver, inc_out.root),
     }
 
 
@@ -106,8 +109,7 @@ def _grow(bronze, scratch, newest, days, snapshot, args) -> dict:
     state = inc_out.get(silver.STATE)
     _add_day(bronze, newest + timedelta(days), snapshot)
     todo = _todo(bronze, inc_out)
-    inc, ri = _timed(lambda: _incremental(bronze, inc_out, state), args.repeats)
-    full, r = _timed(lambda: silver.build_silver(bronze, full_out), args.repeats)
+    inc, full, ratios, ri, r = _paired(bronze, inc_out, full_out, state, args.repeats)
     same = _digests(inc_out.root) == _digests(full_out.root)
     row = {
         "days_added": days,
@@ -121,12 +123,25 @@ def _grow(bronze, scratch, newest, days, snapshot, args) -> dict:
         "incremental_bytes_read": _bytes(bronze, todo) + len(state),
         "state_bytes": len(state),
         "incremental_equals_full_files": same,
-        "speedup": round(statistics.median(full) / statistics.median(inc), 1),
+        "speedup": round(statistics.median(ratios), 1),
     }
     print(row, flush=True)
     shutil.rmtree(inc_out.root)
     shutil.rmtree(full_out.root)
     return row
+
+
+def _paired(bronze, inc_out, full_out, state, repeats):
+    """Incremental and full runs alternated, so a change in the machine's load hits both;
+    the speed-up is the median of each pair's ratio."""
+    inc, full, ratios = [], [], []
+    for _ in range(repeats):
+        i, ri = _timed(lambda: _incremental(bronze, inc_out, state))
+        f, r = _timed(lambda: silver.build_silver(bronze, full_out))
+        inc.append(i)
+        full.append(f)
+        ratios.append(f / i)
+    return inc, full, ratios, ri, r
 
 
 def _incremental(bronze: LocalStorage, out: LocalStorage, state: bytes) -> silver.Result:
@@ -136,18 +151,15 @@ def _incremental(bronze: LocalStorage, out: LocalStorage, state: bytes) -> silve
     return r
 
 
-def _timed(run, repeats: int) -> tuple[list[float], silver.Result]:
-    seconds = []
-    for _ in range(repeats):
-        started = time.perf_counter()
-        result = run()
-        seconds.append(round(time.perf_counter() - started, 2))
-    return seconds, result
+def _timed(run) -> tuple[float, silver.Result]:
+    started = time.perf_counter()
+    result = run()
+    return round(time.perf_counter() - started, 2), result
 
 
 def _todo(bronze: LocalStorage, out: LocalStorage) -> list[str]:
     keys = [k for k in bronze.list() if k.endswith(".json")]
-    state, why = silver._load_state(out, keys)
+    state, why = silver._load_state(out, bronze.uri, keys)
     assert state is not None, why
     return [k for k in keys if k not in state.closed]
 

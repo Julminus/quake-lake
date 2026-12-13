@@ -6,7 +6,7 @@ Layout under the silver root:
     quarantine/events.jsonl                    records that failed validation, with reasons
     state/records.parquet                      what an incremental run starts from (below)
 
-Each run rebuilds silver from all of bronze, so it is idempotent: the same bronze
+A full run (the default) rebuilds silver from all of bronze, so it is idempotent: the same bronze
 gives byte-identical files, an event revised in a later fetch replaces its older
 version, an event whose newest USGS version is deleted leaves silver (bronze keeps every
 version), and a BMKG event that USGS only lists later is merged on the next run.
@@ -343,16 +343,29 @@ def _load_state(silver: Storage, bronze_uri: str, keys: list[str]) -> tuple[_Sta
     """Silver's state, or None and why a full rebuild is needed instead."""
     if STATE not in silver.list("state/"):
         return None, "no state yet"
+    body = silver.get(STATE)  # a storage error is an error, not a reason to rebuild
     try:
-        table = pq.read_table(io.BytesIO(silver.get(STATE)))
+        table = pq.read_table(io.BytesIO(body))
         meta = json.loads(table.schema.metadata[_STATE_META])
         if meta["fingerprint"] != _fingerprint():
             return None, "the code or a library changed since the state was written"
         if meta["bronze"] != bronze_uri:
-            return None, f"the state was built from another bronze ({meta['bronze']:.200})"
+            return None, f"the state was built from another bronze ({meta['bronze']!s:.200})"
         open_from, digest = meta["open_from"], meta["closed"]
+        unreadable, invalid = meta["unreadable"], meta["invalid"]
+        if not (
+            isinstance(open_from, str)
+            and isinstance(digest, str)
+            and isinstance(unreadable, list)
+            and isinstance(invalid, list)
+        ):
+            raise TypeError("a field of the state's metadata has the wrong type")
         rows = _typed(table.to_pandas())
-    except (pa.ArrowException, KeyError, TypeError, ValueError) as e:
+    # OSError: pyarrow's "Couldn't deserialize thrift" for a footer over its size limit.
+    # shortcut: the closed days' quarantine entries live in that footer and only grow; a
+    # bronze that quarantined ~1,000 records a day for a year would pass the 100 MB limit
+    # and every run would then rebuild in full. Move them into a column if that bites.
+    except (pa.ArrowException, OSError, KeyError, TypeError, ValueError) as e:
         return None, f"the state is unreadable ({type(e).__name__}: {e!s:.200})"
     # A closed day gained or lost an object (a fetch that ran across midnight UTC, a
     # restore): the state no longer matches bronze. shortcut: an object rewritten in place
@@ -360,7 +373,7 @@ def _load_state(silver: Storage, bronze_uri: str, keys: list[str]) -> tuple[_Sta
     closed = frozenset(k for k in keys if "" < _day(k) < open_from)
     if _closed_digest(closed) != digest:
         return None, f"bronze's objects before ingest_date={open_from} changed"
-    return _State(rows, closed, open_from, meta["unreadable"], meta["invalid"]), ""
+    return _State(rows, closed, open_from, unreadable, invalid), ""
 
 
 # Overflow: a time or number too large for a datetime or a float; recursion: deep nesting.

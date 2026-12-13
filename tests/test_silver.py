@@ -837,6 +837,14 @@ def test_incremental_runs_write_what_a_full_rebuild_writes_at_every_step(tmp_pat
     ]
 
 
+def tamper(out: LocalStorage, **meta) -> None:
+    table = pq.read_table(io.BytesIO(out.get(silver.STATE)))
+    old = table.schema.metadata
+    new = {**json.loads(old[silver._STATE_META]), **meta}
+    table = table.replace_schema_metadata({**old, silver._STATE_META: json.dumps(new).encode()})
+    out.put(silver.STATE, silver._parquet(table))
+
+
 @pytest.mark.parametrize(
     ("change", "why"),
     [
@@ -853,6 +861,16 @@ def test_incremental_runs_write_what_a_full_rebuild_writes_at_every_step(tmp_pat
         (
             lambda bronze, out, mp: out.put(silver.STATE, silver._parquet(pa.table({"a": [1]}))),
             "the state is unreadable (TypeError",
+        ),
+        (
+            lambda bronze, out, mp: tamper(out, open_from=21),
+            "the state is unreadable (TypeError: a field of the state's metadata",
+        ),
+        (  # a footer over pyarrow's thrift size limit
+            lambda bronze, out, mp: mp.setattr(
+                silver.pq, "read_table", lambda *a, **k: (_ for _ in ()).throw(OSError("thrift"))
+            ),
+            "the state is unreadable (OSError: thrift",
         ),
         (  # a fetch that ran across midnight lands under a day already closed
             lambda bronze, out, mp: bronze.put(bmkg_key(20, "autogempa"), bmkg(gempa())),
