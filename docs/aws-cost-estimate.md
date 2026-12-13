@@ -79,9 +79,12 @@ them.
   which is why `infra/main.tf` marks it as a shortcut; AWS advises against projection when
   more than half of the projected partitions are empty (109 of these 252 are, today).
 - **Rebuilding silver from all of bronze.** Hourly BMKG polls add 2,160 objects a month,
-  and a rebuild GETs every one: 26,423 objects a run by month 12. Reading only new
-  `ingest_date` partitions is the upgrade (README, "Silver is rebuilt from all of bronze").
-  Running the rebuild inside AWS would remove the transfer, not the requests.
+  and a rebuild GETs every one: 26,423 objects a run by month 12. `quake-lake silver
+  --incremental` (2026-12-13) reads only the newest two days' objects and silver's state
+  instead (147 GETs and 6.6 MB a run at a simulated year,
+  [`results/incremental-silver-s12m.json`](results/incremental-silver-s12m.json)); the
+  estimate above still prices full rebuilds. Running the rebuild inside AWS would remove
+  the transfer, not the requests.
 - **Nothing runs by the hour.** No NAT gateway (the function isn't in a VPC: it needs the
   public internet and S3, and a NAT gateway is billed for every hour it exists, more than
   everything above together), no KMS keys (SSE-S3), no crawler (partition projection), no

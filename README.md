@@ -215,6 +215,36 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   so gold can decide what counts: 3,666 of Sulawesi Utara's 5,734 events have a USGS place
   in the Philippines (S8, nearest reference point; with polygons Sulawesi Utara has 5,229 of
   26,920, 2026-12-13).
+- **`--incremental` writes the same bytes as a full rebuild, and pays off as bronze grows,
+  not today** (2026-12-13,
+  [`incremental-silver-s12m.json`](docs/results/incremental-silver-s12m.json); a model job
+  ran on the same PC throughout, so single times vary up to 2x: medians of 5 runs). On a
+  copy of the local lake (157 objects, 19.3 MB, 26,920 events) a full rebuild gave silver
+  byte-identical to `lake/silver` and an incremental run byte-identical to the full one
+  (DuckDB `EXCEPT ALL` both ways: 0 rows). Incremental read 6 objects and the 1.6 MB state
+  instead of 19.3 MB, but took 2.2 s against 2.5 s: the province step over all 26,920
+  events (1.1 to 1.4 s in profiles) and the 144 partition writes are in both. To see growth,
+  the AWS schedules were simulated on top (the three BMKG feeds every hour and the daily
+  USGS fetch by update time, copies of the newest real ones), then one more day added and
+  built both ways:
+
+  | Bronze | Objects | Full rebuild | Incremental (reads) | Same files |
+  |---|---|---|---|---|
+  | + 30 days | 2,347 (27.7 MB) | 2.3 s | 1.9 s (146 objects + 1.9 MB state) | yes |
+  | + 90 days | 6,727 (44.3 MB) | 3.4 s | 1.7 s (146 + 2.7 MB state) | yes |
+  | + 365 days | 26,802 (120.8 MB) | 5.7 s | 1.6 s (146 + 6.1 MB state) | yes |
+
+  The first run of this measurement found the local folder listing, not the reading, was
+  the slowest part at a year: `LocalStorage.list` walked the whole lake with pathlib for
+  each source, 1.4 s a call; it now walks only the prefix's folder (full 8.9 s and
+  incremental 4.8 s at + 365 days before,
+  [`…-before-list-fix.json`](docs/results/incremental-silver-s12m-before-list-fix.json)).
+  On S3 the difference is requests, not seconds here: a daily run at + 365 days GETs 147
+  objects (6.6 MB) instead of 26,802 (120.8 MB), which is most of the $0.34 a month the
+  cost estimate gives month 12's rebuild requests; listing all of bronze (28 LIST pages of up to
+  1,000 keys) and the 146 PUTs stay. The state grows with the closed keys it lists (6.1 MB at a
+  year, most of it the key list). Peak memory of the measuring process: 1.4 GB (the full
+  rebuild at + 365 days, 326,930 records).
 
 ### Gold
 
@@ -388,11 +418,20 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **280 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 262 of them run, in about
-  25 s (one run on 2026-12-13; 37 s with coverage); the other 18 are the 14 that test the
+- **290 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 272 of them run, in about
+  25 s (one run on 2026-12-13; 41 s with coverage); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 21
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 10
+  are for `--incremental`: one builds six steps of bronze (an unreadable object, bad records,
+  a key with no day, a day read twice, a late revision, a renamed id, a deletion of an
+  event stored days before, a refetch of older versions, a BMKG event left alone when its
+  USGS match is deleted, another matched when USGS lists it late) and after each step
+  compares every file, the state included, with a full rebuild into a fresh folder; 7
+  start from a full rebuild's state, as it is or made to fall back (no state, other code,
+  a corrupt or foreign state, a closed day that gained or lost an object), and compare the
+  same way; one checks the CLI's lines, and one that an exact tie between two BMKG events
+  goes to the smaller id. 21
   test the DAG's alert callbacks, which need no Airflow: the messages (a run's queued time
   missing, without a zone or unreadable leaves the age out), and the webhook
   against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
@@ -475,12 +514,15 @@ bronze/
 - **Storage** is one URI: a folder, or `s3://bucket/prefix`. S3 goes through plain boto3, so
   MinIO is selected with the standard `AWS_ENDPOINT_URL_S3` variable, not a code path of its own.
 - **`quake-lake silver`** rebuilds silver (`$SILVER_URI`, else `lake/silver`) from every
-  bronze object:
+  bronze object; `quake-lake silver --incremental` writes the same files from the state the
+  last run left and only the bronze objects of the days since
+  ([why it gives the same answer](#design-decisions-and-trade-offs)):
 
 ```
 silver/
   events/year=2026/month=11/part-0.parquet   one file per month of origin time (UTC)
   quarantine/events.jsonl                    each failed record: bronze key, reasons, raw record
+  state/records.parquet                      what --incremental starts from (not a table to query)
 ```
 
 | Column | Type | Notes |
@@ -793,9 +835,37 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   holds. A month a rebuild leaves empty is deleted, so an event whose origin time
   moves across a month boundary isn't left in two files. The cost is reading every bronze
   object each time: 147 objects take under a second locally, but an hourly BMKG schedule adds
-  about 26,000 small objects a year, which on S3 means as many GET requests per run. Reading
-  only new `ingest_date` partitions and merging them into silver is the upgrade, once that
-  starts to matter. A reader during a rebuild can see some months old and some new.
+  about 26,000 small objects a year, which on S3 means as many GET requests per run.
+  `--incremental` (next point) is the upgrade; the full rebuild stays the default. A reader
+  during a rebuild can see some months old and some new.
+- **Incremental silver replays the full rebuild's steps, not a merge into silver's
+  partitions** (`quake-lake silver --incremental`, 2026-12-13). A late revision or a
+  deletion arrives in a new bronze object for an old event, so new objects can't be merged
+  by date, and silver's own rows have lost what the merge needs: every id an event has had,
+  the deleted events (a refetched older version must not bring one back), the BMKG rows
+  folded into USGS ones (they stand alone again if USGS deletes their match). So every run
+  also writes `state/records.parquet`. A bronze key carries the UTC day it was fetched
+  (`ingest_date=`), so every day before bronze's newest is closed: nothing new lands there.
+  For the closed days' objects the state holds the newest row of each event id, deleted
+  and renamed ids included, from before the rename, deletion and BMKG steps; their
+  quarantine entries; the list of closed keys; and a hash of `silver.py`, the box and the
+  pandas, pyarrow and pandera versions. `--incremental` reads the state and the open days'
+  objects (the newest day the last run saw, which may have grown, and every day since) and
+  runs the same code from the deduplication on. Keeping one row per id is safe because
+  "newest" is a total order (`updated`, then fetch time, then key, then place in the
+  object), so the newest of each group's newest is the newest of all. Two details had to
+  change: a BMKG event tied exactly with two USGS events (same time gap, same distance) was
+  matched by row position, which depends on what a run read, and now by event id (the
+  local lake's silver came out byte-identical); and quarantine entries are put back in
+  listing order. It falls back to a full rebuild, and prints why, when the state is
+  missing, unreadable or from other code, or a closed day gained or lost an object (a
+  fetch that ran past midnight UTC, a restore). Not caught: an object rewritten in place
+  under a closed day. A key carries its fetch time (BMKG, the daily USGS fetch) or its
+  month and the run's day (backfill), so that takes a backfill started before midnight
+  UTC, re-run the same day, still writing after another fetch has opened the next day and
+  an incremental run has closed it; a full rebuild reads it. The province step and the
+  writes still cover every event, which is why it is no faster on today's lake
+  ([results](#silver)).
 - **Validate first, then deduplicate.** Every row is checked before duplicates are resolved,
   so a broken revision (a magnitude of 99, say) goes to quarantine and the last good version
   stays in silver. Checks: coordinates inside the box USGS is queried with (BMKG covers a
@@ -1207,8 +1277,12 @@ AI agents. The results that most need a person:
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
-- **Silver, later:** read only new bronze partitions once a full rebuild gets slow on S3.
-  (Done: province polygons, 2026-12-13.)
+- **Silver, later:** the province step for new rows only, now most of an incremental run
+  (1.1 to 1.4 s of every run, for all 26,920 events): the state could keep each row's
+  province, safe only while the step gives a row the same answer whatever rows share its
+  batch (it did here, shuffled and one row at a time, but BLAS doesn't promise it); and
+  writing only the months that changed. (Done: province polygons, 2026-12-13; reading only
+  new bronze days, `quake-lake silver --incremental`, 2026-12-13.)
 - **Bronze, later:** events USGS moves out of the box (none in a year here): a second,
   wider box for the update-time query, if one ever does.
 
