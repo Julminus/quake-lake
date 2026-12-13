@@ -436,6 +436,9 @@ def test_merging_is_one_to_one_and_closest_in_time_first(tmp_path):
         ),
         ({BMKG_KEY: bmkg({**gempa(), "Wilayah": float("nan")})}, "expected a string, got NaN"),
         ({BMKG_KEY: bmkg(gempa(depth="inf km"))}, "not a finite number"),
+        # "\ud800" in the JSON: valid JSON, but no UTF-8 for Parquet; it crashed the whole build.
+        ({USGS_KEY: usgs(feature("bad", place="\ud800 Banda Sea"))}, "UnicodeEncodeError"),
+        ({BMKG_KEY: bmkg({**gempa(), "Wilayah": "\udfff"})}, "UnicodeEncodeError"),
         (
             {BMKG_KEY: bmkg({**gempa(), "DateTime": "0001-01-01T00:00:00+07:00"})},
             "unreadable record: OverflowError",

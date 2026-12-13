@@ -489,7 +489,12 @@ def _finite(x: str | float) -> float:
 
 
 def _text(x: Any) -> str | None:
-    if x is None or (isinstance(x, str) and not isinstance(x, _NotFinite)):
+    if x is None:
+        return None
+    if isinstance(x, str) and not isinstance(x, _NotFinite):
+        # A lone surrogate ("\ud800" in the JSON) has no UTF-8: Parquet can't hold it, and
+        # unchecked it crashed the whole build. UnicodeEncodeError is a ValueError.
+        x.encode()
         return x
     raise TypeError(f"expected a string, got {x!r:.80}")
 
