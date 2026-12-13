@@ -235,8 +235,9 @@ def test_a_failed_post_is_logged_without_the_url_and_never_raises(
 
 @pytest.mark.parametrize(
     "hook",
-    # urllib "opens" these without an error, so the alert would be lost without a word.
-    [Path(__file__).resolve().as_uri() + "?SECRET", "data:,SECRET", "ftp://127.0.0.1:9/SECRET"],
+    # urllib "opens" an existing file: and any data: URL without an error, so the alert was
+    # lost without a word; ftp: failed loudly, but isn't a webhook either.
+    [Path(__file__).resolve().as_uri(), "data:,SECRET", "ftp://127.0.0.1:9/SECRET"],
 )
 def test_a_webhook_that_is_not_http_is_logged_not_opened(monkeypatch, caplog, hook):
     def no_network(*args, **kwargs):

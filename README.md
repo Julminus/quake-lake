@@ -443,8 +443,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
   missing, without a zone or unreadable leaves the age out), and the webhook
   against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
   an HTTP 500, a closed port, a timeout and a malformed URL each logged as one warning
-  without the URL, never raised; a 301, 302, 303 or 307 logged, not followed; a `file:`, `data:` or `ftp:`
-  URL, which urllib would "open" without an error, logged and not opened). 7 run
+  without the URL, never raised; a 301, 302, 303 or 307 logged, not followed; a `file:` or `data:` URL,
+  which urllib "opens" without an error, and an `ftp:` one logged and not opened). 7 run
   dbt (the five builds about 8 s; two only compile, to check that `SILVER_URI` with or
   without a trailing `/` reads the folder the CLI writes), and one of those also checks the dashboard's province and month counts against the aggregate marts. 9 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers,
