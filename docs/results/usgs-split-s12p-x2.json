@@ -1,65 +1,83 @@
 {
-  "measured_at": "2026-12-13T19:31:09+00:00",
+  "measured_at": "2026-12-13T19:40:41+00:00",
   "machine": "Linux 6.18.58.1-microsoft-standard-WSL2, Python 3.12.16",
   "boto3": "1.43.127",
   "bronze": "lake/bronze",
   "bronze_usgs_objects": 149,
-  "scale": 2,
+  "scale": 2.0,
   "catalogue_events": 53806,
   "lambda_memory_mb": 256,
   "cpu_share": 0.1447,
-  "over_limit_peak_share_of_memory": 0.503,
+  "over_limit_peak_share_of_memory": 0.51,
+  "over_limit_warm_3_calls_peak_share_of_memory": 0.538,
   "summary": {
     "imports_only": {
-      "peak_mib_max": 32.6,
-      "peak_after_import_mib_max": 32.6,
+      "peak_mib_max": 36.0,
+      "peak_after_import_mib_max": 36.0,
       "peak_at_start_mib_max": 11.3
     },
     "normal_day": {
-      "peak_mib_max": 50.1,
-      "peak_after_import_mib_max": 32.6,
-      "peak_at_start_mib_max": 11.3,
-      "seconds_median": 0.054,
-      "cpu_seconds_median": 0.049,
+      "peak_mib_max": 51.4,
+      "peak_after_import_mib_max": 36.0,
+      "peak_at_start_mib_max": 11.4,
+      "seconds_median": 0.053,
+      "cpu_seconds_median": 0.047,
       "requests": 1,
+      "largest_piece_events": 256,
       "objects": 1,
       "events": 256,
       "bytes": 181101,
       "largest_object": 181101
     },
     "over_limit": {
-      "peak_mib_max": 128.8,
-      "peak_after_import_mib_max": 32.5,
-      "peak_at_start_mib_max": 11.3,
-      "seconds_median": 0.703,
-      "cpu_seconds_median": 0.344,
+      "peak_mib_max": 130.5,
+      "peak_after_import_mib_max": 36.1,
+      "peak_at_start_mib_max": 11.4,
+      "seconds_median": 0.709,
+      "cpu_seconds_median": 0.35,
       "requests": 7,
+      "largest_piece_events": 14096,
       "objects": 4,
       "events": 53806,
       "bytes": 38059882,
       "largest_object": 9960073
     },
     "normal_day_capped_256_mb": {
-      "peak_mib_max": 50.0,
-      "peak_after_import_mib_max": 32.6,
-      "peak_at_start_mib_max": 11.3,
-      "cgroup_peak_mib_max": 37.9,
-      "seconds_median": 0.39,
-      "cpu_seconds_median": 0.051,
+      "peak_mib_max": 51.4,
+      "peak_after_import_mib_max": 36.2,
+      "peak_at_start_mib_max": 11.4,
+      "cgroup_peak_mib_max": 38.5,
+      "seconds_median": 0.391,
+      "cpu_seconds_median": 0.052,
       "requests": 1,
+      "largest_piece_events": 256,
       "objects": 1,
       "events": 256,
       "bytes": 181101,
       "largest_object": 181101
     },
     "over_limit_capped_256_mb": {
-      "peak_mib_max": 128.9,
-      "peak_after_import_mib_max": 32.6,
-      "peak_at_start_mib_max": 11.3,
-      "cgroup_peak_mib_max": 117.5,
-      "seconds_median": 2.782,
-      "cpu_seconds_median": 0.382,
+      "peak_mib_max": 130.5,
+      "peak_after_import_mib_max": 36.1,
+      "peak_at_start_mib_max": 11.4,
+      "cgroup_peak_mib_max": 118.3,
+      "seconds_median": 2.688,
+      "cpu_seconds_median": 0.369,
       "requests": 7,
+      "largest_piece_events": 14096,
+      "objects": 4,
+      "events": 53806,
+      "bytes": 38059882,
+      "largest_object": 9960073
+    },
+    "over_limit_warm_3_calls": {
+      "peak_mib_max": 137.8,
+      "peak_after_import_mib_max": 36.1,
+      "peak_at_start_mib_max": 11.4,
+      "seconds_median": 0.645,
+      "cpu_seconds_median": 0.284,
+      "requests": 7,
+      "largest_piece_events": 14096,
       "objects": 4,
       "events": 53806,
       "bytes": 38059882,
@@ -71,25 +89,28 @@
       {
         "event": null,
         "capped": false,
+        "calls": 1,
         "peak_at_start_mib": 11.3,
-        "import_seconds": 0.214,
-        "peak_after_import_mib": 32.5,
+        "import_seconds": 0.206,
+        "peak_after_import_mib": 35.9,
         "requests": []
       },
       {
         "event": null,
         "capped": false,
-        "peak_at_start_mib": 11.2,
-        "import_seconds": 0.212,
-        "peak_after_import_mib": 32.3,
+        "calls": 1,
+        "peak_at_start_mib": 11.3,
+        "import_seconds": 0.205,
+        "peak_after_import_mib": 36.0,
         "requests": []
       },
       {
         "event": null,
         "capped": false,
+        "calls": 1,
         "peak_at_start_mib": 11.3,
-        "import_seconds": 0.201,
-        "peak_after_import_mib": 32.6,
+        "import_seconds": 0.202,
+        "peak_after_import_mib": 36.0,
         "requests": []
       }
     ],
@@ -102,48 +123,24 @@
           "days": 7
         },
         "capped": false,
-        "peak_at_start_mib": 11.2,
-        "import_seconds": 0.205,
-        "peak_after_import_mib": 32.4,
-        "seconds": 0.06,
-        "cpu_seconds": 0.055,
-        "objects": 1,
-        "events": 256,
-        "bytes": 181101,
-        "largest_object": 181101,
-        "peak_mib": 49.8,
-        "requests": [
-          {
-            "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:09",
-            "status": 200,
-            "events": 256,
-            "bytes": 181101
-          }
-        ]
-      },
-      {
-        "event": {
-          "sources": [
-            "usgs"
-          ],
-          "days": 7
-        },
-        "capped": false,
+        "calls": 1,
         "peak_at_start_mib": 11.3,
-        "import_seconds": 0.206,
-        "peak_after_import_mib": 32.6,
-        "seconds": 0.054,
-        "cpu_seconds": 0.049,
+        "import_seconds": 0.208,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          51.4
+        ],
+        "seconds": 0.058,
+        "cpu_seconds": 0.052,
         "objects": 1,
         "events": 256,
         "bytes": 181101,
         "largest_object": 181101,
-        "peak_mib": 50.1,
+        "peak_mib": 51.4,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:16",
+            "end": "2026-12-13T19:40:42",
             "status": 200,
             "events": 256,
             "bytes": 181101
@@ -158,20 +155,56 @@
           "days": 7
         },
         "capped": false,
-        "peak_at_start_mib": 11.2,
-        "import_seconds": 0.203,
-        "peak_after_import_mib": 32.4,
+        "calls": 1,
+        "peak_at_start_mib": 11.3,
+        "import_seconds": 0.201,
+        "peak_after_import_mib": 35.9,
+        "peaks_mib": [
+          51.2
+        ],
         "seconds": 0.053,
-        "cpu_seconds": 0.048,
+        "cpu_seconds": 0.047,
         "objects": 1,
         "events": 256,
         "bytes": 181101,
         "largest_object": 181101,
-        "peak_mib": 49.9,
+        "peak_mib": 51.2,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:22",
+            "end": "2026-12-13T19:40:50",
+            "status": 200,
+            "events": 256,
+            "bytes": 181101
+          }
+        ]
+      },
+      {
+        "event": {
+          "sources": [
+            "usgs"
+          ],
+          "days": 7
+        },
+        "capped": false,
+        "calls": 1,
+        "peak_at_start_mib": 11.4,
+        "import_seconds": 0.206,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          51.4
+        ],
+        "seconds": 0.051,
+        "cpu_seconds": 0.046,
+        "objects": 1,
+        "events": 256,
+        "bytes": 181101,
+        "largest_object": 181101,
+        "peak_mib": 51.4,
+        "requests": [
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:59",
             "status": 200,
             "events": 256,
             "bytes": 181101
@@ -188,62 +221,140 @@
           "days": 4364
         },
         "capped": false,
+        "calls": 1,
+        "peak_at_start_mib": 11.4,
+        "import_seconds": 0.208,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          130.4
+        ],
+        "seconds": 0.76,
+        "cpu_seconds": 0.366,
+        "objects": 4,
+        "events": 53806,
+        "bytes": 38059882,
+        "largest_object": 9960073,
+        "peak_mib": 130.4,
+        "requests": [
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:42",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:21",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:10",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:10",
+            "end": "2020-12-22T09:50:21",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:21",
+            "end": "2026-12-13T19:40:42",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:21",
+            "end": "2023-12-18T14:45:31",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:31",
+            "end": "2026-12-13T19:40:42",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          }
+        ]
+      },
+      {
+        "event": {
+          "sources": [
+            "usgs"
+          ],
+          "days": 4364
+        },
+        "capped": false,
+        "calls": 1,
         "peak_at_start_mib": 11.3,
         "import_seconds": 0.204,
-        "peak_after_import_mib": 32.3,
-        "seconds": 0.772,
-        "cpu_seconds": 0.375,
+        "peak_after_import_mib": 35.9,
+        "peaks_mib": [
+          130.3
+        ],
+        "seconds": 0.709,
+        "cpu_seconds": 0.35,
         "objects": 4,
         "events": 53806,
         "bytes": 38059882,
         "largest_object": 9960073,
-        "peak_mib": 128.6,
+        "peak_mib": 130.3,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:09",
+            "end": "2026-12-13T19:40:51",
             "status": 400,
             "events": 53806,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2020-12-22T09:45:34",
+            "end": "2020-12-22T09:50:25",
             "status": 400,
             "events": 25936,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2017-12-27T04:52:47",
+            "end": "2017-12-27T04:55:12",
             "status": 200,
             "events": 12302,
             "bytes": 8727045
           },
           {
-            "start": "2017-12-27T04:52:47",
-            "end": "2020-12-22T09:45:34",
+            "start": "2017-12-27T04:55:12",
+            "end": "2020-12-22T09:50:25",
             "status": 200,
             "events": 13634,
             "bytes": 9649809
           },
           {
-            "start": "2020-12-22T09:45:34",
-            "end": "2026-12-13T19:31:09",
+            "start": "2020-12-22T09:50:25",
+            "end": "2026-12-13T19:40:51",
             "status": 400,
             "events": 27870,
             "bytes": 550
           },
           {
-            "start": "2020-12-22T09:45:34",
-            "end": "2023-12-18T14:38:21",
+            "start": "2020-12-22T09:50:25",
+            "end": "2023-12-18T14:45:38",
             "status": 200,
             "events": 13774,
             "bytes": 9722955
           },
           {
-            "start": "2023-12-18T14:38:21",
-            "end": "2026-12-13T19:31:09",
+            "start": "2023-12-18T14:45:38",
+            "end": "2026-12-13T19:40:51",
             "status": 200,
             "events": 14096,
             "bytes": 9960073
@@ -258,132 +369,66 @@
           "days": 4364
         },
         "capped": false,
-        "peak_at_start_mib": 11.2,
-        "import_seconds": 0.201,
-        "peak_after_import_mib": 32.2,
-        "seconds": 0.703,
-        "cpu_seconds": 0.344,
-        "objects": 4,
-        "events": 53806,
-        "bytes": 38059882,
-        "largest_object": 9960073,
-        "peak_mib": 128.6,
-        "requests": [
-          {
-            "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:16",
-            "status": 400,
-            "events": 53806,
-            "bytes": 550
-          },
-          {
-            "start": "2015-01-01T00:00:00",
-            "end": "2020-12-22T09:45:38",
-            "status": 400,
-            "events": 25936,
-            "bytes": 550
-          },
-          {
-            "start": "2015-01-01T00:00:00",
-            "end": "2017-12-27T04:52:49",
-            "status": 200,
-            "events": 12302,
-            "bytes": 8727045
-          },
-          {
-            "start": "2017-12-27T04:52:49",
-            "end": "2020-12-22T09:45:38",
-            "status": 200,
-            "events": 13634,
-            "bytes": 9649809
-          },
-          {
-            "start": "2020-12-22T09:45:38",
-            "end": "2026-12-13T19:31:16",
-            "status": 400,
-            "events": 27870,
-            "bytes": 550
-          },
-          {
-            "start": "2020-12-22T09:45:38",
-            "end": "2023-12-18T14:38:27",
-            "status": 200,
-            "events": 13774,
-            "bytes": 9722955
-          },
-          {
-            "start": "2023-12-18T14:38:27",
-            "end": "2026-12-13T19:31:16",
-            "status": 200,
-            "events": 14096,
-            "bytes": 9960073
-          }
-        ]
-      },
-      {
-        "event": {
-          "sources": [
-            "usgs"
-          ],
-          "days": 4364
-        },
-        "capped": false,
-        "peak_at_start_mib": 11.3,
+        "calls": 1,
+        "peak_at_start_mib": 11.4,
         "import_seconds": 0.203,
-        "peak_after_import_mib": 32.5,
-        "seconds": 0.691,
-        "cpu_seconds": 0.338,
+        "peak_after_import_mib": 36.1,
+        "peaks_mib": [
+          130.5
+        ],
+        "seconds": 0.701,
+        "cpu_seconds": 0.339,
         "objects": 4,
         "events": 53806,
         "bytes": 38059882,
         "largest_object": 9960073,
-        "peak_mib": 128.8,
+        "peak_mib": 130.5,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:22",
+            "end": "2026-12-13T19:40:59",
             "status": 400,
             "events": 53806,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2020-12-22T09:45:41",
+            "end": "2020-12-22T09:50:29",
             "status": 400,
             "events": 25936,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2017-12-27T04:52:50",
+            "end": "2017-12-27T04:55:14",
             "status": 200,
             "events": 12302,
             "bytes": 8727045
           },
           {
-            "start": "2017-12-27T04:52:50",
-            "end": "2020-12-22T09:45:41",
+            "start": "2017-12-27T04:55:14",
+            "end": "2020-12-22T09:50:29",
             "status": 200,
             "events": 13634,
             "bytes": 9649809
           },
           {
-            "start": "2020-12-22T09:45:41",
-            "end": "2026-12-13T19:31:22",
+            "start": "2020-12-22T09:50:29",
+            "end": "2026-12-13T19:40:59",
             "status": 400,
             "events": 27870,
             "bytes": 550
           },
           {
-            "start": "2020-12-22T09:45:41",
-            "end": "2023-12-18T14:38:31",
+            "start": "2020-12-22T09:50:29",
+            "end": "2023-12-18T14:45:44",
             "status": 200,
             "events": 13774,
             "bytes": 9722955
           },
           {
-            "start": "2023-12-18T14:38:31",
-            "end": "2026-12-13T19:31:22",
+            "start": "2023-12-18T14:45:44",
+            "end": "2026-12-13T19:40:59",
             "status": 200,
             "events": 14096,
             "bytes": 9960073
@@ -400,21 +445,25 @@
           "days": 7
         },
         "capped": true,
-        "peak_at_start_mib": 11.3,
-        "import_seconds": 0.671,
-        "peak_after_import_mib": 32.4,
-        "seconds": 0.39,
+        "calls": 1,
+        "peak_at_start_mib": 11.4,
+        "import_seconds": 0.7,
+        "peak_after_import_mib": 36.2,
+        "peaks_mib": [
+          51.4
+        ],
+        "seconds": 0.311,
         "cpu_seconds": 0.051,
         "objects": 1,
         "events": 256,
         "bytes": 181101,
         "largest_object": 181101,
-        "peak_mib": 50.0,
-        "cgroup_peak_mib": 37.7,
+        "peak_mib": 51.4,
+        "cgroup_peak_mib": 38.5,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:11",
+            "end": "2026-12-13T19:40:44",
             "status": 200,
             "events": 256,
             "bytes": 181101
@@ -429,21 +478,25 @@
           "days": 7
         },
         "capped": true,
+        "calls": 1,
         "peak_at_start_mib": 11.3,
-        "import_seconds": 0.658,
-        "peak_after_import_mib": 32.6,
-        "seconds": 0.392,
-        "cpu_seconds": 0.053,
+        "import_seconds": 0.619,
+        "peak_after_import_mib": 35.9,
+        "peaks_mib": [
+          51.2
+        ],
+        "seconds": 0.391,
+        "cpu_seconds": 0.052,
         "objects": 1,
         "events": 256,
         "bytes": 181101,
         "largest_object": 181101,
-        "peak_mib": 50.0,
-        "cgroup_peak_mib": 37.9,
+        "peak_mib": 51.2,
+        "cgroup_peak_mib": 38.5,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:17",
+            "end": "2026-12-13T19:40:52",
             "status": 200,
             "events": 256,
             "bytes": 181101
@@ -458,21 +511,25 @@
           "days": 7
         },
         "capped": true,
+        "calls": 1,
         "peak_at_start_mib": 11.3,
-        "import_seconds": 0.698,
-        "peak_after_import_mib": 32.5,
-        "seconds": 0.31,
-        "cpu_seconds": 0.05,
+        "import_seconds": 0.666,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          51.3
+        ],
+        "seconds": 0.391,
+        "cpu_seconds": 0.052,
         "objects": 1,
         "events": 256,
         "bytes": 181101,
         "largest_object": 181101,
-        "peak_mib": 50.0,
-        "cgroup_peak_mib": 37.9,
+        "peak_mib": 51.3,
+        "cgroup_peak_mib": 38.5,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:24",
+            "end": "2026-12-13T19:41:01",
             "status": 200,
             "events": 256,
             "bytes": 181101
@@ -489,134 +546,67 @@
           "days": 4364
         },
         "capped": true,
-        "peak_at_start_mib": 11.2,
-        "import_seconds": 0.667,
-        "peak_after_import_mib": 32.4,
-        "seconds": 2.887,
-        "cpu_seconds": 0.409,
-        "objects": 4,
-        "events": 53806,
-        "bytes": 38059882,
-        "largest_object": 9960073,
-        "peak_mib": 128.8,
-        "cgroup_peak_mib": 117.3,
-        "requests": [
-          {
-            "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:12",
-            "status": 400,
-            "events": 53806,
-            "bytes": 550
-          },
-          {
-            "start": "2015-01-01T00:00:00",
-            "end": "2020-12-22T09:45:36",
-            "status": 400,
-            "events": 25936,
-            "bytes": 550
-          },
-          {
-            "start": "2015-01-01T00:00:00",
-            "end": "2017-12-27T04:52:48",
-            "status": 200,
-            "events": 12302,
-            "bytes": 8727045
-          },
-          {
-            "start": "2017-12-27T04:52:48",
-            "end": "2020-12-22T09:45:36",
-            "status": 200,
-            "events": 13634,
-            "bytes": 9649809
-          },
-          {
-            "start": "2020-12-22T09:45:36",
-            "end": "2026-12-13T19:31:12",
-            "status": 400,
-            "events": 27870,
-            "bytes": 550
-          },
-          {
-            "start": "2020-12-22T09:45:36",
-            "end": "2023-12-18T14:38:24",
-            "status": 200,
-            "events": 13774,
-            "bytes": 9722955
-          },
-          {
-            "start": "2023-12-18T14:38:24",
-            "end": "2026-12-13T19:31:12",
-            "status": 200,
-            "events": 14096,
-            "bytes": 9960073
-          }
-        ]
-      },
-      {
-        "event": {
-          "sources": [
-            "usgs"
-          ],
-          "days": 4364
-        },
-        "capped": true,
+        "calls": 1,
         "peak_at_start_mib": 11.3,
-        "import_seconds": 0.696,
-        "peak_after_import_mib": 32.6,
-        "seconds": 2.61,
-        "cpu_seconds": 0.374,
+        "import_seconds": 0.697,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          130.4
+        ],
+        "seconds": 2.591,
+        "cpu_seconds": 0.369,
         "objects": 4,
         "events": 53806,
         "bytes": 38059882,
         "largest_object": 9960073,
-        "peak_mib": 128.9,
-        "cgroup_peak_mib": 117.5,
+        "peak_mib": 130.4,
+        "cgroup_peak_mib": 118.1,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:19",
+            "end": "2026-12-13T19:40:45",
             "status": 400,
             "events": 53806,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2020-12-22T09:45:39",
+            "end": "2020-12-22T09:50:22",
             "status": 400,
             "events": 25936,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2017-12-27T04:52:49",
+            "end": "2017-12-27T04:55:11",
             "status": 200,
             "events": 12302,
             "bytes": 8727045
           },
           {
-            "start": "2017-12-27T04:52:49",
-            "end": "2020-12-22T09:45:39",
+            "start": "2017-12-27T04:55:11",
+            "end": "2020-12-22T09:50:22",
             "status": 200,
             "events": 13634,
             "bytes": 9649809
           },
           {
-            "start": "2020-12-22T09:45:39",
-            "end": "2026-12-13T19:31:19",
+            "start": "2020-12-22T09:50:22",
+            "end": "2026-12-13T19:40:45",
             "status": 400,
             "events": 27870,
             "bytes": 550
           },
           {
-            "start": "2020-12-22T09:45:39",
-            "end": "2023-12-18T14:38:29",
+            "start": "2020-12-22T09:50:22",
+            "end": "2023-12-18T14:45:33",
             "status": 200,
             "events": 13774,
             "bytes": 9722955
           },
           {
-            "start": "2023-12-18T14:38:29",
-            "end": "2026-12-13T19:31:19",
+            "start": "2023-12-18T14:45:33",
+            "end": "2026-12-13T19:40:45",
             "status": 200,
             "events": 14096,
             "bytes": 9960073
@@ -631,63 +621,666 @@
           "days": 4364
         },
         "capped": true,
-        "peak_at_start_mib": 11.2,
-        "import_seconds": 0.645,
-        "peak_after_import_mib": 32.3,
-        "seconds": 2.782,
-        "cpu_seconds": 0.382,
+        "calls": 1,
+        "peak_at_start_mib": 11.4,
+        "import_seconds": 0.688,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          130.3
+        ],
+        "seconds": 2.688,
+        "cpu_seconds": 0.369,
         "objects": 4,
         "events": 53806,
         "bytes": 38059882,
         "largest_object": 9960073,
-        "peak_mib": 128.6,
-        "cgroup_peak_mib": 117.5,
+        "peak_mib": 130.3,
+        "cgroup_peak_mib": 118.3,
         "requests": [
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2026-12-13T19:31:25",
+            "end": "2026-12-13T19:40:53",
             "status": 400,
             "events": 53806,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2020-12-22T09:45:42",
+            "end": "2020-12-22T09:50:26",
             "status": 400,
             "events": 25936,
             "bytes": 550
           },
           {
             "start": "2015-01-01T00:00:00",
-            "end": "2017-12-27T04:52:51",
+            "end": "2017-12-27T04:55:13",
             "status": 200,
             "events": 12302,
             "bytes": 8727045
           },
           {
-            "start": "2017-12-27T04:52:51",
-            "end": "2020-12-22T09:45:42",
+            "start": "2017-12-27T04:55:13",
+            "end": "2020-12-22T09:50:26",
             "status": 200,
             "events": 13634,
             "bytes": 9649809
           },
           {
-            "start": "2020-12-22T09:45:42",
-            "end": "2026-12-13T19:31:25",
+            "start": "2020-12-22T09:50:26",
+            "end": "2026-12-13T19:40:53",
             "status": 400,
             "events": 27870,
             "bytes": 550
           },
           {
-            "start": "2020-12-22T09:45:42",
-            "end": "2023-12-18T14:38:33",
+            "start": "2020-12-22T09:50:26",
+            "end": "2023-12-18T14:45:39",
             "status": 200,
             "events": 13774,
             "bytes": 9722955
           },
           {
-            "start": "2023-12-18T14:38:33",
-            "end": "2026-12-13T19:31:25",
+            "start": "2023-12-18T14:45:39",
+            "end": "2026-12-13T19:40:53",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          }
+        ]
+      },
+      {
+        "event": {
+          "sources": [
+            "usgs"
+          ],
+          "days": 4364
+        },
+        "capped": true,
+        "calls": 1,
+        "peak_at_start_mib": 11.3,
+        "import_seconds": 0.678,
+        "peak_after_import_mib": 36.1,
+        "peaks_mib": [
+          130.5
+        ],
+        "seconds": 2.69,
+        "cpu_seconds": 0.377,
+        "objects": 4,
+        "events": 53806,
+        "bytes": 38059882,
+        "largest_object": 9960073,
+        "peak_mib": 130.5,
+        "cgroup_peak_mib": 118.0,
+        "requests": [
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:41:02",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:31",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:15",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:15",
+            "end": "2020-12-22T09:50:31",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:31",
+            "end": "2026-12-13T19:41:02",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:31",
+            "end": "2023-12-18T14:45:46",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:46",
+            "end": "2026-12-13T19:41:02",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          }
+        ]
+      }
+    ],
+    "over_limit_warm_3_calls": [
+      {
+        "event": {
+          "sources": [
+            "usgs"
+          ],
+          "days": 4364
+        },
+        "capped": false,
+        "calls": 3,
+        "peak_at_start_mib": 11.3,
+        "import_seconds": 0.207,
+        "peak_after_import_mib": 36.1,
+        "peaks_mib": [
+          130.5,
+          137.6,
+          137.8
+        ],
+        "seconds": 0.645,
+        "cpu_seconds": 0.29,
+        "objects": 4,
+        "events": 53806,
+        "bytes": 38059882,
+        "largest_object": 9960073,
+        "peak_mib": 137.8,
+        "requests": [
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:48",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:24",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:12",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:12",
+            "end": "2020-12-22T09:50:24",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:24",
+            "end": "2026-12-13T19:40:48",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:24",
+            "end": "2023-12-18T14:45:36",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:36",
+            "end": "2026-12-13T19:40:48",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:49",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:24",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:12",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:12",
+            "end": "2020-12-22T09:50:24",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:24",
+            "end": "2026-12-13T19:40:49",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:24",
+            "end": "2023-12-18T14:45:36",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:36",
+            "end": "2026-12-13T19:40:49",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:49",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:24",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:12",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:12",
+            "end": "2020-12-22T09:50:24",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:24",
+            "end": "2026-12-13T19:40:49",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:24",
+            "end": "2023-12-18T14:45:36",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:36",
+            "end": "2026-12-13T19:40:49",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          }
+        ]
+      },
+      {
+        "event": {
+          "sources": [
+            "usgs"
+          ],
+          "days": 4364
+        },
+        "capped": false,
+        "calls": 3,
+        "peak_at_start_mib": 11.4,
+        "import_seconds": 0.205,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          130.2,
+          137.5,
+          137.6
+        ],
+        "seconds": 0.631,
+        "cpu_seconds": 0.28,
+        "objects": 4,
+        "events": 53806,
+        "bytes": 38059882,
+        "largest_object": 9960073,
+        "peak_mib": 137.6,
+        "requests": [
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:57",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:28",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:14",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:14",
+            "end": "2020-12-22T09:50:28",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:28",
+            "end": "2026-12-13T19:40:57",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:28",
+            "end": "2023-12-18T14:45:42",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:42",
+            "end": "2026-12-13T19:40:57",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:57",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:28",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:14",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:14",
+            "end": "2020-12-22T09:50:28",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:28",
+            "end": "2026-12-13T19:40:57",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:28",
+            "end": "2023-12-18T14:45:42",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:42",
+            "end": "2026-12-13T19:40:57",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:40:58",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:29",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:14",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:14",
+            "end": "2020-12-22T09:50:29",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:29",
+            "end": "2026-12-13T19:40:58",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:29",
+            "end": "2023-12-18T14:45:43",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:43",
+            "end": "2026-12-13T19:40:58",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          }
+        ]
+      },
+      {
+        "event": {
+          "sources": [
+            "usgs"
+          ],
+          "days": 4364
+        },
+        "capped": false,
+        "calls": 3,
+        "peak_at_start_mib": 11.3,
+        "import_seconds": 0.205,
+        "peak_after_import_mib": 36.0,
+        "peaks_mib": [
+          130.3,
+          137.4,
+          137.7
+        ],
+        "seconds": 0.645,
+        "cpu_seconds": 0.284,
+        "objects": 4,
+        "events": 53806,
+        "bytes": 38059882,
+        "largest_object": 9960073,
+        "peak_mib": 137.7,
+        "requests": [
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:41:05",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:32",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:16",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:16",
+            "end": "2020-12-22T09:50:32",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:32",
+            "end": "2026-12-13T19:41:05",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:32",
+            "end": "2023-12-18T14:45:48",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:48",
+            "end": "2026-12-13T19:41:05",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:41:06",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:33",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:16",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:16",
+            "end": "2020-12-22T09:50:33",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:33",
+            "end": "2026-12-13T19:41:06",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:33",
+            "end": "2023-12-18T14:45:49",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:49",
+            "end": "2026-12-13T19:41:06",
+            "status": 200,
+            "events": 14096,
+            "bytes": 9960073
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2026-12-13T19:41:07",
+            "status": 400,
+            "events": 53806,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2020-12-22T09:50:33",
+            "status": 400,
+            "events": 25936,
+            "bytes": 550
+          },
+          {
+            "start": "2015-01-01T00:00:00",
+            "end": "2017-12-27T04:55:16",
+            "status": 200,
+            "events": 12302,
+            "bytes": 8727045
+          },
+          {
+            "start": "2017-12-27T04:55:16",
+            "end": "2020-12-22T09:50:33",
+            "status": 200,
+            "events": 13634,
+            "bytes": 9649809
+          },
+          {
+            "start": "2020-12-22T09:50:33",
+            "end": "2026-12-13T19:41:07",
+            "status": 400,
+            "events": 27870,
+            "bytes": 550
+          },
+          {
+            "start": "2020-12-22T09:50:33",
+            "end": "2023-12-18T14:45:50",
+            "status": 200,
+            "events": 13774,
+            "bytes": 9722955
+          },
+          {
+            "start": "2023-12-18T14:45:50",
+            "end": "2026-12-13T19:41:07",
             "status": 200,
             "events": 14096,
             "bytes": 9960073

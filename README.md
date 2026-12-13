@@ -98,22 +98,29 @@ project.
   object, `updated_<after>_<start>_<end>.json`, stored once all have arrived. A normal day
   is unchanged: replaying the lake's four USGS objects of 12 and 13 December through the old
   and the new code gave the same single request, the same key and the same bytes.
-- **The split fits the Lambda's 256 MB: 111.0 MiB at the peak, 43% (measured offline,
-  2026-12-14).** The whole catalogue changed at once (the lake's newest copy of each of its
-  26,903 events) was served by a local stand-in for USGS (the query's window and
-  `updatedafter`, gzip, the 400 past 20,000) and for S3; the handler made one refused
-  request and two of 9.2 and 9.8 MB, and its process peaked at 111.0 MiB (a normal day:
-  49.7 MiB, against S11's 51.3 in AWS's image; Python and the imports alone: 32.4). Twice
-  the catalogue (53,806 events, 4 pieces) peaked at 128.8 MiB, 50%: every piece is held until
-  all have arrived (about 18 MiB more per extra 19 MB of GeoJSON), but only one is parsed at
-  a time, and a piece is at most 20,000 events. At that rate 60% of 256 MB is about 3.4 times
-  today's catalogue changed at once (the box gains about 2,250 events a year). In a systemd
-  scope capped at 256 MB with no swap and 256 MB's CPU share (`CPUQuota=14.47%`, S11's
-  emulation), it never died and took 1.7 s (median of 3; 2.8 s at twice the size); the
-  network isn't in that (the backfill fetched about the same 19 MB in 143 requests in 139 s; the
-  timeout is 300 s). Measured in WSL (Linux, Python 3.12 and boto3 1.43.127 as in Lambda's
-  image), not on Lambda: the runtime's own bootstrap process isn't counted
+- **The split fits the Lambda's 256 MB: 112.4 MiB at the peak today, 44% (measured offline
+  on 2026-12-13 UTC, not on Lambda).** A local stand-in for USGS (the query's window and
+  `updatedafter`, gzip, the 400 past 20,000) and for S3 served the whole catalogue changed at
+  once: the lake's newest copy of each of its 26,903 events. The handler made one refused
+  request and two of 9.2 and 9.8 MB, and its process peaked at 112.4 MiB; called three times
+  in one process, as a warm Lambda is reused, at 117.5 MiB (46%). For scale: Python alone is
+  11.3 MiB, with the imports and the two TLS contexts HTTPS would load 36.1, and a normal day
+  51.1 (S11 measured 51.3 in AWS's image, over HTTPS, after a BMKG fetch in the same process).
+  Every piece is held until all have arrived (each MB held costs about 1 MiB: twice the
+  catalogue, 53,806 events in 4 pieces, peaked at 130.5 MiB), and the piece being checked is
+  parsed whole, which costs most when a piece is close to 20,000 events: 1.43 times the
+  catalogue (38,473 events) cut into 18,558 and 19,915 peaked at 150.1 MiB (59%; 151.4
+  warm). So where the cut falls matters as much as the size: today's catalogue cut that badly
+  would peak at about 142 MiB (56%), 60% is reached at about 1.6 times today's catalogue
+  changed at once and 256 MB at about 7 times (straight lines through the three sizes, not
+  measured; the box gains about 2,250 events a year). In a systemd scope with 256 MB's CPU
+  share (`CPUQuota=14.47%`, S11's emulation) and a 256 MiB cap without swap, the call took
+  1.8 s (median of 3; 2.3 s at 1.43 times, 2.7 s at twice); the network isn't in that (the
+  backfill fetched about the same 19 MB in 143 requests in 139 s; the timeout is 300 s).
+  Measured in WSL (Linux, Python 3.12.16 from uv, boto3 1.43.127); Lambda's runtime adds its
+  own bootstrap code to the process, not counted here
   ([`usgs-split-s12p.json`](docs/results/usgs-split-s12p.json),
+  [`-x1.43`](docs/results/usgs-split-s12p-x1.43.json),
   [`-x2`](docs/results/usgs-split-s12p-x2.json)).
 - **No event appears in two windows.** USGS treats both ends of a time range as inclusive, so an
   event exactly on a month boundary could be fetched twice. 26,763 events, 26,763 unique ids. The
@@ -425,7 +432,7 @@ dashboard joined the stack on 2026-12-12, so without its container):
   128 MB would bill fewer GB-seconds
   (0.76 against 1.09 for the slowest cold start, about $0.004 a month less); for an hourly
   poll either is fine, so the Lambda uses the faster 256 MB. A fetch past USGS's
-  20,000-event limit peaks higher, at 111.0 MiB offline ([bronze](#bronze)).
+  20,000-event limit peaks higher, at 112.4 MiB offline ([bronze](#bronze)).
 - **Checks:** `terraform fmt`, `terraform validate`, `tflint` with the AWS ruleset on the
   root and every module (no findings), and 7 `terraform test` runs against a mocked AWS
   provider, which check what the modules build: public access blocked and plain HTTP denied
@@ -836,8 +843,9 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   run asks again from the whole window (a storage write failing part-way can leave some
   pieces; a re-run of a day that splits differently leaves both sets; silver keeps one of
   each event either way). Every piece is held in memory until all have arrived: offline,
-  the whole catalogue changed at once peaked at 111.0 MiB of the Lambda's 256 MB, twice it
-  at 128.8 MiB ([above](#bronze); not run on Lambda itself); changes to events before 2015
+  the whole catalogue changed at once peaked at 112.4 MiB of the Lambda's 256 MB, and 60%
+  of it is reached at about 1.6 times today's catalogue if the cuts fall badly
+  ([above](#bronze); not run on Lambda itself); changes to events before 2015
   are left out, as the backfill leaves them.
 - **An event USGS deletes leaves silver; it isn't flagged.** The deleted version has the
   newest `updated`, so it wins like any revision, and silver then drops the event, before the
@@ -1346,7 +1354,8 @@ AI agents. The results that most need a person:
 - **Done, 2026-12-14:** a query over USGS's 20,000-event limit is split by origin time.
   Only tested on recorded answers, since no week here has come near the limit; the CLI's
   event total counts an event that sits exactly on a cut twice (silver keeps one). Its
-  memory, measured offline at full scale on 2026-12-14, fits the 256 MB Lambda (43%).
+  memory, measured offline at full scale on 2026-12-13 UTC, fits the 256 MB Lambda (44%;
+  about 56% if the cuts fall badly).
 
 ## Data and credits
 
