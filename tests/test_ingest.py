@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+import io
 import itertools
 from datetime import UTC, datetime, timedelta, timezone
+from email.message import Message
+from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
+from urllib.response import addinfourl
 
 import pytest
 
 from conftest import PALU_EVENTS, fixture
+from quake_lake.fetch import FetchError, fetch
 from quake_lake.ingest import (
     BMKG_FEEDS,
     HISTORY_START,
+    OVER_LIMIT,
     IngestError,
     Written,
     ingest_bmkg,
@@ -84,13 +90,15 @@ def test_a_query_by_update_time_is_named_by_it(tmp_path):
         "2026-11-13T18:04:32",
         "true",
     )
+    urls: list[str] = []
     (w,) = ingest_usgs(
         LocalStorage(tmp_path),
         [(HISTORY_START, NOW)],
         now=NOW,
         updated_after=NOW - timedelta(days=7),
-        fetch=lambda u: fixture("usgs-empty.json"),
+        fetch=lambda u: urls.append(u) or fixture("usgs-empty.json"),
     )
+    assert urls == [url]  # a normal day: one request, as before S12o
     assert (
         w.key == "source=usgs/ingest_date=2026-11-20/updated_20261113T180432Z_20261120T180432Z.json"
     )
@@ -139,6 +147,93 @@ def test_ingest_usgs_refuses_what_is_not_a_feature_collection(tmp_path, body):
     with pytest.raises(IngestError, match="USGS answer"):
         ingest_usgs(storage, [(utc(2018, 9, 28), utc(2018, 9, 29))], now=NOW, fetch=lambda u: body)
     assert storage.list() == []
+
+
+class Usgs:
+    """Stands in for urlopen: USGS's recorded HTTP 400 for a window longer than ``limit``
+    (the real catalogue over 20,000 events), else an empty collection; records each query."""
+
+    def __init__(self, limit: timedelta) -> None:
+        self.limit = limit
+        self.queries: list[dict[str, str]] = []
+
+    def __call__(self, request, timeout=None):
+        q = {k: v[0] for k, v in parse_qs(urlsplit(request.full_url).query).items()}
+        self.queries.append(q)
+        span = datetime.fromisoformat(q["endtime"]) - datetime.fromisoformat(q["starttime"])
+        if span > self.limit:
+            body = io.BytesIO(fixture("usgs-over-limit-400.txt"))
+            raise HTTPError(request.full_url, 400, "Bad Request", Message(), body)
+        return addinfourl(io.BytesIO(fixture("usgs-empty.json")), Message(), "", 200)
+
+
+def test_the_recorded_over_limit_answer_is_the_one_split_on(monkeypatch):
+    monkeypatch.setattr("quake_lake.fetch.urlopen", Usgs(timedelta(0)))
+    with pytest.raises(FetchError, match="HTTP 400") as e:
+        fetch(usgs_url(HISTORY_START, NOW, NOW - timedelta(days=7)))
+    assert OVER_LIMIT in str(e.value)  # within the 300 characters fetch keeps
+
+
+def test_a_query_by_update_time_over_the_limit_is_fetched_in_halves(tmp_path, monkeypatch):
+    usgs = Usgs(timedelta(days=2000))  # 2015-01-01 to NOW is 4,341 days: split twice
+    monkeypatch.setattr("quake_lake.fetch.urlopen", usgs)
+    storage = LocalStorage(tmp_path)
+    after = NOW - timedelta(days=7)
+
+    written = ingest_usgs(storage, [(HISTORY_START, NOW)], now=NOW, updated_after=after)
+
+    ranges = [(q["starttime"], q["endtime"]) for q in usgs.queries]
+    assert ranges == [
+        ("2015-01-01T00:00:00", "2026-11-20T18:04:32"),  # 400: halved
+        ("2015-01-01T00:00:00", "2020-12-10T21:02:16"),  # 400: halved
+        ("2015-01-01T00:00:00", "2017-12-21T10:31:08"),
+        ("2017-12-21T10:31:08", "2020-12-10T21:02:16"),
+        ("2020-12-10T21:02:16", "2026-11-20T18:04:32"),  # 400: halved
+        ("2020-12-10T21:02:16", "2023-12-01T07:33:24"),
+        ("2023-12-01T07:33:24", "2026-11-20T18:04:32"),
+    ]
+    # Every piece keeps the update-time filter and the deleted events.
+    assert {(q["updatedafter"], q["includedeleted"]) for q in usgs.queries} == {
+        ("2026-11-13T18:04:32", "true")
+    }
+    day = "source=usgs/ingest_date=2026-11-20/updated_20261113T180432Z"
+    assert [w.key for w in written] == [
+        f"{day}_20150101T000000Z_20171221T103108Z.json",
+        f"{day}_20171221T103108Z_20201210T210216Z.json",
+        f"{day}_20201210T210216Z_20231201T073324Z.json",
+        f"{day}_20231201T073324Z_20261120T180432Z.json",
+    ]
+    assert sorted(storage.list()) == sorted(w.key for w in written)
+
+
+def test_a_backfill_window_over_the_limit_is_named_by_each_half(tmp_path, monkeypatch):
+    monkeypatch.setattr("quake_lake.fetch.urlopen", Usgs(timedelta(days=20)))
+    written = ingest_usgs(LocalStorage(tmp_path), [(utc(2026, 8, 1), utc(2026, 9, 1))], now=NOW)
+    assert [w.key.rsplit("/", 1)[1] for w in written] == [
+        "20260801T000000Z_20260816T120000Z.json",
+        "20260816T120000Z_20260901T000000Z.json",
+    ]
+
+
+def test_a_window_too_short_to_split_fails_with_the_usgs_answer(tmp_path, monkeypatch):
+    usgs = Usgs(timedelta(0))  # over the limit in any range: halving stops at 2 seconds
+    monkeypatch.setattr("quake_lake.fetch.urlopen", usgs)
+    storage = LocalStorage(tmp_path)
+    with pytest.raises(FetchError, match=OVER_LIMIT):
+        ingest_usgs(storage, [(NOW, NOW + timedelta(seconds=3))], now=NOW)
+    assert [(q["starttime"][-2:], q["endtime"][-2:]) for q in usgs.queries] == [
+        ("32", "35"),
+        ("32", "33"),  # one second: not split again
+    ]
+    assert storage.list() == []  # nothing stored unless every piece fits
+
+
+def test_other_errors_are_not_split(tmp_path):
+    def broken(url: str) -> bytes:
+        raise FetchError(f"GET {url} failed: HTTP 400: Error 400: Bad Request bad starttime")
+
+    with pytest.raises(FetchError, match="bad starttime"):
+        ingest_usgs(LocalStorage(tmp_path), [(HISTORY_START, NOW)], now=NOW, fetch=broken)
 
 
 def test_ingest_bmkg_snapshots_each_feed(tmp_path):

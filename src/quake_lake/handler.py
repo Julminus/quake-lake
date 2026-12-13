@@ -43,7 +43,7 @@ def lambda_handler(event: dict[str, Any] | None, context: object = None) -> dict
     ):
         raise ValueError(f"'sources' must list some of {list(SOURCES)} once each, got {sources!r}")
     if "usgs" in sources and now - timedelta(days=days) < HISTORY_START:
-        # The whole catalogue since 2015 is over USGS's 20,000-event limit (as the CLI refuses).
+        # The whole catalogue since 2015 is a backfill, the CLI's job (as the CLI refuses).
         raise ValueError(f"'days' must not reach before {HISTORY_START.date()}, got {days}")
 
     storage = open_storage(os.environ["BRONZE_URI"])

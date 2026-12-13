@@ -87,7 +87,7 @@ def _steps(
         if until <= HISTORY_START:
             raise ValueError(f"--until ({until.isoformat()}) must be after {HISTORY_START.date()}")
         changed = until - timedelta(days=args.days)
-        if changed < HISTORY_START:  # the whole catalogue: over USGS's 20,000-event limit
+        if changed < HISTORY_START:  # the whole catalogue: a backfill, --since's job
             raise ValueError(
                 f"--days {args.days} reaches before {HISTORY_START.date()}: use --since"
             )

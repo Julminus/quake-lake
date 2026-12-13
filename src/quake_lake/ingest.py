@@ -4,7 +4,11 @@ Layout under the bronze root (one ``ingest_date`` per run, in UTC):
 
     source=usgs/ingest_date=2026-11-20/20150101T000000Z_20150201T000000Z.json
     source=usgs/ingest_date=2026-12-12/updated_20261205T000000Z_20261212T000000Z.json
+    source=usgs/ingest_date=2026-12-12/updated_20261205T000000Z_20150101T000000Z_20201221T120000Z.json
     source=bmkg/ingest_date=2026-11-20/autogempa_20261120T180432Z.json
+
+The third is one piece of a query by update time that matched more than USGS's
+20,000 events: such a window is fetched in origin-time pieces, each named by its range.
 
 Bronze keeps exactly the bytes the source sent. A payload is only checked for
 the shape that proves it is the real feed (not an error page) and counted;
@@ -16,11 +20,11 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-from quake_lake.fetch import Fetch, fetch
+from quake_lake.fetch import Fetch, FetchError, fetch
 from quake_lake.storage import Storage
 
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
@@ -32,6 +36,11 @@ HISTORY_START = datetime(2015, 1, 1, tzinfo=UTC)
 BMKG_URL = "https://data.bmkg.go.id/DataMKG/TEWS/{feed}.json"
 # Latest event, latest 15 events of M5.0+, latest 15 felt events.
 BMKG_FEEDS = ("autogempa", "gempaterkini", "gempadirasakan")
+
+# USGS answers a query matching more than 20,000 events with HTTP 400 and this text
+# (recorded: tests/fixtures/usgs-over-limit-400.txt); it has no paging cursor worth trusting
+# while the catalogue changes, so such a window is split by origin time instead.
+OVER_LIMIT = "matching events exceeds search limit"
 
 Window = tuple[datetime, datetime]
 
@@ -92,19 +101,43 @@ def ingest_usgs(
 ) -> list[Written]:
     """One request and one bronze object per window (``updated_<updated_after>_<end>`` with
     ``updated_after``: its start is always HISTORY_START, and ``end`` is the end of the
-    origin times; changes after ``end`` are in the answer too)."""
+    origin times; changes after ``end`` are in the answer too).
+
+    A window over USGS's 20,000-event limit is halved by origin time until every piece
+    fits; each piece is then one object, named by its own range, stored once all fit."""
     written = []
-    for start, end in windows:
-        body = fetch(usgs_url(start, end, updated_after))
-        doc = _json(body, "USGS")
-        features = doc.get("features") if doc.get("type") == "FeatureCollection" else None
-        if not isinstance(features, list):
-            raise IngestError(f"USGS answer is not a GeoJSON FeatureCollection: {body[:200]!r}")
-        first = f"updated_{_stamp(updated_after)}" if updated_after else _stamp(start)
-        key = f"{_prefix('usgs', now)}/{first}_{_stamp(end)}.json"
-        storage.put(key, body)
-        written.append(Written(key, len(features), len(body)))
+    for window in windows:
+        pieces = _usgs_pieces(*window, updated_after, fetch)
+        for start, end, body in pieces:
+            doc = _json(body, "USGS")
+            features = doc.get("features") if doc.get("type") == "FeatureCollection" else None
+            if not isinstance(features, list):
+                raise IngestError(f"USGS answer is not a GeoJSON FeatureCollection: {body[:200]!r}")
+            name = f"{_stamp(start)}_{_stamp(end)}"
+            if updated_after:  # unsplit, the start is HISTORY_START and stays out of the name
+                name = f"updated_{_stamp(updated_after)}_{name if len(pieces) > 1 else _stamp(end)}"
+            key = f"{_prefix('usgs', now)}/{name}.json"
+            storage.put(key, body)
+            written.append(Written(key, len(features), len(body)))
     return written
+
+
+def _usgs_pieces(
+    start: datetime, end: datetime, updated_after: datetime | None, fetch: Fetch
+) -> list[tuple[datetime, datetime, bytes]]:
+    """``[(start, end, body)]``, or past USGS's limit the pieces of both halves, in order.
+
+    Both ends are inclusive, so an event on a cut is in two pieces; silver keeps one."""
+    try:
+        return [(start, end, fetch(usgs_url(start, end, updated_after)))]
+    except FetchError as e:
+        half = (end - start) // timedelta(seconds=2)  # whole seconds, as the query has them
+        if OVER_LIMIT not in str(e) or half < 1:
+            raise
+    mid = start + timedelta(seconds=half)
+    return _usgs_pieces(start, mid, updated_after, fetch) + _usgs_pieces(
+        mid, end, updated_after, fetch
+    )
 
 
 def ingest_bmkg(

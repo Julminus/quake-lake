@@ -1,0 +1,14 @@
+Error 400: Bad Request
+
+26965 matching events exceeds search limit of 20000. Modify the search to match fewer events.
+
+Usage details are available from https://earthquake.usgs.gov/fdsnws/event/1
+
+Request:
+/fdsnws/event/1/query?format=geojson&amp;starttime=2015-01-01T00%3A00%3A00&amp;endtime=2026-12-14T00%3A00%3A00&amp;updatedafter=2015-01-01T00%3A00%3A00&amp;includedeleted=true&amp;minlatitude=-12&amp;maxlatitude=7&amp;minlongitude=94&amp;maxlongitude=142&amp;orderby=time-asc
+
+Request Submitted:
+2026-12-13T18:39:45+00:00
+
+Service version:
+2.9.0

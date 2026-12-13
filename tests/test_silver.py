@@ -7,6 +7,7 @@ import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from importlib.resources import files
+from urllib.parse import parse_qs, urlsplit
 
 import numpy as np
 import pandas as pd
@@ -18,7 +19,8 @@ import pytest
 from conftest import PALU_EVENTS, fixture
 from quake_lake import silver
 from quake_lake.cli import main
-from quake_lake.ingest import HISTORY_START, ingest_usgs
+from quake_lake.fetch import FetchError
+from quake_lake.ingest import HISTORY_START, OVER_LIMIT, ingest_usgs
 from quake_lake.silver import EVENTS, build_silver
 from quake_lake.storage import LocalStorage, open_storage
 
@@ -215,6 +217,43 @@ def test_a_fetch_by_update_time_brings_late_events_and_late_revisions(tmp_path):
     assert len(bronze.list()) == 2
     build_silver(bronze, out)
     assert files_of(out) == first
+
+
+def test_a_fetch_split_past_the_limit_gives_the_same_silver(tmp_path):
+    recorded = json.loads(fixture("usgs-updated-2026-12-03.json"))
+    window = (HISTORY_START, datetime(2026, 11, 6, 12, tzinfo=UTC))
+    after = datetime(2026, 12, 3, 13, tzinfo=UTC)
+
+    def answer(limit: int):
+        """The recording as USGS would cut it: origin times in the range, both ends inclusive."""
+
+        def fetch(url: str) -> bytes:
+            q = parse_qs(urlsplit(url).query)
+            lo, hi = (datetime.fromisoformat(q[k][0] + "+00:00") for k in ("starttime", "endtime"))
+            got = [
+                f
+                for f in recorded["features"]
+                if lo <= datetime.fromtimestamp(f["properties"]["time"] / 1000, UTC) <= hi
+            ]
+            if len(got) > limit:
+                raise FetchError(
+                    f"GET {url} failed: HTTP 400: Error 400: Bad Request {len(got)} {OVER_LIMIT} of {limit}."
+                )
+            return usgs(*got)
+
+        return fetch
+
+    def silver(limit: int) -> tuple[int, pd.DataFrame]:
+        bronze = LocalStorage(tmp_path / f"bronze{limit}")
+        written = ingest_usgs(bronze, [window], now=T0, updated_after=after, fetch=answer(limit))
+        out = LocalStorage(tmp_path / f"silver{limit}")
+        build_silver(bronze, out)
+        df = events(out).drop(columns="bronze_key").sort_values("event_id")
+        return len(written), df.reset_index(drop=True)
+
+    (whole, one), (pieces, split) = silver(100), silver(20)
+    assert (whole, pieces, len(one)) == (1, 12, 63)  # 47 in September: cut finely there
+    pd.testing.assert_frame_equal(split, one)
 
 
 def test_an_event_usgs_deleted_leaves_silver(tmp_path):
