@@ -81,7 +81,7 @@ them.
 - **Rebuilding silver from all of bronze.** Hourly BMKG polls add 2,160 objects a month,
   and a rebuild GETs every one: 26,423 objects a run by month 12. `quake-lake silver
   --incremental` (2026-12-13) reads only the newest two days' objects and silver's state
-  instead (147 GETs and 6.6 MB a run at a simulated year,
+  instead (147 GETs and 2.1 MB a run at a simulated year,
   [`results/incremental-silver-s12m.json`](results/incremental-silver-s12m.json)); the
   estimate above still prices full rebuilds. Running the rebuild inside AWS would remove
   the transfer, not the requests.

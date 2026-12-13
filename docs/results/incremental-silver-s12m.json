@@ -1,5 +1,5 @@
 {
-  "measured_utc": "2026-12-13T16:36:05+00:00",
+  "measured_utc": "2026-12-13T16:53:39+00:00",
   "machine": "Windows 11, AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
   "repeats": 5,
   "real_bronze": {
@@ -8,22 +8,22 @@
     "ingest_dates": 4,
     "events": 26920,
     "full_seconds": [
-      2.58,
-      2.46,
-      3.05,
-      1.55,
-      2.49
+      2.93,
+      3.14,
+      3.18,
+      2.98,
+      2.75
     ],
-    "state_bytes": 1581335,
+    "state_bytes": 1554604,
     "incremental_seconds": [
-      2.27,
-      2.24,
-      1.35,
-      2.21,
-      2.25
+      2.7,
+      2.84,
+      2.88,
+      2.67,
+      2.64
     ],
     "incremental_objects_read": 6,
-    "incremental_bytes_read": 1782082,
+    "incremental_bytes_read": 1755351,
     "full_equals_lake_silver_files": true,
     "incremental_equals_full_files": true,
     "rows_only_in_lake_or_incremental": [
@@ -39,24 +39,24 @@
       "records": 51895,
       "events": 26920,
       "full_seconds": [
-        2.36,
-        1.82,
-        1.89,
-        2.28,
-        2.38
+        3.42,
+        3.48,
+        3.17,
+        3.67,
+        3.94
       ],
       "incremental_seconds": [
-        1.38,
-        1.98,
-        2.45,
-        1.9,
-        1.65
+        3.03,
+        2.61,
+        2.48,
+        2.62,
+        2.56
       ],
       "incremental_objects_read": 146,
-      "incremental_bytes_read": 2489562,
-      "state_bytes": 1933490,
+      "incremental_bytes_read": 2114381,
+      "state_bytes": 1558309,
       "incremental_equals_full_files": true,
-      "speedup": 1.2
+      "speedup": 1.3
     },
     {
       "days_added": 90,
@@ -65,24 +65,24 @@
       "records": 101155,
       "events": 26920,
       "full_seconds": [
-        3.56,
-        3.31,
-        2.85,
-        3.4,
-        3.55
+        3.8,
+        3.76,
+        4.16,
+        3.63,
+        4.29
       ],
       "incremental_seconds": [
-        1.69,
-        2.35,
-        1.39,
-        1.34,
-        2.44
+        2.78,
+        2.9,
+        2.81,
+        3.01,
+        2.85
       ],
       "incremental_objects_read": 146,
-      "incremental_bytes_read": 3233942,
-      "state_bytes": 2677870,
+      "incremental_bytes_read": 2114389,
+      "state_bytes": 1558317,
       "incremental_equals_full_files": true,
-      "speedup": 2.0
+      "speedup": 1.3
     },
     {
       "days_added": 365,
@@ -91,25 +91,25 @@
       "records": 326930,
       "events": 26920,
       "full_seconds": [
-        5.53,
-        5.17,
-        5.71,
-        6.1,
-        6.37
+        5.31,
+        5.22,
+        6.0,
+        5.34,
+        5.16
       ],
       "incremental_seconds": [
-        2.38,
-        1.58,
-        1.58,
-        1.54,
-        2.14
+        2.41,
+        1.65,
+        1.56,
+        1.7,
+        1.89
       ],
       "incremental_objects_read": 146,
-      "incremental_bytes_read": 6645686,
-      "state_bytes": 6089614,
+      "incremental_bytes_read": 2114389,
+      "state_bytes": 1558317,
       "incremental_equals_full_files": true,
-      "speedup": 3.6
+      "speedup": 3.1
     }
   ],
-  "peak_working_set_mb": 1420
+  "peak_working_set_mb": 1431
 }
