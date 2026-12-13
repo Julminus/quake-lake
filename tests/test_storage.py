@@ -23,6 +23,10 @@ def test_local_put_get_list(tmp_path):
         "source=usgs/ingest_date=2026-11-20/a.json",
     ]
     assert s.list("source=usgs/") == ["source=usgs/ingest_date=2026-11-20/a.json"]
+    # A prefix that ends inside a name, and one whose folder doesn't exist.
+    assert s.list("source=u") == ["source=usgs/ingest_date=2026-11-20/a.json"]
+    assert s.list("source=usgs/ingest_date=2026-11-20/b") == []
+    assert s.list("source=gfz/") == []
 
 
 def test_local_overwrite_leaves_no_temp_file(tmp_path):
