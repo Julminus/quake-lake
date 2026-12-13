@@ -102,7 +102,8 @@ def describe(storage: Storage) -> dict[str, Any]:
         body = storage.get(key)
         size += len(body)
         features = json.loads(body)["features"]
-        per_month[key.rsplit("/", 1)[1][:6]] = len(features)
+        month = key.rsplit("/", 1)[1][:6]
+        per_month[month] = per_month.get(month, 0) + len(features)  # a split month's halves add
         for f in features:
             props = f["properties"]
             ids[f["id"]] += 1

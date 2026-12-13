@@ -249,6 +249,9 @@ def test_a_fetch_split_past_the_limit_gives_the_same_silver(tmp_path):
         out = LocalStorage(tmp_path / f"silver{limit}")
         build_silver(bronze, out)
         df = events(out).drop(columns="bronze_key").sort_values("event_id")
+        inc = LocalStorage(tmp_path / f"incremental{limit}")
+        build_silver(bronze, inc, incremental=True)  # reads the pieces' day like any other
+        pd.testing.assert_frame_equal(events(inc), events(out))
         return len(written), df.reset_index(drop=True)
 
     (whole, one), (pieces, split) = silver(100), silver(20)

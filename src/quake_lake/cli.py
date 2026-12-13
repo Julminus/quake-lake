@@ -181,7 +181,8 @@ def _parser() -> argparse.ArgumentParser:
         "usgs",
         parents=[bronze],
         help="fetch USGS events in the Indonesia box",
-        description="Without --since: one query for every event (origin time since "
+        description="Without --since: one query (halved by origin time while it matches over "
+        "USGS's 20,000-event limit) for every event (origin time since "
         f"{HISTORY_START.date()}) USGS added, revised or deleted since --days days before "
         "--until (and up to now: USGS has no end for update time). "
         "With --since: a backfill by origin time, one query per calendar month.",

@@ -814,8 +814,11 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   week (a mass revision; a week has had 50 to 176) are fetched in origin-time halves until
   each fits ([above](#bronze); before 2026-12-14 the query failed with USGS's reason). Each
   refusal costs a quick 400 and two smaller requests, and the pieces are stored only once all
-  have arrived, so a failure part-way stores none and the next run asks again from the
-  whole window; changes to events before 2015 are left out, as the backfill leaves them.
+  have arrived and are GeoJSON, so a failed request or a bad answer stores none and the next
+  run asks again from the whole window (a storage write failing part-way can leave some
+  pieces; a re-run of a day that splits differently leaves both sets; silver keeps one of
+  each event either way). The split was not run on Lambda (256 MB, 300 s): past the limit
+  it holds at least 14 MB of GeoJSON in memory before storing; changes to events before 2015 are left out, as the backfill leaves them.
 - **An event USGS deletes leaves silver; it isn't flagged.** The deleted version has the
   newest `updated`, so it wins like any revision, and silver then drops the event, before the
   BMKG merge (a BMKG event matched to it stands on its own again). Gold mirrors silver:

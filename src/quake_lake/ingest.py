@@ -99,7 +99,8 @@ def ingest_usgs(
     updated_after: datetime | None = None,
     fetch: Fetch = fetch,
 ) -> list[Written]:
-    """One request and one bronze object per window (``updated_<updated_after>_<end>`` with
+    """One request and one bronze object per window under USGS's limit (named
+    ``updated_<updated_after>_<end>`` with
     ``updated_after``: its start is always HISTORY_START, and ``end`` is the end of the
     origin times; changes after ``end`` are in the answer too).
 

@@ -232,11 +232,15 @@ def test_a_window_too_short_to_split_fails_with_the_usgs_answer(tmp_path, monkey
 
 
 def test_other_errors_are_not_split(tmp_path):
+    urls: list[str] = []
+
     def broken(url: str) -> bytes:
+        urls.append(url)
         raise FetchError(f"GET {url} failed: HTTP 400: Error 400: Bad Request bad starttime")
 
     with pytest.raises(FetchError, match="bad starttime"):
         ingest_usgs(LocalStorage(tmp_path), [(HISTORY_START, NOW)], now=NOW, fetch=broken)
+    assert len(urls) == 1
 
 
 def test_a_piece_that_is_not_the_feed_stores_no_piece(tmp_path):
