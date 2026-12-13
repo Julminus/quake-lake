@@ -28,6 +28,7 @@ import itertools
 import json
 import math
 import re
+import sys
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -153,7 +154,7 @@ def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False)
         for k in bronze.list(f"source={source}/")
         if k.endswith(".json")
     ]
-    state, full_because = _load_state(silver, keys) if incremental else (None, "")
+    state, full_because = _load_state(silver, bronze.uri, keys) if incremental else (None, "")
     todo = keys if state is None else [k for k in keys if k not in state.closed]
     rows: list[dict[str, Any]] = []
     raw: list[Any] = []
@@ -259,6 +260,7 @@ def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False)
     closing = new_rows[new_rows["bronze_key"].isin(closed)]
     _save_state(
         silver,
+        bronze.uri,
         _State(
             rows=_newest(closing if state is None else pd.concat([state.rows, closing])),
             closed=closed,
@@ -308,15 +310,24 @@ def _listed_order(entry: dict[str, Any]) -> tuple[bool, str]:
 def _fingerprint() -> str:
     """What the state's rows depend on: this module's code, the box, the libraries' versions."""
     h = hashlib.sha256(Path(__file__).read_bytes())
-    h.update(repr((INDONESIA_BBOX, pd.__version__, pa.__version__, version("pandera"))).encode())
+    # Python's too: quarantine entries quote its error messages, which change between versions.
+    libraries = (pd.__version__, pa.__version__, np.__version__, version("pandera"))
+    h.update(repr((INDONESIA_BBOX, sys.version_info[:2], libraries)).encode())
     return h.hexdigest()
 
 
-def _save_state(silver: Storage, state: _State) -> None:
+def _closed_digest(closed: frozenset[str]) -> str:
+    # A digest, not the list: the list would be most of the state (twice: pyarrow copies
+    # the metadata into its own schema field), and the keys are in bronze's listing anyway.
+    return hashlib.sha256("\n".join(sorted(closed)).encode()).hexdigest()
+
+
+def _save_state(silver: Storage, bronze_uri: str, state: _State) -> None:
     meta = {
         "fingerprint": _fingerprint(),
+        "bronze": bronze_uri,
         "open_from": state.open_from,
-        "closed": sorted(state.closed),
+        "closed": _closed_digest(state.closed),
         "unreadable": state.unreadable,
         "invalid": state.invalid,
     }
@@ -328,7 +339,7 @@ def _save_state(silver: Storage, state: _State) -> None:
     silver.put(STATE, _parquet(table))
 
 
-def _load_state(silver: Storage, keys: list[str]) -> tuple[_State | None, str]:
+def _load_state(silver: Storage, bronze_uri: str, keys: list[str]) -> tuple[_State | None, str]:
     """Silver's state, or None and why a full rebuild is needed instead."""
     if STATE not in silver.list("state/"):
         return None, "no state yet"
@@ -337,14 +348,17 @@ def _load_state(silver: Storage, keys: list[str]) -> tuple[_State | None, str]:
         meta = json.loads(table.schema.metadata[_STATE_META])
         if meta["fingerprint"] != _fingerprint():
             return None, "the code or a library changed since the state was written"
-        open_from, closed = meta["open_from"], frozenset(meta["closed"])
+        if meta["bronze"] != bronze_uri:
+            return None, f"the state was built from another bronze ({meta['bronze']:.200})"
+        open_from, digest = meta["open_from"], meta["closed"]
         rows = _typed(table.to_pandas())
     except (pa.ArrowException, KeyError, TypeError, ValueError) as e:
         return None, f"the state is unreadable ({type(e).__name__}: {e!s:.200})"
     # A closed day gained or lost an object (a fetch that ran across midnight UTC, a
     # restore): the state no longer matches bronze. shortcut: an object rewritten in place
     # under a closed day (same key, new body) is not seen; a full rebuild reads it.
-    if closed != {k for k in keys if "" < _day(k) < open_from}:
+    closed = frozenset(k for k in keys if "" < _day(k) < open_from)
+    if _closed_digest(closed) != digest:
         return None, f"bronze's objects before ingest_date={open_from} changed"
     return _State(rows, closed, open_from, meta["unreadable"], meta["invalid"]), ""
 

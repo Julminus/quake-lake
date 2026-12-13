@@ -121,7 +121,9 @@ def main() -> None:
             "events": r.events,
             "partitions": r.partitions,
             "records_not_kept_as_events_pct": round(100 * (r.records - r.events) / r.records, 2),
-            "parquet_bytes": sum(f.stat().st_size for f in (lake / "silver").rglob("*.parquet")),
+            "parquet_bytes": sum(
+                f.stat().st_size for f in (lake / "silver" / "events").rglob("*.parquet")
+            ),
         },
         "gold": marts,
         "checks": {

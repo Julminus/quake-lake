@@ -901,3 +901,35 @@ def test_cli_silver_incremental(tmp_path, capsys):
     assert capsys.readouterr().out.startswith(
         "read 1 of 2 bronze objects (the rest from the state)\nread 1 bronze object, 1 record\n"
     )
+
+
+def test_a_state_from_another_bronze_is_not_used(tmp_path):
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(usgs_key(20), usgs(feature("us1")))
+    bronze.put(bmkg_key(21), bmkg(gempa(t=T0 + timedelta(seconds=2))))
+    out = LocalStorage(tmp_path / "silver")
+    build_silver(bronze, out)
+    # The same keys, other bytes: a copy re-fetched since, or a scratch folder.
+    other = LocalStorage(tmp_path / "other")
+    other.put(usgs_key(20), usgs(feature("us1", mag=6.0)))
+    other.put(bmkg_key(21), bmkg(gempa(t=T0 + timedelta(seconds=2))))
+    result = build_silver(other, out, incremental=True)
+    assert result.full_because.startswith("the state was built from another bronze")
+    assert files_of(out) == full_rebuild(other, tmp_path / "full")
+
+
+def test_losing_the_newest_day_still_gives_the_full_rebuilds_events(tmp_path):
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(usgs_key(20), usgs(feature("us1")))
+    bronze.put(usgs_key(21), usgs(feature("us2", t=T0 + timedelta(hours=1))))
+    bronze.put(usgs_key(22), usgs(feature("us3", t=T0 + timedelta(hours=2))))
+    out = LocalStorage(tmp_path / "silver")
+    build_silver(bronze, out, incremental=True)
+    bronze.delete(usgs_key(22))
+    assert build_silver(bronze, out, incremental=True).full_because == ""
+    full = full_rebuild(bronze, tmp_path / "full")
+    # Only the state differs: it keeps day 22 open, as its rows can't be split by day.
+    assert {k: v for k, v in files_of(out).items() if k != silver.STATE} == {
+        k: v for k, v in full.items() if k != silver.STATE
+    }
+    assert events(out)["event_id"].tolist() == ["us1", "us2"]

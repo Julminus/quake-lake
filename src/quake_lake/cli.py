@@ -214,9 +214,10 @@ def _parser() -> argparse.ArgumentParser:
     silver.add_argument(
         "--incremental",
         action="store_true",
-        help="read only the bronze objects of days after the state's (state/records.parquet; "
-        "written by every run); the same files as a full rebuild, which it falls back to "
-        "when the state is missing, from other code or no longer matches bronze",
+        help="read only the bronze objects of the last run's newest ingest_date and later, "
+        "and the state every run writes (state/records.parquet); the same files as a full "
+        "rebuild, which it falls back to when the state is missing, from other code or "
+        "another bronze, or no longer matches bronze; the counts printed are this run's",
     )
     export = sub.add_parser(
         "export-gold",

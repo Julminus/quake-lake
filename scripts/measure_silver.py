@@ -52,7 +52,7 @@ def main() -> None:
             digests.append(_digest(Path(tmp)))
         df = ds.dataset(Path(tmp) / "events", format="parquet", partitioning="hive")
         df = df.to_table().to_pandas()
-        size = sum(f.stat().st_size for f in Path(tmp).rglob("*.parquet"))
+        size = sum(f.stat().st_size for f in (Path(tmp) / "events").rglob("*.parquet"))
 
     usgs_keys = [k for k in bronze.list("source=usgs/") if k.endswith(".json")]
     report = {
