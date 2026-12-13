@@ -207,16 +207,19 @@ def test_a_query_by_update_time_over_the_limit_is_fetched_in_halves(tmp_path, mo
 
 
 def test_a_backfill_window_over_the_limit_is_named_by_each_half(tmp_path, monkeypatch):
-    monkeypatch.setattr("quake_lake.fetch.urlopen", Usgs(timedelta(days=20)))
+    usgs = Usgs(timedelta(days=20))
+    monkeypatch.setattr("quake_lake.fetch.urlopen", usgs)
     written = ingest_usgs(LocalStorage(tmp_path), [(utc(2026, 8, 1), utc(2026, 9, 1))], now=NOW)
     assert [w.key.rsplit("/", 1)[1] for w in written] == [
         "20260801T000000Z_20260816T120000Z.json",
         "20260816T120000Z_20260901T000000Z.json",
     ]
+    assert len(usgs.queries) == 3
+    assert not any("updatedafter" in q or "includedeleted" in q for q in usgs.queries)
 
 
 def test_a_window_too_short_to_split_fails_with_the_usgs_answer(tmp_path, monkeypatch):
-    usgs = Usgs(timedelta(0))  # over the limit in any range: halving stops at 2 seconds
+    usgs = Usgs(timedelta(0))  # over the limit in any range: 1 s is not halved
     monkeypatch.setattr("quake_lake.fetch.urlopen", usgs)
     storage = LocalStorage(tmp_path)
     with pytest.raises(FetchError, match=OVER_LIMIT):
@@ -234,6 +237,18 @@ def test_other_errors_are_not_split(tmp_path):
 
     with pytest.raises(FetchError, match="bad starttime"):
         ingest_usgs(LocalStorage(tmp_path), [(HISTORY_START, NOW)], now=NOW, fetch=broken)
+
+
+def test_a_piece_that_is_not_the_feed_stores_no_piece(tmp_path):
+    def answer(url: str) -> bytes:
+        if "endtime=2026-11-20" in url and "starttime=2015" in url:  # the whole window
+            raise FetchError(f"GET {url} failed: HTTP 400: 26965 {OVER_LIMIT} of 20000.")
+        return fixture("usgs-empty.json") if "starttime=2015" in url else b"<html>busy</html>"
+
+    storage = LocalStorage(tmp_path)
+    with pytest.raises(IngestError, match="USGS answer"):
+        ingest_usgs(storage, [(HISTORY_START, NOW)], now=NOW, fetch=answer)
+    assert storage.list() == []  # the first half was fine, and isn't stored alone
 
 
 def test_ingest_bmkg_snapshots_each_feed(tmp_path):

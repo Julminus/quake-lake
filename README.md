@@ -434,14 +434,15 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **307 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 289 of them run, in about
+- **308 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 290 of them run, in about
   25 s (one run on 2026-12-13, with 276; 41 s with coverage); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 6
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
-  short to split and another 400 both fail as before, and silver from 12 pieces of the
+  short to split and another 400 both fail as before, a bad piece stores no piece, and
+  silver from 12 pieces of the
   recorded 63-event answer equals silver from the answer whole. 14
   are for `--incremental`: one builds six steps of bronze (an unreadable object, bad records,
   a key with no day, a day read twice, a late revision, a renamed id, a deletion of an
@@ -1318,9 +1319,10 @@ AI agents. The results that most need a person:
   writing only the months that changed. (Done: province polygons, 2026-12-13; reading only
   new bronze days, `quake-lake silver --incremental`, 2026-12-13.)
 - **Bronze, later:** events USGS moves out of the box (none in a year here): a second,
-  wider box for the update-time query, if one ever does. (Done: a query over USGS's
-  20,000-event limit split by origin time, 2026-12-14; only tested on recorded answers,
-  since no week here has come near it.)
+  wider box for the update-time query, if one ever does.
+- **Done, 2026-12-14:** a query over USGS's 20,000-event limit is split by origin time.
+  Only tested on recorded answers, since no week here has come near the limit; the CLI's
+  event total counts an event that sits exactly on a cut twice (silver keeps one).
 
 ## Data and credits
 

@@ -104,22 +104,30 @@ def ingest_usgs(
     origin times; changes after ``end`` are in the answer too).
 
     A window over USGS's 20,000-event limit is halved by origin time until every piece
-    fits; each piece is then one object, named by its own range, stored once all fit."""
+    fits; each piece is then one object, named by its own range, stored only once every
+    piece has arrived and is a FeatureCollection."""
     written = []
     for window in windows:
         pieces = _usgs_pieces(*window, updated_after, fetch)
-        for start, end, body in pieces:
-            doc = _json(body, "USGS")
-            features = doc.get("features") if doc.get("type") == "FeatureCollection" else None
-            if not isinstance(features, list):
-                raise IngestError(f"USGS answer is not a GeoJSON FeatureCollection: {body[:200]!r}")
+        counts = [_usgs_events(body) for _, _, body in pieces]  # all checked before any put
+        for (start, end, body), events in zip(pieces, counts, strict=True):
             name = f"{_stamp(start)}_{_stamp(end)}"
+            # Silver reads the last stamp as the fetch time; a piece's is its own end, which
+            # only breaks ties between copies with the same `updated` (silver._newest).
             if updated_after:  # unsplit, the start is HISTORY_START and stays out of the name
                 name = f"updated_{_stamp(updated_after)}_{name if len(pieces) > 1 else _stamp(end)}"
             key = f"{_prefix('usgs', now)}/{name}.json"
             storage.put(key, body)
-            written.append(Written(key, len(features), len(body)))
+            written.append(Written(key, events, len(body)))
     return written
+
+
+def _usgs_events(body: bytes) -> int:
+    doc = _json(body, "USGS")
+    features = doc.get("features") if doc.get("type") == "FeatureCollection" else None
+    if not isinstance(features, list):
+        raise IngestError(f"USGS answer is not a GeoJSON FeatureCollection: {body[:200]!r}")
+    return len(features)
 
 
 def _usgs_pieces(
