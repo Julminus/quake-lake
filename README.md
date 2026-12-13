@@ -186,7 +186,7 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   the two.
 - **The merge tolerance, 10 s and 100 km, rarely fits two distinct events:** in 12 years of
   USGS data, 6 pairs of different events were that close.
-- **0 of 26,913 real records failed validation.** The tests cover 29 kinds of bad record and
+- **0 of 26,913 real records failed validation.** The tests cover 31 kinds of bad record and
   8 kinds of unreadable object; each lands in `quarantine/events.jsonl` with its raw record.
 - **Provinces: polygons since 2026-12-13, measured before and after on the same 26,920
   events.** Until then, silver gave each event the province of the nearest of 522 regency
@@ -423,9 +423,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **294 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 276 of them run, in about
-  25 s (one run on 2026-12-13; 41 s with coverage); the other 18 are the 14 that test the
+- **301 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 283 of them run, in about
+  25 s (one run on 2026-12-13, with 276; 41 s with coverage); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 14
   are for `--incremental`: one builds six steps of bronze (an unreadable object, bad records,
@@ -438,13 +438,15 @@ dashboard joined the stack on 2026-12-12, so without its container):
   closed day that gained or lost an object), and compare the
   same way; one gives it another bronze with the same keys, one loses the newest day
   (events and quarantine still match; only the state keeps that day open); one checks the CLI's lines, and one that an exact tie between two BMKG events
-  goes to the smaller id. 21
+  goes to the smaller id. 24
   test the DAG's alert callbacks, which need no Airflow: the messages (a run's queued time
   missing, without a zone or unreadable leaves the age out), and the webhook
   against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
   an HTTP 500, a closed port, a timeout and a malformed URL each logged as one warning
-  without the URL, never raised; a 301, 302, 303 or 307 logged, not followed). 5 run
-  dbt (about 8 s), and one of those also checks the dashboard's province and month counts against the aggregate marts. 9 check `infra/` from
+  without the URL, never raised; a 301, 302, 303 or 307 logged, not followed; a `file:`, `data:` or `ftp:`
+  URL, which urllib would "open" without an error, logged and not opened). 7 run
+  dbt (the five builds about 8 s; two only compile, to check that `SILVER_URI` with or
+  without a trailing `/` reads the folder the CLI writes), and one of those also checks the dashboard's province and month counts against the aggregate marts. 9 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers,
   alarms included, from the Terraform); the gold tables' columns are checked against what the export writes in
   the dbt test that builds gold from the recorded feeds. 15 test the dashboard, 13 of them by running it headless with
@@ -884,7 +886,7 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   stays in silver. Checks: coordinates inside the box USGS is queried with (BMKG covers a
   wider area; its events outside the box are quarantined, so both sources cover the same
   area), depth from -10 to 800 km, magnitude from -2 to 10 or missing, required fields
-  present, numbers that are finite, and an origin time from 1900 to an hour after the fetch (the fetch time is in
+  present, numbers that are finite, text that has a UTF-8 form, and an origin time from 1900 to an hour after the fetch (the fetch time is in
   the bronze key, so the check gives the same answer on every rebuild; a WIB time read as
   UTC would be 7 hours late). Quarantine keeps the raw record, so a rule that was too strict
   can be fixed and the record recovered by the next rebuild, with nothing fetched again.
