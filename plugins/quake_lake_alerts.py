@@ -39,6 +39,10 @@ def notify(text: str) -> None:
     url = (os.environ.get(WEBHOOK) or "").strip()
     if not url:
         return
+    if not url.lower().startswith(("http://", "https://")):
+        # urllib "opens" a file:, data: or ftp: URL without an error: the alert would be lost.
+        log.warning("could not send the alert to %s: not an http(s) URL", WEBHOOK)
+        return
     try:
         request = urllib.request.Request(
             url,

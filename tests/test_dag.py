@@ -220,7 +220,7 @@ def test_a_failed_post_is_logged_without_the_url_and_never_raises(
     elif case == "timeout":
         hook = f"http://127.0.0.1:{sock.getsockname()[1]}/SECRET"
     else:
-        hook = "hooks.example/SECRET"  # urllib's error quotes it: "unknown url type"
+        hook = "hooks.example/SECRET"  # no scheme (urllib's own error would quote it)
     monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", hook)
     with caplog.at_level(logging.WARNING, logger="quake_lake_alerts"):
         task_failed({"ti": FakeTaskInstance()})
@@ -231,6 +231,24 @@ def test_a_failed_post_is_logged_without_the_url_and_never_raises(
     assert "SECRET" not in caplog.text
     if case == "http 500":
         assert warnings[0].endswith("HTTPError 500")
+
+
+@pytest.mark.parametrize(
+    "hook",
+    # urllib "opens" these without an error, so the alert would be lost without a word.
+    [Path(__file__).resolve().as_uri() + "?SECRET", "data:,SECRET", "ftp://127.0.0.1:9/SECRET"],
+)
+def test_a_webhook_that_is_not_http_is_logged_not_opened(monkeypatch, caplog, hook):
+    def no_network(*args, **kwargs):
+        raise AssertionError("urlopen called")
+
+    monkeypatch.setattr(quake_lake_alerts, "_open", no_network)
+    monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", hook)
+    with caplog.at_level(logging.WARNING, logger="quake_lake_alerts"):
+        task_failed({"ti": FakeTaskInstance()})
+    warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert warnings == ["could not send the alert to QUAKE_LAKE_ALERT_WEBHOOK: not an http(s) URL"]
+    assert "SECRET" not in caplog.text
 
 
 def load_dags():
