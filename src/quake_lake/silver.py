@@ -4,16 +4,25 @@ Layout under the silver root:
 
     events/year=2026/month=11/part-0.parquet   one file per month of origin time (UTC)
     quarantine/events.jsonl                    records that failed validation, with reasons
+    state/records.parquet                      what an incremental run starts from (below)
 
 Each run rebuilds silver from all of bronze, so it is idempotent: the same bronze
 gives byte-identical files, an event revised in a later fetch replaces its older
 version, an event whose newest USGS version is deleted leaves silver (bronze keeps every
 version), and a BMKG event that USGS only lists later is merged on the next run.
+
+An incremental run gives the same files without reading all of bronze. Bronze objects can
+only be written under the ``ingest_date`` of the day they are fetched, so every day older
+than bronze's newest is closed: the state keeps, for the closed days' objects, the newest
+row of each event id (deleted ones and replaced ids included, before any merge) and their
+quarantined records. An incremental run reads the state and only the objects of the open
+days, then runs the same steps as a full rebuild from the deduplication on.
 """
 
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import itertools
 import json
@@ -24,7 +33,9 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
+from importlib.metadata import version
 from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -49,6 +60,9 @@ CLOCK_SLACK = timedelta(hours=1)
 IO_THREADS = 8
 
 _STAMP = re.compile(r"(\d{8}T\d{6}Z)\.json$")
+_DAY = re.compile(r"/ingest_date=(\d{4}-\d{2}-\d{2})/")
+STATE = "state/records.parquet"
+_STATE_META = b"quake_lake_state"
 
 EVENTS = pa.schema(
     [
@@ -103,10 +117,13 @@ RECORD = DataFrameSchema(
 )
 
 
+_FRAME_COLUMNS = [*RECORD.columns, "bronze_key"]
+
+
 @dataclass(frozen=True)
 class Result:
-    objects: int
-    records: int
+    objects: int  # bronze objects read this run
+    records: int  # in those objects
     quarantined: int
     repeats: int  # rows dropped: a newer row had the same event id, or lists it in `ids`
     merged: int  # BMKG events merged into their USGS match
@@ -114,27 +131,43 @@ class Result:
     partitions: int
     deleted: int  # stale partitions from an earlier run
     retracted: int  # USGS events whose newest version is deleted
+    listed: int = 0  # bronze objects in all
+    full_because: str = ""  # an incremental run that read all of bronze: why
 
 
-def build_silver(bronze: Storage, silver: Storage) -> Result:
-    """Rebuild silver from every object in bronze."""
+@dataclass(frozen=True)
+class _State:
+    rows: pd.DataFrame  # the newest row of each event id in the closed objects
+    closed: frozenset[str]  # the closed objects: every one under a day before `open_from`
+    open_from: str  # the oldest ingest_date still read on every run
+    unreadable: list[dict[str, Any]]  # the closed objects' quarantine entries, as written
+    invalid: list[dict[str, Any]]
+
+
+def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False) -> Result:
+    """Rebuild silver from every object in bronze, or (``incremental``) from silver's state
+    and the objects of bronze's open days; both write the same files."""
     keys = [
         k
         for source in ("usgs", "bmkg")
         for k in bronze.list(f"source={source}/")
         if k.endswith(".json")
     ]
+    state, full_because = _load_state(silver, keys) if incremental else (None, "")
+    todo = keys if state is None else [k for k in keys if k not in state.closed]
     rows: list[dict[str, Any]] = []
     raw: list[Any] = []
-    bad: list[dict[str, Any]] = []
+    unreadable: list[dict[str, Any]] = []
+    invalid: list[dict[str, Any]] = []
     records = 0
     with ThreadPoolExecutor(IO_THREADS) as pool:
-        bodies = list(pool.map(bronze.get, keys))
-    for key, body in zip(keys, bodies, strict=True):
+        bodies = list(pool.map(bronze.get, todo))
+    for key, body in zip(todo, bodies, strict=True):
         try:
             fetched, parse, items = _open(key, body)
         except _UNREADABLE as e:
-            bad.append({"bronze_key": key, "errors": [f"unreadable object: {e}"], "record": None})
+            error = f"unreadable object: {e}"
+            unreadable.append({"bronze_key": key, "errors": [error], "record": None})
             continue
         for item in items:
             records += 1
@@ -142,7 +175,7 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
                 row = parse(item)
             except _UNREADABLE as e:
                 error = f"unreadable record: {type(e).__name__}: {e}"
-                bad.append({"bronze_key": key, "errors": [error], "record": item})
+                unreadable.append({"bronze_key": key, "errors": [error], "record": item})
             else:
                 rows.append({**row, "fetched": fetched, "bronze_key": key})
                 raw.append(item)
@@ -152,23 +185,30 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
     # and leave the live version standing.
     failed = _validate(df[~df["deleted"]])
     for i in sorted(failed):
-        bad.append({"bronze_key": df.at[i, "bronze_key"], "errors": failed[i], "record": raw[i]})
+        invalid.append(
+            {"bronze_key": df.at[i, "bronze_key"], "errors": failed[i], "record": raw[i]}
+        )
     df = df.drop(index=list(failed))
+    new_rows = df
+    if state is not None:
+        # Keys are read as listed (USGS's sorted, then BMKG's), so the closed objects'
+        # entries go back in that order; a stable sort keeps each object's own order.
+        unreadable = sorted([*state.unreadable, *unreadable], key=_listed_order)
+        invalid = sorted([*state.invalid, *invalid], key=_listed_order)
+        df = pd.concat([state.rows, df], ignore_index=True)
+    bad = unreadable + invalid
     if df.empty:
         # A mistyped URI, or a bronze of error pages, would otherwise delete all of silver.
         # shortcut: only an all-invalid bronze is refused; one that lost most of its objects
         # still rebuilds a smaller silver. A floor (say, last run's event count) if that bites.
         why = f"; the first problem: {bad[0]['errors'][0]:.200}" if bad else ""
         raise ValueError(
-            f"no valid record under {bronze.uri} (objects read: {len(keys):,}, records: {records:,}"
+            f"no valid record under {bronze.uri} (objects read: {len(todo):,}, records: {records:,}"
             f"{why}); silver is left as it was"
         )
 
     before = len(df)
-    # The newest version of each event wins: USGS's own `updated`, then the latest fetch.
-    # A sort on several columns is stable in pandas, so with all three equal the later row wins.
-    df = df.sort_values(["updated", "fetched", "bronze_key"], na_position="first")
-    df = df.drop_duplicates("event_id", keep="last")
+    df = _newest(df)
     # USGS sometimes gives an event a new preferred id; the newer row still lists the old
     # one in `ids`. Rows are sorted oldest first, so a lower position is an older version.
     position = {eid: n for n, eid in enumerate(df["event_id"])}
@@ -209,8 +249,26 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
         stale = [k for k in silver.list("events/") if k.endswith(".parquet") and k not in parts]
         list(pool.map(silver.delete, stale))
     silver.put("quarantine/events.jsonl", "".join(json.dumps(b) + "\n" for b in bad).encode())
+
+    # Written last: a run that fails before this leaves the old state, and the next run
+    # reads the objects it covers again.
+    open_from = max(
+        [d for k in keys if (d := _day(k))] + ([state.open_from] if state else []), default=""
+    )
+    closed = frozenset(k for k in keys if "" < _day(k) < open_from)
+    closing = new_rows[new_rows["bronze_key"].isin(closed)]
+    _save_state(
+        silver,
+        _State(
+            rows=_newest(closing if state is None else pd.concat([state.rows, closing])),
+            closed=closed,
+            open_from=open_from,
+            unreadable=[e for e in unreadable if e["bronze_key"] in closed],
+            invalid=[e for e in invalid if e["bronze_key"] in closed],
+        ),
+    )
     return Result(
-        objects=len(keys),
+        objects=len(todo),
         records=records,
         quarantined=len(bad),
         repeats=repeats,
@@ -219,7 +277,76 @@ def build_silver(bronze: Storage, silver: Storage) -> Result:
         partitions=len(parts),
         deleted=len(stale),
         retracted=retracted,
+        listed=len(keys),
+        full_because=full_because,
     )
+
+
+def _newest(df: pd.DataFrame) -> pd.DataFrame:
+    """The newest row of each event id: USGS's own `updated`, then the latest fetch.
+
+    A sort on several columns is stable in pandas, so with all three equal (rows of one
+    object) the later row wins. That makes it associative: the newest of the newest of two
+    groups of objects is the newest of all, which is what lets the state keep one row per id.
+    """
+    df = df.sort_values(["updated", "fetched", "bronze_key"], na_position="first")
+    return df.drop_duplicates("event_id", keep="last")
+
+
+def _day(key: str) -> str:
+    """The key's ingest_date, or "" (never closed: read on every incremental run)."""
+    m = _DAY.search(key)
+    return m.group(1) if m else ""
+
+
+def _listed_order(entry: dict[str, Any]) -> tuple[bool, str]:
+    key = entry["bronze_key"]
+    return not key.startswith("source=usgs/"), key
+
+
+@cache
+def _fingerprint() -> str:
+    """What the state's rows depend on: this module's code, the box, the libraries' versions."""
+    h = hashlib.sha256(Path(__file__).read_bytes())
+    h.update(repr((INDONESIA_BBOX, pd.__version__, pa.__version__, version("pandera"))).encode())
+    return h.hexdigest()
+
+
+def _save_state(silver: Storage, state: _State) -> None:
+    meta = {
+        "fingerprint": _fingerprint(),
+        "open_from": state.open_from,
+        "closed": sorted(state.closed),
+        "unreadable": state.unreadable,
+        "invalid": state.invalid,
+    }
+    table = pa.Table.from_pandas(state.rows[_FRAME_COLUMNS], preserve_index=False)
+    # One object, so the rows and what they cover can't be written apart.
+    table = table.replace_schema_metadata(
+        {**(table.schema.metadata or {}), _STATE_META: json.dumps(meta).encode()}
+    )
+    silver.put(STATE, _parquet(table))
+
+
+def _load_state(silver: Storage, keys: list[str]) -> tuple[_State | None, str]:
+    """Silver's state, or None and why a full rebuild is needed instead."""
+    if STATE not in silver.list("state/"):
+        return None, "no state yet"
+    try:
+        table = pq.read_table(io.BytesIO(silver.get(STATE)))
+        meta = json.loads(table.schema.metadata[_STATE_META])
+        if meta["fingerprint"] != _fingerprint():
+            return None, "the code or a library changed since the state was written"
+        open_from, closed = meta["open_from"], frozenset(meta["closed"])
+        rows = _typed(table.to_pandas())
+    except (pa.ArrowException, KeyError, TypeError, ValueError) as e:
+        return None, f"the state is unreadable ({type(e).__name__}: {e!s:.200})"
+    # A closed day gained or lost an object (a fetch that ran across midnight UTC, a
+    # restore): the state no longer matches bronze. shortcut: an object rewritten in place
+    # under a closed day (same key, new body) is not seen; a full rebuild reads it.
+    if closed != {k for k in keys if "" < _day(k) < open_from}:
+        return None, f"bronze's objects before ingest_date={open_from} changed"
+    return _State(rows, closed, open_from, meta["unreadable"], meta["invalid"]), ""
 
 
 # Overflow: a time or number too large for a datetime or a float; recursion: deep nesting.
@@ -346,8 +473,10 @@ def _epoch_ms(x: Any) -> datetime | None:
 
 
 def _frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    columns = [*RECORD.columns, "bronze_key"]
-    df = pd.DataFrame.from_records(rows, columns=columns)
+    return _typed(pd.DataFrame.from_records(rows, columns=_FRAME_COLUMNS))
+
+
+def _typed(df: pd.DataFrame) -> pd.DataFrame:
     for col in ("time", "updated", "fetched"):
         df[col] = pd.to_datetime(df[col], utc=True).astype("datetime64[ms, UTC]")
     for col in ("latitude", "longitude", "depth_km", "magnitude"):
@@ -386,20 +515,26 @@ def _merge_sources(df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
     bmkg = df[df["source"] == "bmkg"]
     t = usgs["time"].astype("int64").to_numpy()  # ms since the epoch
     pairs = []
-    for b, bt, blat, blon in zip(
-        bmkg.index, bmkg["time"].astype("int64"), bmkg["latitude"], bmkg["longitude"], strict=True
+    for b, bid, bt, blat, blon in zip(
+        bmkg.index,
+        bmkg["event_id"],
+        bmkg["time"].astype("int64"),
+        bmkg["latitude"],
+        bmkg["longitude"],
+        strict=True,
     ):
         lo, hi = np.searchsorted(t, [bt - MATCH_SECONDS * 1000, bt + MATCH_SECONDS * 1000 + 1])
         near = usgs.iloc[lo:hi]
         km = _km(blat, blon, near["latitude"].to_numpy(), near["longitude"].to_numpy())
-        for u, ut, d in zip(near.index, t[lo:hi], km, strict=True):
+        for u, uid, ut, d in zip(near.index, near["event_id"], t[lo:hi], km, strict=True):
             if d <= MATCH_KM:
-                pairs.append((abs(int(ut) - int(bt)), float(d), b, u))
+                pairs.append((abs(int(ut) - int(bt)), float(d), bid, uid, b, u))
     # Closest in time first, each event matched at most once: in a swarm, two BMKG
-    # events can't both claim the same USGS event.
+    # events can't both claim the same USGS event. Exact ties go by event id, not row
+    # position, so an incremental run (other positions) matches the same pairs.
     df = df.assign(bmkg_id=df["event_id"].where(df["source"] == "bmkg"))
     taken_b, taken_u = set(), set()
-    for _, _, b, u in sorted(pairs):
+    for *_, b, u in sorted(pairs):
         if b not in taken_b and u not in taken_u:
             taken_b.add(b)
             taken_u.add(u)

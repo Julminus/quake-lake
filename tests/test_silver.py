@@ -10,6 +10,7 @@ from importlib.resources import files
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 import pytest
@@ -146,6 +147,7 @@ def test_a_rebuild_writes_the_same_bytes(tmp_path):
         "events/year=2026/month=10/part-0.parquet",
         "events/year=2026/month=11/part-0.parquet",
         "quarantine/events.jsonl",
+        "state/records.parquet",
     ]
 
 
@@ -508,6 +510,7 @@ def test_a_partition_left_empty_is_deleted_and_nothing_else(tmp_path):
         "events/README.txt",
         "events/year=2026/month=11/part-0.parquet",
         "quarantine/events.jsonl",
+        "state/records.parquet",
     ]
 
 
@@ -692,7 +695,11 @@ def test_minio_silver_round_trip():
     revised = usgs(feature("us1", t=datetime(2026, 11, 1, 0, 1, tzinfo=UTC), updated=T0))
     bronze.put("source=usgs/ingest_date=2026-11-21/a_20261121T000000Z.json", revised)
     assert build_silver(bronze, out).deleted == 1
-    assert out.list() == ["events/year=2026/month=11/part-0.parquet", "quarantine/events.jsonl"]
+    assert out.list() == [
+        "events/year=2026/month=11/part-0.parquet",
+        "quarantine/events.jsonl",
+        "state/records.parquet",
+    ]
     table = pq.read_table(io.BytesIO(out.get("events/year=2026/month=11/part-0.parquet")))
     assert table.column("event_id").to_pylist() == ["us1"]
 
@@ -731,3 +738,166 @@ def test_a_replaced_id_is_judged_by_updated_not_by_fetch_order(tmp_path):
     }
     _, out = build(tmp_path, objects)
     assert events(out)["event_id"].tolist() == ["at00bbbb"]
+
+
+def usgs_key(day: int, name: str = "20261101T000000Z") -> str:
+    return f"source=usgs/ingest_date=2026-11-{day}/{name}_202611{day}T000000Z.json"
+
+
+def bmkg_key(day: int, feed: str = "gempaterkini", hour: int = 18) -> str:
+    return f"source=bmkg/ingest_date=2026-11-{day}/{feed}_202611{day}T{hour}0000Z.json"
+
+
+def full_rebuild(bronze: LocalStorage, root) -> dict[str, bytes]:
+    out = LocalStorage(root)
+    build_silver(bronze, out)
+    return files_of(out)
+
+
+def test_incremental_runs_write_what_a_full_rebuild_writes_at_every_step(tmp_path):
+    bmkg_later = gempa(t=T0 + timedelta(hours=2, seconds=1), lat=-3.0)
+    steps = [
+        {  # day 20: a backfill, BMKG, an unreadable object, a bad record, a key with no day
+            usgs_key(20): usgs(
+                feature("us1"),
+                feature("us2", t=T0 - timedelta(days=1)),
+                feature("us3", t=T0 + timedelta(hours=1), ids=",us3,"),
+                feature("bad", lat=9.0),
+            ),
+            usgs_key(20, "20261001T000000Z"): b"<html>503</html>",
+            bmkg_key(20): bmkg(gempa(t=T0 + timedelta(seconds=3)), bmkg_later),
+            "source=bmkg/loose_20261120T000000Z.json": bmkg(gempa(t=T0 + timedelta(hours=5))),
+        },
+        {  # day 20 again: the open day is read again with its new object
+            bmkg_key(20, "autogempa", 19): bmkg(gempa(t=T0 + timedelta(seconds=3)), gempa(mag="x"))
+        },
+        {  # day 21: a late revision of us1, us3 renamed us4, a BMKG record out of range
+            usgs_key(21, "updated_20261114T000000Z"): usgs(
+                feature("us1", mag=5.5, updated=T0 + timedelta(days=1)),
+                feature(
+                    "us4",
+                    t=T0 + timedelta(hours=1),
+                    ids=",us4,us3,",
+                    updated=T0 + timedelta(days=1),
+                ),
+            ),
+            bmkg_key(21): bmkg(gempa(t=T0 + timedelta(hours=3), depth="900 km")),
+        },
+        {  # day 22: USGS deletes an event first stored two days earlier
+            usgs_key(22, "20261002T000000Z"): b"not json",
+            usgs_key(22, "updated_20261115T000000Z"): usgs(
+                feature(
+                    "us2",
+                    t=T0 - timedelta(days=1),
+                    status="deleted",
+                    updated=T0 + timedelta(days=2),
+                )
+            ),
+        },
+        {  # day 23: a refetch with older versions changes nothing
+            usgs_key(23): usgs(
+                feature("us1"),
+                feature("us2", t=T0 - timedelta(days=1)),
+                feature("us3", t=T0 + timedelta(hours=1), ids=",us3,"),
+                feature("bad", lon=150.0),
+            ),
+        },
+        {  # day 24: us1 deleted, so its BMKG event stands alone; USGS lists the other one late
+            usgs_key(24, "updated_20261117T000000Z"): usgs(
+                feature("us1", status="deleted", updated=T0 + timedelta(days=3)),
+                feature("us5", t=T0 + timedelta(hours=2), lat=-3.0, updated=T0 + timedelta(days=3)),
+            ),
+        },
+    ]
+    bronze = LocalStorage(tmp_path / "bronze")
+    out = LocalStorage(tmp_path / "silver")
+    reads = []
+    for n, objects in enumerate(steps):
+        for key, body in objects.items():
+            bronze.put(key, body)
+        result = build_silver(bronze, out, incremental=True)
+        reads.append(result.objects)
+        assert result.full_because == ("no state yet" if n == 0 else "")
+        assert files_of(out) == full_rebuild(bronze, tmp_path / f"full{n}")
+    # Each run reads the days from the newest one the last run saw (that day may have grown
+    # since), and the key with no day every time.
+    assert reads == [4, 5, 7, 5, 4, 3]
+    df = events(out).set_index("event_id")
+    assert list(df.index) == [
+        "bmkg-20261110T000003Z", "us4", "us5", "bmkg-20261110T050000Z"
+    ]  # fmt: skip
+    assert df.loc["us5", "bmkg_id"] == "bmkg-20261110T020001Z"
+    assert [q["bronze_key"] for q in quarantine(out)] == [
+        usgs_key(20, "20261001T000000Z"),  # unreadable ones first, in listing order
+        usgs_key(22, "20261002T000000Z"),
+        bmkg_key(20, "autogempa", 19),
+        usgs_key(20),  # then the invalid ones
+        usgs_key(23),
+        bmkg_key(21),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("change", "why"),
+    [
+        (lambda bronze, out, mp: None, ""),
+        (lambda bronze, out, mp: out.delete(silver.STATE), "no state yet"),
+        (
+            lambda bronze, out, mp: mp.setattr(silver, "_fingerprint", lambda: "other"),
+            "the code or a library changed",
+        ),
+        (
+            lambda bronze, out, mp: out.put(silver.STATE, b"PAR1 not parquet"),
+            "the state is unreadable",
+        ),
+        (
+            lambda bronze, out, mp: out.put(silver.STATE, silver._parquet(pa.table({"a": [1]}))),
+            "the state is unreadable (TypeError",
+        ),
+        (  # a fetch that ran across midnight lands under a day already closed
+            lambda bronze, out, mp: bronze.put(bmkg_key(20, "autogempa"), bmkg(gempa())),
+            "bronze's objects before ingest_date=2026-11-21 changed",
+        ),
+        (
+            lambda bronze, out, mp: bronze.delete(usgs_key(20)),
+            "bronze's objects before ingest_date=2026-11-21 changed",
+        ),
+    ],
+)
+def test_an_incremental_run_rebuilds_in_full_when_the_state_does_not_fit(
+    tmp_path, monkeypatch, change, why
+):
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(usgs_key(20), usgs(feature("us1"), feature("us2", t=T0 + timedelta(hours=1))))
+    bronze.put(bmkg_key(21), bmkg(gempa(t=T0 + timedelta(seconds=2))))
+    out = LocalStorage(tmp_path / "silver")
+    build_silver(bronze, out)
+    change(bronze, out, monkeypatch)
+    result = build_silver(bronze, out, incremental=True)
+    assert result.full_because.startswith(why)
+    assert result.objects == (1 if why == "" else result.listed)
+    assert files_of(out) == full_rebuild(bronze, tmp_path / "full")
+
+
+def test_an_exact_tie_between_two_bmkg_events_goes_to_the_smaller_id(tmp_path):
+    # Both 3 s from us1 at the same place: the one listed first used to win.
+    later, earlier = gempa(t=T0 + timedelta(seconds=3)), gempa(t=T0 - timedelta(seconds=3))
+    _, out = build(tmp_path, {USGS_KEY: usgs(feature("us1")), BMKG_KEY: bmkg(later, earlier)})
+    df = events(out).set_index("event_id")
+    assert df.loc["us1", "bmkg_id"] == "bmkg-20261109T235957Z"
+    assert df.loc["bmkg-20261110T000003Z", "source"] == "bmkg"
+
+
+def test_cli_silver_incremental(tmp_path, capsys):
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(usgs_key(20), usgs(feature("us1")))
+    bronze.put(bmkg_key(21), bmkg(gempa(t=T0 + timedelta(seconds=2))))
+    args = ["silver", "--incremental", "--bronze", str(bronze.root), "--silver", str(tmp_path)]
+    assert main(args) == 0
+    assert capsys.readouterr().out.startswith(
+        "read 2 of 2 bronze objects (full rebuild: no state yet)\nread 2 bronze objects, 2 records\n"
+    )
+    assert main(args) == 0
+    assert capsys.readouterr().out.startswith(
+        "read 1 of 2 bronze objects (the rest from the state)\nread 1 bronze object, 1 record\n"
+    )

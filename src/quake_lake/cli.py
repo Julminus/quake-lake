@@ -108,12 +108,15 @@ def _silver(args: argparse.Namespace, started: float) -> int:
 
     try:
         silver = open_storage(args.silver)
-        r = build_silver(open_storage(args.bronze), silver)
+        r = build_silver(open_storage(args.bronze), silver, incremental=args.incremental)
     except ERRORS as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     seconds = time.perf_counter() - started
     stale = f", deleted {_count(r.deleted, 'stale partition')}" if r.deleted else ""
+    if args.incremental:
+        how = f"full rebuild: {r.full_because}" if r.full_because else "the rest from the state"
+        print(f"read {r.objects:,} of {_count(r.listed, 'bronze object')} ({how})")
     print(f"read {_count(r.objects, 'bronze object')}, {_count(r.records, 'record')}")
     print(f"quarantined {_count(r.quarantined, 'record')} (quarantine/events.jsonl)")
     print(f"dropped {_count(r.repeats, 'repeat')} of an event id")
@@ -200,12 +203,20 @@ def _parser() -> argparse.ArgumentParser:
         parents=[bronze],
         help="rebuild the silver layer (typed Parquet) from all of bronze",
         description="Reads every bronze object, validates and deduplicates the events, and "
-        "rewrites events/year=/month=/part-0.parquet and quarantine/events.jsonl.",
+        "rewrites events/year=/month=/part-0.parquet, quarantine/events.jsonl and "
+        "state/records.parquet.",
     )
     silver.add_argument(
         "--silver",
         default=os.environ.get("SILVER_URI", DEFAULT_SILVER),
         help="silver root (default: $SILVER_URI, else %(default)s)",
+    )
+    silver.add_argument(
+        "--incremental",
+        action="store_true",
+        help="read only the bronze objects of days after the state's (state/records.parquet; "
+        "written by every run); the same files as a full rebuild, which it falls back to "
+        "when the state is missing, from other code or no longer matches bronze",
     )
     export = sub.add_parser(
         "export-gold",
