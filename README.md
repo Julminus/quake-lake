@@ -111,14 +111,18 @@ project.
   parsed whole, which costs most when a piece is close to 20,000 events: 1.43 times the
   catalogue (38,473 events) cut into 18,558 and 19,915 peaked at 150.1 MiB (59%; 151.4
   warm). So where the cut falls matters as much as the size: today's catalogue cut that badly
-  would peak at about 142 MiB (56%), 60% is reached at about 1.6 times today's catalogue
-  changed at once and 256 MB at about 7 times (straight lines through the three sizes, not
-  measured; the box gains about 2,250 events a year). In a systemd scope with 256 MB's CPU
+  would peak at about 142 MiB (56%), and 144 to 150 MiB (56 to 58%) in a warm process that
+  had already run the split once, a margin of only 5 to 10 MiB to 60%; 60% is reached at about 1.6
+  times today's catalogue changed at once and 256 MB at about 7.5 times (straight lines
+  through the three sizes, which they fit exactly, so nothing tests them; the box gains about
+  2,250 events a year). In a systemd scope with 256 MB's CPU
   share (`CPUQuota=14.47%`, S11's emulation) and a 256 MiB cap without swap, the call took
   1.8 s (median of 3; 2.3 s at 1.43 times, 2.7 s at twice); the network isn't in that (the
   backfill fetched about the same 19 MB in 143 requests in 139 s; the timeout is 300 s).
-  Measured in WSL (Linux, Python 3.12.16 from uv, boto3 1.43.127); Lambda's runtime adds its
-  own bootstrap code to the process, not counted here
+  Measured in WSL (Linux, Python 3.12.16 from uv, boto3 1.43.127). Not counted: Lambda's
+  runtime's own bootstrap code in the process; the hourly BMKG poll, a separate invocation
+  that a warm process may have run before (S11: 50.8 MiB after one, for under 10 KB); a chunked answer from USGS, which `http.client` joins (briefly about twice the
+  gzipped size, about 4 MB); and fragmentation over more than three warm calls
   ([`usgs-split-s12p.json`](docs/results/usgs-split-s12p.json),
   [`-x1.43`](docs/results/usgs-split-s12p-x1.43.json),
   [`-x2`](docs/results/usgs-split-s12p-x2.json)).
@@ -432,7 +436,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
   128 MB would bill fewer GB-seconds
   (0.76 against 1.09 for the slowest cold start, about $0.004 a month less); for an hourly
   poll either is fine, so the Lambda uses the faster 256 MB. A fetch past USGS's
-  20,000-event limit peaks higher, at 112.4 MiB offline ([bronze](#bronze)).
+  20,000-event limit peaks higher, at 112.4 MiB offline, about 142 to 150 if the cut falls
+  badly ([bronze](#bronze)).
 - **Checks:** `terraform fmt`, `terraform validate`, `tflint` with the AWS ruleset on the
   root and every module (no findings), and 7 `terraform test` runs against a mocked AWS
   provider, which check what the modules build: public access blocked and plain HTTP denied
@@ -1355,7 +1360,8 @@ AI agents. The results that most need a person:
   Only tested on recorded answers, since no week here has come near the limit; the CLI's
   event total counts an event that sits exactly on a cut twice (silver keeps one). Its
   memory, measured offline at full scale on 2026-12-13 UTC, fits the 256 MB Lambda (44%;
-  about 56% if the cuts fall badly).
+  about 56 to 58% if the cuts fall badly, so a larger mass revision would need 512 MB or
+  pieces stored as they arrive).
 
 ## Data and credits
 

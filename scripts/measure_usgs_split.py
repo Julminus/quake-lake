@@ -218,7 +218,7 @@ def run(
         del out["cgroup_peak_mib"]
     gets = [r for r in log if "status" in r]
     puts = [r for r in log if "put" in r]
-    if event is not None:  # every piece served is a piece stored, byte for byte
+    if event is not None:  # every piece served was stored (same sizes)
         served = [r["bytes"] for r in gets if r["status"] == 200]
         if sorted(served) != sorted(r["bytes"] for r in puts) or out["objects"] * calls != len(
             puts
