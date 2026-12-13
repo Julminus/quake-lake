@@ -86,7 +86,18 @@ project.
   network hits both: median request 1.03 s to 0.60 s, 4.7 MB to 0.7 MB on the wire.
 - **One query per month is far from USGS's 20,000-event limit.** The busiest month since 2015 was
   August 2026, with 606 events. A single query for the whole range is refused with HTTP 400
-  ("… matching events exceeds search limit of 20000"), and the CLI prints that reason.
+  ("… matching events exceeds search limit of 20000").
+- **A query over that limit is fetched in halves (since 2026-12-14).** Checked live on
+  2026-12-13 at 18:39 UTC with three requests: `/count` gave 125 events in the box changed
+  since 7 December 00:00 UTC (`maxAllowed` 20,000) and 26,911 for the whole box since 2015; the daily fetch's own query
+  over the whole catalogue (`updatedafter=2015-01-01`, `includedeleted=true`) was answered
+  `HTTP 400` "26965 matching events exceeds search limit of 20000" (deleted events
+  counted too), recorded in
+  `tests/fixtures/usgs-over-limit-400.txt`. On that answer `ingest_usgs` halves the window by
+  origin time (whole seconds) and asks again, until every piece fits; each piece is its own
+  object, `updated_<after>_<start>_<end>.json`, stored once all have arrived. A normal day
+  is unchanged: replaying the lake's four USGS objects of 12 and 13 December through the old
+  and the new code gave the same single request, the same key and the same bytes.
 - **No event appears in two windows.** USGS treats both ends of a time range as inclusive, so an
   event exactly on a month boundary could be fetched twice. 26,763 events, 26,763 unique ids. The
   silver layer deduplicates on id anyway.
@@ -423,11 +434,15 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **301 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 283 of them run, in about
+- **307 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 289 of them run, in about
   25 s (one run on 2026-12-13, with 276; 41 s with coverage); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 14
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 6
+  are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
+  week's query and a backfill month cut in halves (their requests and keys), a window too
+  short to split and another 400 both fail as before, and silver from 12 pieces of the
+  recorded 63-event answer equals silver from the answer whole. 14
   are for `--incremental`: one builds six steps of bronze (an unreadable object, bad records,
   a key with no day, a day read twice, a late revision, a renamed id, a deletion of an
   event stored days before, a refetch of older versions, a BMKG event left alone when its
@@ -503,6 +518,8 @@ Bronze layout, one `ingest_date` (UTC) per run:
 bronze/
   source=usgs/ingest_date=2026-11-20/20150101T000000Z_20150201T000000Z.json   one object per window
   source=usgs/ingest_date=2026-12-12/updated_20261205T000000Z_20261212T000000Z.json   changed in a week
+  source=usgs/ingest_date=2026-12-12/updated_20261205T000000Z_20150101T000000Z_20201221T120000Z.json
+                                     one half of a week with over 20,000 changes (only then)
   source=bmkg/ingest_date=2026-11-20/autogempa_20261120T182239Z.json         one per feed per poll
 ```
 
@@ -793,9 +810,11 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   of the lake's events moved out in a year, [above](#events-usgs-deletes-or-moves-out-of-the-box));
   a deletion missed by more than 7 days of failed runs stays until a `--days N` catch-up;
   more than 20,000 changes in a
-  week (a mass revision; a week has had 50 to 176) would fail the query with USGS's reason,
-  and a backfill by origin time is the way through; changes to events before 2015 are left
-  out, as the backfill leaves them.
+  week (a mass revision; a week has had 50 to 176) are fetched in origin-time halves until
+  each fits ([above](#bronze); before 2026-12-14 the query failed with USGS's reason). Each
+  refusal costs a quick 400 and two smaller requests, and the pieces are stored only once all
+  have arrived, so a failure part-way stores none and the next run asks again from the
+  whole window; changes to events before 2015 are left out, as the backfill leaves them.
 - **An event USGS deletes leaves silver; it isn't flagged.** The deleted version has the
   newest `updated`, so it wins like any revision, and silver then drops the event, before the
   BMKG merge (a BMKG event matched to it stands on its own again). Gold mirrors silver:
@@ -1299,7 +1318,9 @@ AI agents. The results that most need a person:
   writing only the months that changed. (Done: province polygons, 2026-12-13; reading only
   new bronze days, `quake-lake silver --incremental`, 2026-12-13.)
 - **Bronze, later:** events USGS moves out of the box (none in a year here): a second,
-  wider box for the update-time query, if one ever does.
+  wider box for the update-time query, if one ever does. (Done: a query over USGS's
+  20,000-event limit split by origin time, 2026-12-14; only tested on recorded answers,
+  since no week here has come near it.)
 
 ## Data and credits
 
