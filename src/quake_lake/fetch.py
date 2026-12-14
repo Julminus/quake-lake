@@ -39,7 +39,11 @@ class _NoDowngrade(HTTPRedirectHandler):
         self, req: Request, fp: IO[bytes], code: int, msg: str, headers: Any, newurl: str
     ) -> Request | None:
         old, new = urlsplit(req.full_url), urlsplit(newurl)
-        local = old.scheme == new.scheme == "http" and new.hostname in LOOPBACK
+        local = (
+            old.scheme == new.scheme == "http"
+            and new.hostname in LOOPBACK
+            and "@" not in new.netloc
+        )
         if new.scheme != "https" and not local:
             fp.close()
             raise FetchError(

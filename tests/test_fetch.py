@@ -294,9 +294,15 @@ def test_a_downgrade_later_in_a_chain_fails_too(server, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "to", ["http://127.0.0.2:9/x", "http://example.invalid/x", "ftp://127.0.0.1/x"]
+    "to",
+    [
+        "http://127.0.0.2:9/x",
+        "http://example.invalid/x",
+        "ftp://127.0.0.1/x",
+        "http://x@127.0.0.1/x",
+    ],
 )
-def test_plain_http_to_this_machine_is_not_redirected_off_it(server, to):
+def test_plain_http_is_only_redirected_to_the_listed_loopback_names(server, to):
     # The stand-in's plain http may only reach this machine, even as a redirect.
     server.script = [(302, {"Location": to}, b"")]
     with pytest.raises(FetchError, match="HTTP 302 to a non-https address, refused"):
