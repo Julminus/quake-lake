@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The whole quake_lake DAG in one `airflow dags test`, inside the Airflow image, run with
 # `docker run --network none`: the fetch goes to tests/stub_sources.py on 127.0.0.1, which
-# answers with the recorded fixtures, so the outcome is the same on every run. CI's dag-test
+# answers with the recorded fixtures, so the outcome is the same on every run. CI's airflow
 # job runs it (the docker run line is there); the repository is mounted at /repo, and /out
 # gets the logs. Expects SQLite (Airflow's default) as the metadata database.
 set -euo pipefail

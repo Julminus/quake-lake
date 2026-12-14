@@ -67,11 +67,29 @@ jobs:
         run: uv run pytest -m minio -v
 
   airflow:
+    # One image build for all of it: the whole-DAG test runs in the background, in a container
+    # of its own, while the other steps use compose's stack.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: build the Airflow image (compose.yaml)
         run: docker compose build airflow-cli
+      - name: start airflow dags test quake_lake on the recorded fixtures (tests/dag_test.sh)
+        id: dag-test
+        # The whole DAG in one `airflow dags test` (Airflow 3.4.1+: apache/airflow#73428), with
+        # no network: BMKG and USGS are tests/stub_sources.py, answering with the recordings.
+        # Its result is read by the last steps; dag-out/exit appears when it ends.
+        run: |
+          mkdir -m 777 dag-out
+          nohup bash -c 'docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/dag-out:/out" \
+            -v "$PWD/dags:/opt/airflow/dags:ro" -v "$PWD/plugins:/opt/airflow/plugins:ro" \
+            -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
+            -e QUAKE_LAKE_USGS_URL=http://127.0.0.1:8765/fdsnws/event/1/query \
+            -e QUAKE_LAKE_BMKG_URL=http://127.0.0.1:8765/DataMKG/TEWS \
+            -e BRONZE_URI=/tmp/lake/bronze -e SILVER_URI=/tmp/lake/silver \
+            --entrypoint bash quake-lake-airflow:dev /repo/tests/dag_test.sh \
+            > dag-out/result.log 2>&1; echo $? > dag-out/exit' > /dev/null 2>&1 &
       - name: DAG tests, in the Airflow image
         # QUAKE_LAKE_AIRFLOW=1: a broken Airflow import fails the tests instead of skipping them.
         run: >-
@@ -89,7 +107,7 @@ jobs:
             /fixtures/usgs-palu-2018-09-28.json \
             "local/lake/bronze/source=usgs/ingest_date=2026-11-20/20180928T000000Z_20180929T000000Z.json"
           # `airflow tasks test` exits 0 when the task fails, so each step reads the log.
-          # (The dag-test job runs the whole DAG with `airflow dags test`, on recorded answers.)
+          # (tests/dag_test.sh runs the whole DAG with `airflow dags test`, on recorded answers.)
           # One container for all four: every `compose run` with deps re-runs airflow-init.
           mkdir -m 777 out
           docker compose run --rm -v "$PWD/out:/out" --entrypoint bash airflow-cli -c \
@@ -124,35 +142,22 @@ jobs:
           curl -sf http://127.0.0.1:8080/api/v2/monitor/health | tee health.json
           python3 -c "import json; assert json.load(open('health.json'))['metadatabase']['status'] == 'healthy'"
           docker compose down
-
-  dag-test:
-    # The whole DAG in one `airflow dags test` (Airflow 3.4.1+: apache/airflow#73428), with no
-    # network: BMKG and USGS are tests/stub_sources.py, answering with the recorded fixtures.
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: build the Airflow image (compose.yaml)
-        run: docker compose build airflow-cli
-      - name: airflow dags test quake_lake, against the recorded fixtures (tests/dag_test.sh)
+      - name: airflow dags test's result (started above)
+        if: always() && steps.dag-test.outcome == 'success'
         run: |
-          mkdir -m 777 out
-          docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/out:/out" \
-            -v "$PWD/dags:/opt/airflow/dags:ro" -v "$PWD/plugins:/opt/airflow/plugins:ro" \
-            -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
-            -e QUAKE_LAKE_USGS_URL=http://127.0.0.1:8765/fdsnws/event/1/query \
-            -e QUAKE_LAKE_BMKG_URL=http://127.0.0.1:8765/DataMKG/TEWS \
-            -e BRONZE_URI=/tmp/lake/bronze -e SILVER_URI=/tmp/lake/silver \
-            --entrypoint bash quake-lake-airflow:dev /repo/tests/dag_test.sh
-      - name: the run's logs
-        if: always()
-        run: tail -n 25 out/*.txt out/stub.log || true
+          # dag_test.sh stops itself after 10 minutes of `dags test`; this is a backstop.
+          for _ in $(seq 900); do [ -s dag-out/exit ] && break; sleep 1; done
+          cat dag-out/result.log
+          tail -n 25 dag-out/*.txt dag-out/stub.log || true
+          exit "$(cat dag-out/exit 2> /dev/null || echo 1)"
       - name: keep the whole logs of a failed run
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: dag-test-logs
-          path: out/
+          name: airflow-logs
+          path: |
+            dag-out/
+            out/
           retention-days: 7
 
   terraform:
