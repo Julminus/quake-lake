@@ -525,9 +525,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **317 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 299 of them run, in about
-  25 s (one run on 2026-12-13, with 276; 51 s with coverage, 299 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **330 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 312 of them run, in about
+  25 s (one run on 2026-12-13, with 276; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
@@ -732,7 +732,7 @@ still exports to the gold volume, where the dashboard reads.
   installs them); `.streamlit/config.toml` keeps it on 127.0.0.1 with no telemetry.
 
 - **`docker compose up -d --wait`** (or `make airflow`) starts MinIO, Postgres and Airflow
-  3.3 (LocalExecutor: an API server, a scheduler that runs the tasks, a DAG processor). The
+  3.4 (LocalExecutor: an API server, a scheduler that runs the tasks, a DAG processor). The
   DAG in [`dags/quake_lake_daily.py`](dags/quake_lake_daily.py) is unpaused and runs at
   00:00 UTC every day, catching up one run per day from `QUAKE_LAKE_START_DATE`. Its tasks
   are the steps of `make run`, then `make freshness`, on MinIO:
@@ -875,7 +875,11 @@ has been run, since nothing has been applied.
 `make backfill` fetches everything since 2015 into `lake/bronze` (about 2.5 minutes), and
 `make silver` rebuilds silver from it. The CLI writes bronze to `$BRONZE_URI` when it is set,
 else to `lake/bronze`, and silver to `$SILVER_URI`, else `lake/silver`; `--bronze` and
-`--silver` override them. `make run` does a BMKG snapshot, the USGS events added, revised or
+`--silver` override them. The fetch asks USGS and BMKG at their real addresses unless
+`QUAKE_LAKE_USGS_URL` (the query endpoint, `https://earthquake.usgs.gov/fdsnws/event/1/query`)
+or `QUAKE_LAKE_BMKG_URL` (the feeds' folder, `https://data.bmkg.go.id/DataMKG/TEWS`) is set,
+as CI's whole-DAG test does; a set value must be http(s) with a host, and no query or
+user:password@. `make run` does a BMKG snapshot, the USGS events added, revised or
 deleted in the last 7 days, silver and gold. Run dbt from the repository root (the Makefile does):
 the default paths are
 relative to it, and the folder `$GOLD_DB` goes in must exist.
@@ -1277,12 +1281,24 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   `silver`, `gold` and `freshness` with `airflow tasks test` on the Palu fixture in MinIO
   (nothing fetched): silver must write the fixture's 81 events to S3, gold must read them
   back through httpfs and pass dbt's tests, and freshness must fail, since the day is from
-  2018. The `usgs` and `bmkg` tasks need the network and aren't run in CI; the test of the
-  USGS command renders its template. `airflow dags test` would run the whole DAG, but in
-  Airflow 3.3.2 it ends in a traceback and a non-zero exit once a DAG with a deadline
-  alert succeeds
-  ([apache/airflow#73428](https://github.com/apache/airflow/issues/73428); fixed in
-  Airflow 3.4.1, released 2026-12-14, which this image doesn't use yet).
+  2018; the test of the USGS command renders its template.
+- **CI runs the whole DAG, fetch included, with no network.** The `dag-test` job runs
+  [`tests/dag_test.sh`](tests/dag_test.sh) in the Airflow image under `docker run --network
+  none`: [`tests/stub_sources.py`](tests/stub_sources.py) answers on 127.0.0.1 with the
+  recorded BMKG feeds and the recorded daily USGS query (`QUAKE_LAKE_BMKG_URL` and
+  `QUAKE_LAKE_USGS_URL` point the fetch at it), then `airflow dags test quake_lake 2026-12-14`
+  runs every task in one process on SQLite, as a manual run, so `latest_only` lets `bmkg`
+  through. The job checks that the run and all 7 tasks succeeded, that the stub got exactly
+  the 3 feeds and 1 query, and the rows: 94 records fetched, 91 events in `fct_earthquakes`
+  (2 repeats dropped, 1 BMKG event merged into USGS's) and in each of the 5 exported marts
+  (38, 91, 99, 239 and 36). `freshness` is marked successful, not run: it compares silver
+  with the clock, and the recordings are weeks old (the `airflow` job checks that it fails).
+  On the first green run the job took 1 min 35 s, 60 s of it building the image; `dags test`
+  itself 19 s (the run 14.7 s). It needs Airflow 3.4.1: 3.3.2's `dags test` ended in a
+  traceback and a non-zero exit once a DAG with a deadline alert succeeded
+  ([apache/airflow#73428](https://github.com/apache/airflow/issues/73428)). A `dags test`
+  run logs no queued time (`queued_at: None`) and is over long before the hour, so the
+  deadline alert never fires here; its own tests and `docs/results/alerts-s12l.log` cover it.
 - **Terraform: plan only, and a plan needs no AWS account.** Nothing is applied (no cloud
   spend without a decision). With `plan_without_credentials=true` the provider gets
   placeholder keys and skips its start-up calls (checking the keys, looking up the account);
@@ -1445,11 +1461,12 @@ AI agents. The results that most need a person:
   on S3 (its `minio` target
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
-- **Airflow, later:** a whole-DAG test with `airflow dags test`. apache/airflow#73428 is
-  fixed in Airflow 3.4.1 (released 2026-12-14; checked that day), so it now needs the image
-  moved from 3.3.2 to 3.4.1, and the fetch's BMKG and USGS addresses made configurable so CI
-  can point them at recorded responses (a DAG run fetches live). (Done: failures and the deadline alert
-  posted to a chat webhook, 2026-12-13.)
+- **Airflow, later:** a whole-DAG test of a failure path (a source answering 503, then the
+  retries and the alert), with the stub made to fail on request; the compose stack itself
+  (Postgres, the scheduler, the API server) on 3.4.1 is only exercised by the `airflow` job's
+  `airflow tasks test` and `db migrate`, not by a scheduled run. (Done: failures and the
+  deadline alert posted to a chat webhook, 2026-12-13; the whole DAG with `airflow dags
+  test` on Airflow 3.4.1 against recorded answers, in CI, 2026-12-14.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
