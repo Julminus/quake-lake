@@ -111,12 +111,25 @@ def test_bad_events_are_refused_before_any_request(net, bronze, event):
     assert net.urls == []
 
 
-@pytest.mark.parametrize("env", ["QUAKE_LAKE_USGS_URL", "QUAKE_LAKE_BMKG_URL"])
-def test_a_bad_source_url_is_refused_once_before_any_request(net, bronze, monkeypatch, env):
+@pytest.mark.parametrize(
+    ("env", "failed", "fetched"),
+    [
+        ("QUAKE_LAKE_USGS_URL", "usgs", ["source=bmkg"] * 3),
+        ("QUAKE_LAKE_BMKG_URL", "bmkg", ["source=usgs"]),
+    ],
+)
+def test_a_bad_source_url_is_one_error_and_the_other_source_is_still_fetched(
+    net, bronze, monkeypatch, caplog, env, failed, fetched
+):
     monkeypatch.setenv(env, "http://example.org/plain")
-    with pytest.raises(ValueError, match=f"^{env} must be an https URL"):
+    with pytest.raises(
+        RuntimeError, match=f"^ingest failed for {failed}: .*{env} must be an https"
+    ):
         lambda_handler({}, None)
-    assert net.urls == []
+    assert [k.split("/")[0] for k in bronze.list()] == fetched
+    assert len(net.urls) == len(fetched)
+    (error,) = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+    assert error.startswith(f"{failed} failed")
 
 
 def test_needs_bronze_uri(net, monkeypatch):

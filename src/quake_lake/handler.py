@@ -22,8 +22,6 @@ from quake_lake.ingest import (
     BMKG_URL,
     BMKG_URL_ENV,
     HISTORY_START,
-    USGS_URL,
-    USGS_URL_ENV,
     Written,
     ingest_bmkg,
     ingest_usgs,
@@ -60,29 +58,27 @@ def lambda_handler(event: dict[str, Any] | None, context: object = None) -> dict
     storage = open_storage(os.environ["BRONZE_URI"])
     # BMKG first and one feed at a time: its feeds only hold the latest events, so
     # neither a broken feed nor a slow USGS may cost the others their snapshot.
-    # USGS can be fetched again at any time.
-    # Each address is checked once, before any fetch: a bad one fails the invocation once.
+    # USGS can be fetched again at any time. Each address is checked once: a bad BMKG one is
+    # one error, not one per feed, and a bad address doesn't cost the other source its fetch.
     steps: list[tuple[str, Callable[[], list[Written]]]] = []
+    errors: dict[str, str] = {}
     if "bmkg" in sources:
-        bmkg = source_url(BMKG_URL_ENV, BMKG_URL)
-        steps += [
-            (f"bmkg {f}", partial(ingest_bmkg, storage, now=now, feeds=[f], base=bmkg))
-            for f in BMKG_FEEDS
-        ]
-    if "usgs" in sources:
+        try:
+            bmkg = source_url(BMKG_URL_ENV, BMKG_URL)
+        except ValueError as e:
+            log.error("bmkg failed: %s", e)
+            errors["bmkg"] = f"ValueError: {e}"
+        else:
+            steps += [
+                (f"bmkg {f}", partial(ingest_bmkg, storage, now=now, feeds=[f], base=bmkg))
+                for f in BMKG_FEEDS
+            ]
+    if "usgs" in sources:  # one step, so ingest_usgs's own check is once per invocation
         changed = now - timedelta(days=days)
-        usgs = partial(
-            ingest_usgs,
-            storage,
-            [(HISTORY_START, now)],
-            now=now,
-            updated_after=changed,
-            base=source_url(USGS_URL_ENV, USGS_URL),
-        )
+        usgs = partial(ingest_usgs, storage, [(HISTORY_START, now)], now=now, updated_after=changed)
         steps.append(("usgs", usgs))
 
     written: list[Written] = []
-    errors: dict[str, str] = {}
     for name, step in steps:
         try:
             for w in step():
