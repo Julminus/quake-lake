@@ -805,7 +805,10 @@ flowchart LR
 
 ## Quickstart
 
-Needs [uv](https://docs.astral.sh/uv/) and GNU make; Docker for MinIO.
+Needs [uv](https://docs.astral.sh/uv/) and GNU make; Docker for MinIO. On Windows, clone into a
+folder whose path is under about 110 characters, or enable long paths: dbt's `metricflow`
+dependency puts a module 145 characters deep in `.venv`, and past Windows' 260-character limit
+`dbt build` fails with `No module named 'metricflow_semantic_interfaces...'`.
 
 ```bash
 git clone https://github.com/Julminus/quake-lake && cd quake-lake
