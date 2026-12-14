@@ -527,12 +527,12 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 - **360 offline tests** (recorded responses and small built records) at 100% branch
   coverage of the Python package (CI fails below 90%). On Windows 342 of them run, in about
-  25 s (one run on 2026-12-13, with 276; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+  34 s (one run on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
   18 values refused (other schemes, no host, a bad port, an empty `?` or `#`, a newline or
-  space, plain http to another machine), 4 allowed (plain http to localhost and ::1), the
+  space, plain http to another machine), 4 allowed (plain http to localhost and ::1, and https), the
   defaults being https, 6 refused values that hold a secret and must not be echoed, an
   address checked once and passed on, the CLI's single error line for each source, the Lambda's (the other source
   still fetched),
@@ -890,7 +890,7 @@ or `QUAKE_LAKE_BMKG_URL` (the feeds' folder, `https://data.bmkg.go.id/DataMKG/TE
 as CI's whole-DAG test does; a set value must be https with a host (plain http only to
 127.0.0.1, ::1 or localhost, the stand-in server's), and no query, fragment,
 user:password@, bad port or whitespace (a refused value isn't printed). Each address is
-checked once per run, before any request, so a bad one is one error line. The fetch follows
+checked once per run, before that source's first request, so a bad one is one error line. The fetch follows
 redirects, except from https to anything else (http, ftp): that fails at once, unretried. compose.yaml doesn't pass them to Airflow's containers, so the compose DAG
 always fetches live. `make run` does a BMKG snapshot, the USGS events added, revised or
 deleted in the last 7 days, silver and gold. Run dbt from the repository root (the Makefile does):
