@@ -525,15 +525,20 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **342 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 324 of them run, in about
+- **360 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 342 of them run, in about
   25 s (one run on 2026-12-13, with 276; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 25
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
-  15 values refused (other schemes, no host, a bad port, an empty `?` or `#`, a newline or
-  space), 6 refused values that hold a secret and must not be echoed, the CLI's message,
-  and the CLI fetching from `tests/stub_sources.py` over real HTTP. 7
+  18 values refused (other schemes, no host, a bad port, an empty `?` or `#`, a newline or
+  space, plain http to another machine), 4 allowed (plain http to localhost and ::1), the
+  defaults being https, 6 refused values that hold a secret and must not be echoed, an
+  address checked once and passed on, the CLI's single error line for each source, the Lambda's (the other source
+  still fetched),
+  and the CLI fetching from `tests/stub_sources.py` over real HTTP. 6 are for redirects
+  (same scheme and http to https followed; https to http, HTTP or ftp refused at once, also
+  as the second hop). 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
   short to split and another 400 both fail as before, a bad piece stores no piece, and
@@ -882,8 +887,11 @@ else to `lake/bronze`, and silver to `$SILVER_URI`, else `lake/silver`; `--bronz
 `--silver` override them. The fetch asks USGS and BMKG at their real addresses unless
 `QUAKE_LAKE_USGS_URL` (the query endpoint, `https://earthquake.usgs.gov/fdsnws/event/1/query`)
 or `QUAKE_LAKE_BMKG_URL` (the feeds' folder, `https://data.bmkg.go.id/DataMKG/TEWS`) is set,
-as CI's whole-DAG test does; a set value must be http(s) with a host, and no query,
-fragment, user:password@, bad port or whitespace (a refused value isn't printed). compose.yaml doesn't pass them to Airflow's containers, so the compose DAG
+as CI's whole-DAG test does; a set value must be https with a host (plain http only to
+127.0.0.1, ::1 or localhost, the stand-in server's), and no query, fragment,
+user:password@, bad port or whitespace (a refused value isn't printed). Each address is
+checked once per run, before any request, so a bad one is one error line. The fetch follows
+redirects, except from https to anything else (http, ftp): that fails at once, unretried. compose.yaml doesn't pass them to Airflow's containers, so the compose DAG
 always fetches live. `make run` does a BMKG snapshot, the USGS events added, revised or
 deleted in the last 7 days, silver and gold. Run dbt from the repository root (the Makefile does):
 the default paths are
@@ -1290,9 +1298,11 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   built its async engine on asyncpg (3.4 prefers psycopg 3 when it is installed; the image
   has psycopg2 and asyncpg, as compose.yaml's URL expects) and can query Postgres with it,
   and that the API server starts and reports healthy.
-- **CI runs the whole DAG, fetch included, with no network.** The `dag-test` job runs
-  [`tests/dag_test.sh`](tests/dag_test.sh) in the Airflow image under `docker run --network
-  none`: [`tests/stub_sources.py`](tests/stub_sources.py) answers on 127.0.0.1 with the
+- **CI runs the whole DAG, fetch included, with no network.** The `airflow` job starts
+  [`tests/dag_test.sh`](tests/dag_test.sh) in the background right after its one image build
+  (until 2026-12-14 a `dag-test` job built the same image again), in the Airflow image under
+  `docker run --network none`, while the steps above use compose's stack; a last step waits
+  for it and fails the job on its exit code. In it, [`tests/stub_sources.py`](tests/stub_sources.py) answers on 127.0.0.1 with the
   recorded BMKG feeds and the recorded daily USGS query (`QUAKE_LAKE_BMKG_URL` and
   `QUAKE_LAKE_USGS_URL` point the fetch at it), then `airflow dags test quake_lake 2026-12-14`
   runs every task in one process on SQLite, as a manual run, so `latest_only` lets `bmkg`
@@ -1302,8 +1312,9 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   into USGS's, 91 events written) and the rows: 91 in `fct_earthquakes`, and 38, 91, 99, 239
   and 36 in the 5 exported marts. `freshness` is marked successful, not run: it compares silver
   with the clock, and the recordings are weeks old (the `airflow` job checks that it fails).
-  On the first green run the job took 1 min 39 s, 60 s of it building the image; `dags test`
-  itself 19 s (the run 14.7 s). It needs Airflow 3.4.1: 3.3.2's `dags test` ended in a
+  On its first green run, as a job of its own, it took 1 min 39 s, 60 s of it building the
+  image; `dags test` itself 19 s (the run 14.7 s). Inside the `airflow` job it costs no extra
+  build and finishes while the compose steps run (`dags test` 15 s). It needs Airflow 3.4.1: 3.3.2's `dags test` ended in a
   traceback and a non-zero exit once a DAG with a deadline alert succeeded
   ([apache/airflow#73428](https://github.com/apache/airflow/issues/73428)). A `dags test`
   run logs no queued time (`queued_at: None`) and is over long before the hour, so the
@@ -1478,7 +1489,8 @@ AI agents. The results that most need a person:
   is exercised by the `airflow` job (`db migrate`, `airflow tasks test`, the async engine,
   the API server's health), not yet by a scheduled run. (Done: failures and the
   deadline alert posted to a chat webhook, 2026-12-13; the whole DAG with `airflow dags
-  test` on Airflow 3.4.1 against recorded answers, in CI, 2026-12-14.)
+  test` on Airflow 3.4.1 against recorded answers, in CI, 2026-12-14; one image build for
+  both, 2026-12-14.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
@@ -1490,7 +1502,9 @@ AI agents. The results that most need a person:
   step for new places only, batch-independent, and writing only the months that changed,
   2026-12-14.)
 - **Bronze, later:** events USGS moves out of the box (none in a year here): a second,
-  wider box for the update-time query, if one ever does.
+  wider box for the update-time query, if one ever does. (Done, 2026-12-14: a set source
+  address must be https unless it is this machine, is checked once per run, and a redirect
+  from https to http is refused.)
 - **Done, 2026-12-14:** a query over USGS's 20,000-event limit is split by origin time.
   Only tested on recorded answers, since no week here has come near the limit; the CLI's
   event total counts an event that sits exactly on a cut twice (silver keeps one). Its
