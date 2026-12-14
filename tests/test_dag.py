@@ -74,6 +74,29 @@ def test_the_deadline_message_says_how_long_ago_the_run_was_queued():
     )
 
 
+def test_the_deadline_message_from_the_context_airflow_3_4_1_passed():
+    # Recorded live (docs/results/alerts-s12u.log): 3.4.1 stores the context serde-encoded
+    # and hands the callback a datetime deadline_time, where the tests above use a string.
+    context = {
+        "dag_run": {
+            "dag_id": "quake_lake",
+            "dag_run_id": "manual__2026-12-14T18:41:25.378442+00:00",
+            "state": "running",
+            "queued_at": "2026-12-14T18:41:25.406856Z",
+            "logical_date": None,
+        },
+        "deadline": {
+            "id": "01a275dc-0df9-7ad4-8365-7c44b298033a",
+            "deadline_time": datetime(2026, 12, 14, 18, 41, 55, 406856, tzinfo=UTC),
+        },
+    }
+    now = datetime(2026, 12, 14, 18, 41, 55, 599736, tzinfo=UTC)
+    assert deadline_message(context, now) == (  # the text the receiver got
+        "quake_lake run manual__2026-12-14T18:41:25.378442+00:00 missed its deadline of "
+        "2026-12-14 18:41:55.406856+00:00 (state: running), queued 1 min ago"
+    )
+
+
 @pytest.mark.parametrize("queued_at", [None, "2026-11-24T00:00:00", "soon"])
 def test_the_deadline_message_without_a_usable_queued_time(queued_at):
     # None, a time with no zone (can't be compared with an aware now) and a bad value.

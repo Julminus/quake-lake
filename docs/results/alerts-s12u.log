@@ -1,0 +1,67 @@
+# The quake_lake DAG's alerts posted to a webhook, checked live on Airflow 3.4.1 (S12u,
+# 2026-12-14 UTC). The S12l check (alerts-s12l.log) was on 3.3.2; 3.4 changed how a deadline
+# callback's arguments are stored and decoded, and an `airflow dags test` run never fires it.
+#
+# Setup: the repo's compose stack at f01d5bf (image apache/airflow:slim-3.4.1-python3.12,
+# `airflow version` 3.4.1, LocalExecutor) as a separate compose project
+# (`-p quake-lake-alertcheck`, fresh volumes, removed after with `down -v`), with an
+# override file that wasn't committed. It changed:
+#   - /opt/airflow/dags: a copy of dags/quake_lake_daily.py with the deadline interval
+#     edited to 30 s (committed: 1 hour; no setting changes it);
+#   - SILVER_URI=s3://no-such-bucket-s12u/silver, so silver fails all 3 tries (NoSuchBucket);
+#   - QUAKE_LAKE_START_DATE=2026-12-15, so no catch-up runs, only the manual one;
+#   - QUAKE_LAKE_ALERT_WEBHOOK=http://receiver:8765/hooks/T000/SECRET: a receiver service
+#     (python:3.12-slim, stdlib http.server, answers 200) in the compose network that prints
+#     each request as one JSON line. Plain http is allowed for the webhook (http or https);
+#     the https-only rule of S12t is for the source feeds. The webhook refuses redirects;
+#     the receiver never sends one.
+#
+# Timeline (UTC):
+#   18:41:25.378  `airflow dags trigger quake_lake` (CLI); queued_at 18:41:25.407
+#   18:41:30      latest_only, usgs, bmkg succeeded (real BMKG and USGS fetches)
+#   18:41:32.4    silver try 1 failed (NoSuchBucket) -> up_for_retry
+#   18:41:55.407  the deadline (queued_at + 30 s)
+#   18:41:55.600  missed_deadline ran as a LocalExecutor callback workload (0.08 s)
+#   18:41:55.602  POST 1 received: 0.20 s after the deadline
+#   18:43:34.3    silver try 2 failed -> up_for_retry (no POST, no retry callback)
+#   18:45:36.3    silver try 3 failed for good; task_failed logged at 18:45:36.416
+#   18:45:36.418  POST 2 received: 0.08 s after try 3's error line
+#   18:45:39.4    run state: failed
+#   18:46:09      still exactly 2 POSTs; stack taken down at 18:46:22
+#
+# The receiver got exactly two POSTs, one per alert, none for the two tries that were retried:
+{"received_at": "2026-12-14T18:41:55.602+00:00", "method": "POST", "path": "/hooks/T000/SECRET", "content_type": "application/json", "content_length": "158", "user_agent": "Python-urllib/3.12", "json": {"text": "quake_lake run manual__2026-12-14T18:41:25.378442+00:00 missed its deadline of 2026-12-14 18:41:55.406856+00:00 (state: running), queued 1 min ago"}, "raw": null}
+{"received_at": "2026-12-14T18:45:36.418+00:00", "method": "POST", "path": "/hooks/T000/SECRET", "content_type": "application/json", "content_length": "230", "user_agent": "Python-urllib/3.12", "json": {"text": "quake_lake task silver failed for good (try 3) in run manual__2026-12-14T18:41:25.378442+00:00\nLog: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-14T18%3A41%3A25.378442%2B00%3A00/tasks/silver?try_number=3"}, "raw": null}
+#
+# "queued 1 min ago" is 30.2 s rounded to whole minutes (the message's format, unchanged).
+#
+# The callbacks' own log lines (scheduler container; line numbers match plugins/ at f01d5bf).
+# New in 3.4.1: the deadline callback also gets a log file of its own,
+# /opt/airflow/logs/executor_callbacks/quake_lake/<run id>/<callback id>, holding the same line.
+2026-12-14 18:41:55.599736+00:00 [error    ] quake_lake run manual__2026-12-14T18:41:25.378442+00:00 missed its deadline of 2026-12-14 18:41:55.406856+00:00 (state: running), queued 1 min ago [quake_lake_alerts] loc=quake_lake_alerts.py:108
+2026-12-14 18:41:55.603184+00:00 [info     ] Callback executed successfully [callback_runner] callback_path=quake_lake_alerts.missed_deadline loc=callback_supervisor.py:190
+2026-12-14 18:45:36.416311+00:00 [error    ] quake_lake task silver failed for good (try 3) in run manual__2026-12-14T18:41:25.378442+00:00
+Log: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-14T18%3A41%3A25.378442%2B00%3A00/tasks/silver?try_number=3 [quake_lake_alerts] dag_id=quake_lake loc=quake_lake_alerts.py:85 map_index=-1 run_id=manual__2026-12-14T18:41:25.378442+00:00 task_id=silver ti_id=01a275de-05a8-7608-b54d-b975e4e12af7 try_number=3
+#
+# What 3.4.1 stored for the deadline callback (`select data from callback` in Airflow's
+# Postgres; state success, type executor, fetch_method import_path). The __var/__type
+# wrappers are the column's own encoding (Airflow's ExtendedJSON, the deadline time as epoch
+# seconds), undone when the row is read. "kwargs_encoding": "serde" is 3.4's marker telling
+# the callback runner to serde-decode the callback's own kwargs on the worker; the context,
+# which the scheduler adds, is left as it is. The callback got dag_run as a plain dict of the
+# REST API's fields (queued_at an ISO string ending in Z, logical_date null for a manual run)
+# and deadline_time as a datetime, whose str() is the text above. The message code reads only
+# dag_run's dag_id, dag_run_id, state and queued_at, and deadline_time's str(), so it needed
+# no change;
+# tests/test_dag.py::test_the_deadline_message_from_the_context_airflow_3_4_1_passed pins
+# this context and the exact text above.
+{"__var": {"path": "quake_lake_alerts.missed_deadline", "dag_id": "quake_lake", "kwargs": {"__var": {"context": {"__var": {"dag_run": {"__var": {"conf": {"__var": {}, "__type": "dict"}, "note": null, "state": "running", "dag_id": "quake_lake", "duration": null, "end_date": null, "run_type": "manual", "queued_at": "2026-12-14T18:41:25.406856Z", "run_after": "2026-12-14T18:41:25.378442Z", "team_name": null, "dag_run_id": "manual__2026-12-14T18:41:25.378442+00:00", "start_date": "2026-12-14T18:41:26.443699Z", "dag_versions": [{"__var": {"id": "01a275db-6b06-7552-9146-654622330ac9", "dag_id": "quake_lake", "bundle_url": null, "created_at": "2026-12-14T18:40:43.782857Z", "bundle_name": "dags-folder", "bundle_version": null, "version_number": 1, "dag_display_name": "quake_lake"}, "__type": "dict"}], "logical_date": null, "triggered_by": "cli", "partition_key": null, "bundle_version": null, "partition_date": null, "dag_display_name": "quake_lake", "data_interval_end": null, "data_interval_start": null, "triggering_user_name": "airflow", "last_scheduling_decision": "2026-12-14T18:41:55.408960Z"}, "__type": "dict"}, "deadline": {"__var": {"id": "01a275dc-0df9-7ad4-8365-7c44b298033a", "deadline_time": {"__var": 1797273715.406856, "__type": "datetime"}}, "__type": "dict"}}, "__type": "dict"}}, "__type": "dict"}, "prefix": "deadline_alerts", "executor": null, "dag_run_id": "1", "deadline_id": "01a275dc-0df9-7ad4-8365-7c44b298033a", "kwargs_encoding": "serde"}, "__type": "dict"}
+#
+# "SECRET" (the webhook's path) in the scheduler, API server, DAG processor, Postgres and MinIO
+# container logs, and in the 8 files under /opt/airflow/logs (task, DAG processor and
+# callback logs): 0 matches.
+#
+# Memory: the stack with the receiver at about 1.2 GiB (`docker stats`, during the run:
+# scheduler 540-590 MiB, API server 284, DAG processor 171, Postgres 82, MinIO 64-68,
+# receiver 16). Windows, sampled every ~10 s from the image build to the teardown:
+# commit peaked at 32.96 GB, used RAM at 22.68 GB (before the build: 30.4 GB, 20.1 GB).
