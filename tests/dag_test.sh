@@ -51,7 +51,7 @@ marts = {
     "agg_province_magnitude": 36,
 }
 rows = {
-    m: duckdb.sql(f"select count(*) from '/app/lake/gold_parquet/{m}.parquet'").fetchone()[0]
+    m: gold.execute(f"select count(*) from '/app/lake/gold_parquet/{m}.parquet'").fetchone()[0]
     for m in marts
 }
 assert rows == marts, rows
