@@ -101,7 +101,7 @@ def main() -> None:
         same = compare(here / "airflow.duckdb", here / "local.duckdb")
 
     report = {
-        "airflow": "3.3.2 (apache/airflow:slim-3.3.2-python3.12), LocalExecutor, Postgres 16",
+        "airflow": "3.4.1 (apache/airflow:slim-3.4.1-python3.12), LocalExecutor, Postgres 16",
         "start_date": args.start.isoformat(),
         "images": images(),
         "compose_up_seconds": round(up_seconds, 1),
@@ -275,7 +275,7 @@ class Sampler:
 
 
 def images() -> dict[str, str]:
-    names = ("quake-lake-airflow:dev", "apache/airflow:slim-3.3.2-python3.12", "quake-lake:dev")
+    names = ("quake-lake-airflow:dev", "apache/airflow:slim-3.4.1-python3.12", "quake-lake:dev")
     sizes = {}
     for name in names:
         out = subprocess.run(

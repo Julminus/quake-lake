@@ -18,10 +18,11 @@ RUN uv sync --locked --no-dev --no-editable
 # and the pipeline in a virtualenv of its own, /app/.venv, built against this image's
 # Python, so Airflow's pinned dependencies and dbt's never have to agree. Tasks call
 # /app/.venv/bin/... .
-FROM apache/airflow:slim-3.3.2-python3.12@sha256:a54e7bd6c4d7a17e55cd14b0ead257877b8f8111680d2692cbdba2ff32bd3ff3 AS airflow
-# The metadata database is Postgres; the slim image has no drivers for it (Airflow 3
-# uses psycopg2 and asyncpg). These are the versions Airflow 3.3.2's constraints pin.
-RUN pip install --no-cache-dir "apache-airflow==3.3.2" "psycopg2-binary==2.9.13" "asyncpg==0.31.0"
+FROM apache/airflow:slim-3.4.1-python3.12@sha256:905da62be50f8121ff4ee61efd567bf196ac575dd86f5fce487fdb53ef06f4f8 AS airflow
+# The metadata database is Postgres; the slim image has no drivers for it. compose.yaml's
+# URL names psycopg2, and with psycopg (3) not installed Airflow 3.4 takes asyncpg for its
+# async engine. These are the versions Airflow 3.4.1's constraints pin.
+RUN pip install --no-cache-dir "apache-airflow==3.4.1" "psycopg2-binary==2.9.13" "asyncpg==0.32.0"
 USER root
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app

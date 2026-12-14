@@ -89,7 +89,7 @@ jobs:
             /fixtures/usgs-palu-2018-09-28.json \
             "local/lake/bronze/source=usgs/ingest_date=2026-11-20/20180928T000000Z_20180929T000000Z.json"
           # `airflow tasks test` exits 0 when the task fails, so each step reads the log.
-          # (`airflow dags test` can't run a DAG with a deadline in 3.3.2: apache/airflow#73428, fixed in 3.4.1.)
+          # (The dag-test job runs the whole DAG with `airflow dags test`, on recorded answers.)
           # One container for all four: every `compose run` with deps re-runs airflow-init.
           mkdir -m 777 out
           docker compose run --rm -v "$PWD/out:/out" --entrypoint bash airflow-cli -c \
@@ -104,6 +104,23 @@ jobs:
           # The recorded day is from 2018: freshness must fail the task.
           grep "ERROR STALE freshness of silver.events" out/freshness.txt
           grep "Task failed" out/freshness.txt
+
+  dag-test:
+    # The whole DAG in one `airflow dags test` (Airflow 3.4.1+: apache/airflow#73428), with no
+    # network: BMKG and USGS are tests/stub_sources.py, answering with the recorded fixtures.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: build the Airflow image (compose.yaml)
+        run: docker compose build airflow-cli
+      - name: airflow dags test quake_lake, against the recorded fixtures (tests/dag_test.sh)
+        run: |
+          mkdir -m 777 out
+          docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/out:/out"             -v "$PWD/dags:/opt/airflow/dags:ro" -v "$PWD/plugins:/opt/airflow/plugins:ro"             -e AIRFLOW__CORE__LOAD_EXAMPLES=false             -e QUAKE_LAKE_USGS_URL=http://127.0.0.1:8765/fdsnws/event/1/query             -e QUAKE_LAKE_BMKG_URL=http://127.0.0.1:8765/DataMKG/TEWS             -e BRONZE_URI=/tmp/lake/bronze -e SILVER_URI=/tmp/lake/silver             --entrypoint bash quake-lake-airflow:dev /repo/tests/dag_test.sh
+      - name: the run's logs
+        if: always()
+        run: tail -n 25 out/*.txt out/stub.log || true
 
   terraform:
     runs-on: ubuntu-latest
