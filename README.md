@@ -328,7 +328,7 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   6.1 MB at a year, and pyarrow stored that list twice; it now keeps a digest). Peak memory of the measuring process: 1.5 GB (the full
   rebuild at + 365 days, 326,930 records).
 - **Since 2026-12-14 an incremental run computes provinces only for new places and rewrites
-  only the months that changed: 0.28 s instead of 1.28 s on today's lake** (S12q,
+  only the months that changed: 0.28 s instead of 1.28 s on the 13 December lake** (S12q,
   [`incremental-silver-s12q.json`](docs/results/incremental-silver-s12q.json), before:
   [`…-s12q-before.json`](docs/results/incremental-silver-s12q-before.json), both with the same
   script on the same 161-object copy of the lake, 7 alternated pairs each, medians, the
@@ -525,9 +525,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **316 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 298 of them run, in about
-  25 s (one run on 2026-12-13, with 276; 52 s with coverage, 298 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **317 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 299 of them run, in about
+  25 s (one run on 2026-12-13, with 276; 51 s with coverage, 299 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a

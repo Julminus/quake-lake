@@ -47,3 +47,8 @@ def test_scrub_replaces_the_scratch_before_the_repo_that_holds_it() -> None:
     assert (
         m._scrub(out, scratch) == f"wrote to {Path('<scratch>/silver')} and {Path('<repo>/lake')}"
     )
+
+
+def test_state_is_left_out_of_the_file_comparison() -> None:
+    files = {"events/year=2026/month=12/part-0.parquet": "d1", m.STATE: "s"}
+    assert m._without_state(files) == {"events/year=2026/month=12/part-0.parquet": "d1"}

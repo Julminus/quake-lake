@@ -47,7 +47,7 @@ def main() -> None:
         sys.exit("--scratch must be outside lake/ (and not hold it)")
     if (
         scratch.exists()
-        and any(scratch.iterdir())
+        and (not scratch.is_dir() or any(scratch.iterdir()))
         and not (scratch / "gold-before.duckdb").exists()
     ):
         sys.exit(f"{scratch} is not empty and not this script's: pick a new folder")
@@ -103,7 +103,7 @@ def main() -> None:
         "incremental_equals_full": identity,
         "fct_earthquakes_changes": _fact_diff(scratch / "gold-before.duckdb", lake / "gold.duckdb"),
     }
-    out = args.out
+    out = ROOT / args.out  # an absolute --out stays as it is
     out.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
     print(f"wrote {out}", file=sys.stderr)
 
