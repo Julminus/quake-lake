@@ -82,8 +82,9 @@ jobs:
         # Its result is read by the last steps; dag-out/exit appears when it ends.
         run: |
           mkdir -m 777 dag-out
-          # timeout: dag-out/exit is written even if db migrate hangs, before the job's limit.
-          nohup bash -c 'timeout -k 30s 14m docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/dag-out:/out" \
+          # timeout: dag-out/exit is written even if db migrate hangs, before the job's limit;
+          # --init passes its SIGTERM on to the script, so the container stops too (exit 124).
+          nohup bash -c 'timeout -k 30s 14m docker run --init --rm --network none -v "$PWD:/repo:ro" -v "$PWD/dag-out:/out" \
             -v "$PWD/dags:/opt/airflow/dags:ro" -v "$PWD/plugins:/opt/airflow/plugins:ro" \
             -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
             -e QUAKE_LAKE_USGS_URL=http://127.0.0.1:8765/fdsnws/event/1/query \
