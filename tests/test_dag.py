@@ -75,9 +75,9 @@ def test_the_deadline_message_says_how_long_ago_the_run_was_queued():
 
 
 def test_the_deadline_message_from_the_context_airflow_3_4_1_passed():
-    # Recorded live (docs/results/alerts-s12u.log): the dag_run fields 3.4.1 sent (extra
-    # keys, a null logical_date) and a datetime deadline_time, where the tests above use a
-    # string; 30.2 s since queued prints as "1 min".
+    # Recorded live (docs/results/alerts-s12u.log): a subset of the dag_run fields 3.4.1
+    # sent (its null logical_date included) and a datetime deadline_time, where the tests
+    # above use a string; 30.2 s since queued prints as "1 min".
     context = {
         "dag_run": {
             "dag_id": "quake_lake",

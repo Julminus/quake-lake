@@ -460,9 +460,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
   log. The webhook's path appeared in no container or task log
   ([`alerts-s12l.log`](docs/results/alerts-s12l.log)). **Again on Airflow 3.4.1**
   (2026-12-14 UTC, same method): exactly two POSTs, the deadline's 0.20 s after it passed
-  and silver's failure 8 ms after its third try was marked failed, as `application/json`
+  and silver's failure 8 ms after its third try logged its failure, as `application/json`
   with `{"text": ...}` and texts of the same form; nothing for the two retried tries, and
-  the path in none of the stack's service or task logs. 3.4 stores the callback's arguments
+  the path in none of the Airflow, Postgres or MinIO container logs or task logs. 3.4 stores the callback's arguments
   with a marker for decoding them on the worker, but the context the callback gets still
   has the fields the message reads (the deadline time as a datetime, which prints as
   before), so the code needed no change; a test now pins that context and the text

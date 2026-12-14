@@ -45,6 +45,10 @@
 2026-12-14 18:41:55.603184+00:00 [info     ] Callback executed successfully [callback_runner] callback_path=quake_lake_alerts.missed_deadline loc=callback_supervisor.py:190
 2026-12-14 18:45:36.416311+00:00 [error    ] quake_lake task silver failed for good (try 3) in run manual__2026-12-14T18:41:25.378442+00:00
 Log: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-14T18%3A41%3A25.378442%2B00%3A00/tasks/silver?try_number=3 [quake_lake_alerts] dag_id=quake_lake loc=quake_lake_alerts.py:85 map_index=-1 run_id=manual__2026-12-14T18:41:25.378442+00:00 task_id=silver ti_id=01a275de-05a8-7608-b54d-b975e4e12af7 try_number=3
+# The timeline's other scheduler lines (cut at "..."):
+2026-12-14T18:41:55.606643Z [info     ] Workload finished              [callback_supervisor] duration=0.07894066599692451 exit_code=0 loc=callback_supervisor.py:485 workload_id=01a275dc-0df7-75cb-8ad4-fcfa5ef2c964 workload_type=ExecutorCallback
+2026-12-14 18:45:36.335977+00:00 [info     ] error: An error occurred (NoSuchBucket) when calling the ListObjectsV2 operation: The specified bucket does not exist [airflow.task.hooks.airflow.providers.standard.hooks.subprocess.SubprocessHook] dag_id=quake_lake ... try_number=3
+2026-12-14 18:45:36.410375+00:00 [error    ] Task failed with exception     [task] dag_id=quake_lake error_detail=[{'exc_type': 'AirflowException', 'exc_value': 'Bash command failed. The command returned a non-zero exit code 1.', ...
 #
 # What 3.4.1 stored for the deadline callback (`select data from callback` in Airflow's
 # Postgres; state success, type executor, fetch_method import_path). The __var/__type
@@ -64,25 +68,30 @@ Log: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-14T18%3A41%3A25.
 # "SECRET" (the webhook's path) in the scheduler, API server, DAG processor, Postgres and MinIO
 # container logs (`docker compose logs <service> | grep -c SECRET`), in the 8 files under
 # /opt/airflow/logs (task, DAG processor and callback logs; `grep -rl SECRET`) and in the
-# callback row above: 0 matches. Not grepped: the one-off `compose run --rm airflow-cli`
-# containers (removed on exit; they ran `dags trigger`, `dags list-runs` and
-# `tasks states-for-dag-run`).
+# callback row above: 0 matches (the receiver's own log has it by design). Not grepped: the
+# one-shot airflow-init and createbucket containers, and the one-off
+# `compose run --rm airflow-cli` containers (removed on exit; they ran `dags list`,
+# `dags trigger`, `dags list-runs` and `tasks states-for-dag-run`).
 #
 # Memory: the stack with the receiver at about 1.2 GiB (`docker stats`, during the run:
 # scheduler 540-590 MiB, API server 284, DAG processor 171, Postgres 82, MinIO 64-68,
 # receiver 16). Windows, sampled every ~10 s from the image build to the teardown:
 # commit peaked at 32.96 GB, used RAM at 22.68 GB (before the build: 30.4 GB, 20.1 GB).
 #
-# To redo it: save the two files below (<dir> is any folder), copy the DAG with the
-# deadline edited, then, from the repo:
+# To redo it (with the main quake-lake stack down: same host ports): save the two files
+# below (<dir> is any folder), copy the DAG with the deadline edited, then, from the repo:
+#   mkdir -p <dir>/dags <dir>/receiver
 #   sed 's/interval=timedelta(hours=1)/interval=timedelta(seconds=30)/' \
 #     dags/quake_lake_daily.py > <dir>/dags/quake_lake_daily.py
 #   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml build airflow-init
 #   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml up -d --wait \
 #     receiver airflow-apiserver airflow-scheduler airflow-dag-processor
 #   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml \
+#     run --rm airflow-cli dags list          # repeat until it lists quake_lake
+#   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml \
 #     run --rm airflow-cli dags trigger quake_lake
-#   docker compose -p quake-lake-alertcheck logs -f receiver     # wait about 4.5 min
+#   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml \
+#     logs -f receiver                        # about 4.5 min for both POSTs
 #   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml \
 #     --profile tools down -v
 # In override.yaml, set QUAKE_LAKE_START_DATE to the next UTC day (no catch-up runs).
