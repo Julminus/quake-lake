@@ -104,6 +104,23 @@ jobs:
           # The recorded day is from 2018: freshness must fail the task.
           grep "ERROR STALE freshness of silver.events" out/freshness.txt
           grep "Task failed" out/freshness.txt
+      - name: Airflow 3.4's async engine is asyncpg on Postgres, and the API server starts
+        run: |
+          # 3.4 picks psycopg (3) for the async engine when it is installed; the image has
+          # psycopg2 and asyncpg only, as compose.yaml's postgresql+psycopg2 URL expects.
+          docker compose run --rm --no-deps --entrypoint python airflow-cli -c "
+          import asyncio, sqlalchemy as sa
+          from sqlalchemy.ext.asyncio import create_async_engine
+          from airflow import settings
+          url = settings.SQL_ALCHEMY_CONN_ASYNC
+          assert url.startswith('postgresql+asyncpg://'), url.split(':')[0]
+          async def dags():
+              async with create_async_engine(url).connect() as c:
+                  return (await c.execute(sa.text('select dag_id from dag'))).scalars().all()
+          print(asyncio.run(dags()))"
+          docker compose up -d --wait airflow-apiserver || { docker compose logs airflow-apiserver; exit 1; }
+          curl -sf http://127.0.0.1:8080/api/v2/monitor/health
+          docker compose down
 
   dag-test:
     # The whole DAG in one `airflow dags test` (Airflow 3.4.1+: apache/airflow#73428), with no
@@ -117,10 +134,23 @@ jobs:
       - name: airflow dags test quake_lake, against the recorded fixtures (tests/dag_test.sh)
         run: |
           mkdir -m 777 out
-          docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/out:/out"             -v "$PWD/dags:/opt/airflow/dags:ro" -v "$PWD/plugins:/opt/airflow/plugins:ro"             -e AIRFLOW__CORE__LOAD_EXAMPLES=false             -e QUAKE_LAKE_USGS_URL=http://127.0.0.1:8765/fdsnws/event/1/query             -e QUAKE_LAKE_BMKG_URL=http://127.0.0.1:8765/DataMKG/TEWS             -e BRONZE_URI=/tmp/lake/bronze -e SILVER_URI=/tmp/lake/silver             --entrypoint bash quake-lake-airflow:dev /repo/tests/dag_test.sh
+          docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/out:/out" \
+            -v "$PWD/dags:/opt/airflow/dags:ro" -v "$PWD/plugins:/opt/airflow/plugins:ro" \
+            -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
+            -e QUAKE_LAKE_USGS_URL=http://127.0.0.1:8765/fdsnws/event/1/query \
+            -e QUAKE_LAKE_BMKG_URL=http://127.0.0.1:8765/DataMKG/TEWS \
+            -e BRONZE_URI=/tmp/lake/bronze -e SILVER_URI=/tmp/lake/silver \
+            --entrypoint bash quake-lake-airflow:dev /repo/tests/dag_test.sh
       - name: the run's logs
         if: always()
         run: tail -n 25 out/*.txt out/stub.log || true
+      - name: keep the whole logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dag-test-logs
+          path: out/
+          retention-days: 7
 
   terraform:
     runs-on: ubuntu-latest
