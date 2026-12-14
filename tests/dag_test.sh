@@ -15,7 +15,7 @@ airflow db migrate > /out/db-migrate.txt 2>&1 || { tail -40 /out/db-migrate.txt;
 # freshness compares silver's newest event with the clock, and the recordings are weeks old:
 # it would always fail here (the airflow job checks that it does), so it is marked successful.
 # 2026-12-14 is the logical date: usgs asks for the 7 days before it (the stub ignores that).
-# A failing task retries twice, 2 minutes apart: 10 minutes is a hang, well inside the job's 20.
+# A failing task retries twice, 2 minutes apart: 10 minutes is a hang (CI stops the whole script at 14).
 start=$SECONDS
 timeout -k 30s 10m airflow dags test quake_lake 2026-12-14 --mark-success-pattern '^freshness$' \
   > /out/dags-test.txt 2>&1 || { echo "dags test exited $? (124: timed out)"; tail -60 /out/dags-test.txt; exit 1; }

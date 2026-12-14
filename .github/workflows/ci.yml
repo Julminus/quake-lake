@@ -82,7 +82,8 @@ jobs:
         # Its result is read by the last steps; dag-out/exit appears when it ends.
         run: |
           mkdir -m 777 dag-out
-          nohup bash -c 'docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/dag-out:/out" \
+          # timeout: dag-out/exit is written even if db migrate hangs, before the job's limit.
+          nohup bash -c 'timeout -k 30s 14m docker run --rm --network none -v "$PWD:/repo:ro" -v "$PWD/dag-out:/out" \
             -v "$PWD/dags:/opt/airflow/dags:ro" -v "$PWD/plugins:/opt/airflow/plugins:ro" \
             -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
             -e QUAKE_LAKE_USGS_URL=http://127.0.0.1:8765/fdsnws/event/1/query \
@@ -143,15 +144,15 @@ jobs:
           python3 -c "import json; assert json.load(open('health.json'))['metadatabase']['status'] == 'healthy'"
           docker compose down
       - name: airflow dags test's result (started above)
-        if: always() && steps.dag-test.outcome == 'success'
+        if: ${{ !cancelled() && steps.dag-test.outcome == 'success' }}
         run: |
           # dag_test.sh stops itself after 10 minutes of `dags test`; this is a backstop.
           for _ in $(seq 900); do [ -s dag-out/exit ] && break; sleep 1; done
-          cat dag-out/result.log
+          cat dag-out/result.log || true
           tail -n 25 dag-out/*.txt dag-out/stub.log || true
           exit "$(cat dag-out/exit 2> /dev/null || echo 1)"
       - name: keep the whole logs of a failed run
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: airflow-logs
