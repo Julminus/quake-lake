@@ -25,7 +25,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
-from quake_lake.fetch import Fetch, FetchError, fetch
+from quake_lake.fetch import LOOPBACK, Fetch, FetchError, fetch
 from quake_lake.storage import Storage
 
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
@@ -33,8 +33,6 @@ USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
 # stand-in server for the whole-DAG test (tests/stub_sources.py).
 USGS_URL_ENV = "QUAKE_LAKE_USGS_URL"
 BMKG_URL_ENV = "QUAKE_LAKE_BMKG_URL"
-# The only hosts a set address may reach over plain http (urlsplit lowercases the name).
-LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Indonesia spans about 6°N to 11°S and 95°E to 141°E; one degree of margin on each side.
 INDONESIA_BBOX = {"minlatitude": -12, "maxlatitude": 7, "minlongitude": 94, "maxlongitude": 142}
 # The backfill's start (make backfill). A query by update time asks for origin times from here,

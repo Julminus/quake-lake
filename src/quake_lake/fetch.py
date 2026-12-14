@@ -19,6 +19,9 @@ USER_AGENT = "quake-lake/0.1 (+https://github.com/Julminus/quake-lake)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 MAX_DELAY = 60.0
+# The only hosts plain http may reach, as a set source address or a redirect: this machine,
+# e.g. the stand-in server (urlsplit lowercases the name).
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 Fetch = Callable[[str], bytes]
 
@@ -28,13 +31,16 @@ class FetchError(RuntimeError):
 
 
 class _NoDowngrade(HTTPRedirectHandler):
-    """Follows redirects as urllib does, except from https to plain http, which would send
-    the request and its answer in the clear: that one fails the fetch, without a retry."""
+    """Follows redirects as urllib does, except to a non-https address, which would send the
+    request and its answer in the clear: that fails the fetch, without a retry. The one
+    exception is plain http to this machine from plain http (the stand-in server's)."""
 
     def redirect_request(
         self, req: Request, fp: IO[bytes], code: int, msg: str, headers: Any, newurl: str
     ) -> Request | None:
-        if urlsplit(req.full_url).scheme == "https" and urlsplit(newurl).scheme != "https":
+        old, new = urlsplit(req.full_url), urlsplit(newurl)
+        local = old.scheme == new.scheme == "http" and new.hostname in LOOPBACK
+        if new.scheme != "https" and not local:
             fp.close()
             raise FetchError(
                 f"GET {req.full_url} failed: HTTP {code} to a non-https address, refused"

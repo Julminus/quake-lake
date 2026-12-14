@@ -293,6 +293,16 @@ def test_a_downgrade_later_in_a_chain_fails_too(server, monkeypatch):
     assert server.user_agents == []
 
 
+@pytest.mark.parametrize(
+    "to", ["http://127.0.0.2:9/x", "http://example.invalid/x", "ftp://127.0.0.1/x"]
+)
+def test_plain_http_to_this_machine_is_not_redirected_off_it(server, to):
+    # The stand-in's plain http may only reach this machine, even as a redirect.
+    server.script = [(302, {"Location": to}, b"")]
+    with pytest.raises(FetchError, match="HTTP 302 to a non-https address, refused"):
+        fetch(server.url, attempts=1)
+
+
 def test_redirects_to_https_are_followed(server, monkeypatch):
     https = FakeHttps(monkeypatch, {"https://example.org/q": "https://example.org/moved"})
     assert fetch("https://example.org/q") == b"secure"
