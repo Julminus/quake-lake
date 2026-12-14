@@ -460,12 +460,12 @@ dashboard joined the stack on 2026-12-12, so without its container):
   log. The webhook's path appeared in no container or task log
   ([`alerts-s12l.log`](docs/results/alerts-s12l.log)). **Again on Airflow 3.4.1**
   (2026-12-14 UTC, same method): exactly two POSTs, the deadline's 0.20 s after it passed
-  and silver's failure 0.08 s after its third try failed, as `application/json` with
-  `{"text": ...}` and the same texts; nothing for the two retried tries, and the path in no
-  container or task log. 3.4 stores the callback's arguments differently (with a marker for
-  decoding them on the worker), but the context the callback gets still has the fields the
-  message reads (the deadline time now arrives as a datetime, which prints the same), so
-  the code needed no change; a test now pins that context
+  and silver's failure 8 ms after its third try was marked failed, as `application/json`
+  with `{"text": ...}` and texts of the same form; nothing for the two retried tries, and
+  the path in none of the stack's service or task logs. 3.4 stores the callback's arguments
+  with a marker for decoding them on the worker, but the context the callback gets still
+  has the fields the message reads (the deadline time as a datetime, which prints as
+  before), so the code needed no change; a test now pins that context and the text
   ([`alerts-s12u.log`](docs/results/alerts-s12u.log)).
 - **Memory:** 1,294 MiB with the stack idle (scheduler 741, API server 267, DAG
   processor 155, MinIO 71, Postgres 60); during the whole-history run the scheduler peaked
@@ -1332,8 +1332,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   ([apache/airflow#73428](https://github.com/apache/airflow/issues/73428)). A `dags test`
   run logs no queued time (`queued_at: None`) and is over long before the hour, so the
   deadline alert never fires here. The callbacks' own tests run on 3.4.1, and both alerts
-  were seen reaching a webhook from the compose stack on 3.4.1 by hand
-  ([`alerts-s12u.log`](docs/results/alerts-s12u.log), 2026-12-14), not in CI.
+  were seen reaching a webhook from the compose stack on 3.4.1 by hand, with the deadline
+  edited to 30 s ([`alerts-s12u.log`](docs/results/alerts-s12u.log), 2026-12-14), not in CI.
 - **Terraform: plan only, and a plan needs no AWS account.** Nothing is applied (no cloud
   spend without a decision). With `plan_without_credentials=true` the provider gets
   placeholder keys and skips its start-up calls (checking the keys, looking up the account);
@@ -1499,7 +1499,8 @@ AI agents. The results that most need a person:
 - **Airflow, later:** a whole-DAG test of a failure path (a source answering 503, then the
   retries and the alert), with the stub made to fail on request; the compose stack on 3.4.1
   is exercised by the `airflow` job (`db migrate`, `airflow tasks test`, the async engine,
-  the API server's health) and ran one manual run by hand, not yet a scheduled run. (Done:
+  the API server's health) and, by hand, by one manual run made to fail for the alert check
+  (deadline edited to 30 s, silver on a missing bucket); not yet by a scheduled run. (Done:
   failures and the deadline alert posted to a chat webhook, 2026-12-13; the whole DAG with
   `airflow dags test` on Airflow 3.4.1 against recorded answers, in CI, 2026-12-14; one
   image build for both, 2026-12-14; the live alert check, deadline and failure to a local

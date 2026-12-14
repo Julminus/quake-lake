@@ -21,11 +21,14 @@
 #   18:41:30      latest_only, usgs, bmkg succeeded (real BMKG and USGS fetches)
 #   18:41:32.4    silver try 1 failed (NoSuchBucket) -> up_for_retry
 #   18:41:55.407  the deadline (queued_at + 30 s)
-#   18:41:55.600  missed_deadline ran as a LocalExecutor callback workload (0.08 s)
+#   18:41:55.600  missed_deadline logged its line, in a LocalExecutor callback workload
+#                 ("Workload finished ... duration=0.0789 ... workload_type=ExecutorCallback"
+#                 at 18:41:55.607)
 #   18:41:55.602  POST 1 received: 0.20 s after the deadline
 #   18:43:34.3    silver try 2 failed -> up_for_retry (no POST, no retry callback)
-#   18:45:36.3    silver try 3 failed for good; task_failed logged at 18:45:36.416
-#   18:45:36.418  POST 2 received: 0.08 s after try 3's error line
+#   18:45:36.336  silver try 3's NoSuchBucket line; 18:45:36.410 "Task failed with exception"
+#   18:45:36.416  task_failed logged its line
+#   18:45:36.418  POST 2 received: 8 ms after "Task failed", 0.08 s after the NoSuchBucket line
 #   18:45:39.4    run state: failed
 #   18:46:09      still exactly 2 POSTs; stack taken down at 18:46:22
 #
@@ -36,7 +39,7 @@
 # "queued 1 min ago" is 30.2 s rounded to whole minutes (the message's format, unchanged).
 #
 # The callbacks' own log lines (scheduler container; line numbers match plugins/ at f01d5bf).
-# New in 3.4.1: the deadline callback also gets a log file of its own,
+# On 3.4.1 the deadline callback also gets a log file of its own (S12l didn't look for one),
 # /opt/airflow/logs/executor_callbacks/quake_lake/<run id>/<callback id>, holding the same line.
 2026-12-14 18:41:55.599736+00:00 [error    ] quake_lake run manual__2026-12-14T18:41:25.378442+00:00 missed its deadline of 2026-12-14 18:41:55.406856+00:00 (state: running), queued 1 min ago [quake_lake_alerts] loc=quake_lake_alerts.py:108
 2026-12-14 18:41:55.603184+00:00 [info     ] Callback executed successfully [callback_runner] callback_path=quake_lake_alerts.missed_deadline loc=callback_supervisor.py:190
@@ -50,7 +53,8 @@ Log: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-14T18%3A41%3A25.
 # the callback runner to serde-decode the callback's own kwargs on the worker; the context,
 # which the scheduler adds, is left as it is. The callback got dag_run as a plain dict of the
 # REST API's fields (queued_at an ISO string ending in Z, logical_date null for a manual run)
-# and deadline_time as a datetime, whose str() is the text above. The message code reads only
+# and deadline_time as a datetime (the message shows str()'s space-separated form, not the
+# ISO "T" form a JSON round trip would give). The message code reads only
 # dag_run's dag_id, dag_run_id, state and queued_at, and deadline_time's str(), so it needed
 # no change;
 # tests/test_dag.py::test_the_deadline_message_from_the_context_airflow_3_4_1_passed pins
@@ -58,10 +62,79 @@ Log: http://localhost:8080/dags/quake_lake/runs/manual__2026-12-14T18%3A41%3A25.
 {"__var": {"path": "quake_lake_alerts.missed_deadline", "dag_id": "quake_lake", "kwargs": {"__var": {"context": {"__var": {"dag_run": {"__var": {"conf": {"__var": {}, "__type": "dict"}, "note": null, "state": "running", "dag_id": "quake_lake", "duration": null, "end_date": null, "run_type": "manual", "queued_at": "2026-12-14T18:41:25.406856Z", "run_after": "2026-12-14T18:41:25.378442Z", "team_name": null, "dag_run_id": "manual__2026-12-14T18:41:25.378442+00:00", "start_date": "2026-12-14T18:41:26.443699Z", "dag_versions": [{"__var": {"id": "01a275db-6b06-7552-9146-654622330ac9", "dag_id": "quake_lake", "bundle_url": null, "created_at": "2026-12-14T18:40:43.782857Z", "bundle_name": "dags-folder", "bundle_version": null, "version_number": 1, "dag_display_name": "quake_lake"}, "__type": "dict"}], "logical_date": null, "triggered_by": "cli", "partition_key": null, "bundle_version": null, "partition_date": null, "dag_display_name": "quake_lake", "data_interval_end": null, "data_interval_start": null, "triggering_user_name": "airflow", "last_scheduling_decision": "2026-12-14T18:41:55.408960Z"}, "__type": "dict"}, "deadline": {"__var": {"id": "01a275dc-0df9-7ad4-8365-7c44b298033a", "deadline_time": {"__var": 1797273715.406856, "__type": "datetime"}}, "__type": "dict"}}, "__type": "dict"}}, "__type": "dict"}, "prefix": "deadline_alerts", "executor": null, "dag_run_id": "1", "deadline_id": "01a275dc-0df9-7ad4-8365-7c44b298033a", "kwargs_encoding": "serde"}, "__type": "dict"}
 #
 # "SECRET" (the webhook's path) in the scheduler, API server, DAG processor, Postgres and MinIO
-# container logs, and in the 8 files under /opt/airflow/logs (task, DAG processor and
-# callback logs): 0 matches.
+# container logs (`docker compose logs <service> | grep -c SECRET`), in the 8 files under
+# /opt/airflow/logs (task, DAG processor and callback logs; `grep -rl SECRET`) and in the
+# callback row above: 0 matches. Not grepped: the one-off `compose run --rm airflow-cli`
+# containers (removed on exit; they ran `dags trigger`, `dags list-runs` and
+# `tasks states-for-dag-run`).
 #
 # Memory: the stack with the receiver at about 1.2 GiB (`docker stats`, during the run:
 # scheduler 540-590 MiB, API server 284, DAG processor 171, Postgres 82, MinIO 64-68,
 # receiver 16). Windows, sampled every ~10 s from the image build to the teardown:
 # commit peaked at 32.96 GB, used RAM at 22.68 GB (before the build: 30.4 GB, 20.1 GB).
+#
+# To redo it: save the two files below (<dir> is any folder), copy the DAG with the
+# deadline edited, then, from the repo:
+#   sed 's/interval=timedelta(hours=1)/interval=timedelta(seconds=30)/' \
+#     dags/quake_lake_daily.py > <dir>/dags/quake_lake_daily.py
+#   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml build airflow-init
+#   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml up -d --wait \
+#     receiver airflow-apiserver airflow-scheduler airflow-dag-processor
+#   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml \
+#     run --rm airflow-cli dags trigger quake_lake
+#   docker compose -p quake-lake-alertcheck logs -f receiver     # wait about 4.5 min
+#   docker compose -p quake-lake-alertcheck -f compose.yaml -f <dir>/override.yaml \
+#     --profile tools down -v
+# In override.yaml, set QUAKE_LAKE_START_DATE to the next UTC day (no catch-up runs).
+#
+# <dir>/override.yaml:
+# x-check-env: &check-env
+#   SILVER_URI: s3://no-such-bucket-s12u/silver
+#   QUAKE_LAKE_START_DATE: "2026-12-15"
+#   QUAKE_LAKE_ALERT_WEBHOOK: http://receiver:8765/hooks/T000/SECRET
+# x-check-volumes: &check-volumes
+#   - <dir>/dags:/opt/airflow/dags:ro
+# services:
+#   receiver:
+#     image: python:3.12-slim
+#     command: ["python", "-u", "/receiver/receiver.py"]
+#     volumes:
+#       - <dir>/receiver:/receiver:ro
+#   airflow-init:          {environment: *check-env, volumes: *check-volumes}
+#   airflow-apiserver:     {environment: *check-env, volumes: *check-volumes}
+#   airflow-scheduler:     {environment: *check-env, volumes: *check-volumes}
+#   airflow-dag-processor: {environment: *check-env, volumes: *check-volumes}
+#   airflow-cli:           {environment: *check-env, volumes: *check-volumes}
+#
+# <dir>/receiver/receiver.py (prints each request as one JSON line, answers 200):
+# import json
+# from datetime import UTC, datetime
+# from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+#
+# class Handler(BaseHTTPRequestHandler):
+#     def _handle(self):
+#         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+#         try:
+#             parsed = json.loads(body)
+#         except ValueError:
+#             parsed = None
+#         print(json.dumps({
+#             "received_at": datetime.now(UTC).isoformat(timespec="milliseconds"),
+#             "method": self.command, "path": self.path,
+#             "content_type": self.headers.get("Content-Type"),
+#             "content_length": self.headers.get("Content-Length"),
+#             "user_agent": self.headers.get("User-Agent"),
+#             "json": parsed,
+#             "raw": None if parsed is not None else body.decode(errors="replace"),
+#         }), flush=True)
+#         self.send_response(200)
+#         self.send_header("Content-Length", "2")
+#         self.end_headers()
+#         self.wfile.write(b"ok")
+#
+#     do_POST = do_GET = do_PUT = _handle
+#
+#     def log_message(self, *args):
+#         pass
+#
+# ThreadingHTTPServer(("0.0.0.0", 8765), Handler).serve_forever()
