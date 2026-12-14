@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import gzip
+import io
 import random
 import threading
 import time
 from collections.abc import Iterator
+from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.request import HTTPSHandler
+from urllib.response import addinfourl
 
 import pytest
 
@@ -236,3 +240,51 @@ def test_network_errors_are_retried_then_reported(server):
 )
 def test_retry_after_parsing(header, expected):
     assert _seconds(header, 4.0) == expected
+
+
+def test_a_redirect_on_the_same_scheme_is_followed(server):
+    server.script = [(302, {"Location": "/moved"}, b""), (200, {}, b"here")]
+    assert fetch(server.url) == b"here"
+
+
+class FakeHttps:
+    """Stands in for urllib's https handler (no TLS server here): answers ``redirect`` with
+    a 301 to it, anything else with 200 "secure"; records each URL asked for."""
+
+    def __init__(self, monkeypatch, redirect: str, to: str) -> None:
+        self.urls: list[str] = []
+
+        def https_open(handler, req):
+            self.urls.append(req.full_url)
+            headers = Message()
+            if req.full_url == redirect:
+                headers["Location"] = to
+            r = addinfourl(
+                io.BytesIO(b"secure"), headers, req.full_url, 301 if "Location" in headers else 200
+            )
+            r.msg = "Moved Permanently" if r.code == 301 else "OK"
+            return r
+
+        monkeypatch.setattr(HTTPSHandler, "https_open", https_open)
+
+
+def test_an_https_request_redirected_to_http_fails_at_once(server, monkeypatch):
+    https = FakeHttps(monkeypatch, "https://example.org/q", server.url)
+    slept: list[float] = []
+    with pytest.raises(
+        FetchError, match=r"^GET https://example\.org/q failed: HTTP 301 to a non-https address"
+    ):
+        fetch("https://example.org/q", sleep=slept.append)
+    assert https.urls == ["https://example.org/q"]
+    assert server.user_agents == []  # the http address was never asked
+    assert slept == []
+
+
+def test_redirects_to_https_are_followed(server, monkeypatch):
+    https = FakeHttps(monkeypatch, "https://example.org/q", "https://example.org/moved")
+    assert fetch("https://example.org/q") == b"secure"
+    assert https.urls == ["https://example.org/q", "https://example.org/moved"]
+    # An upgrade, from http to https, too.
+    server.script = [(302, {"Location": "https://example.org/up"}, b"")]
+    assert fetch(server.url) == b"secure"
+    assert https.urls[-1] == "https://example.org/up"

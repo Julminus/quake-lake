@@ -8,8 +8,10 @@ import zlib
 from collections.abc import Callable
 from email.message import Message
 from http.client import HTTPException
+from typing import IO, Any
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 USER_AGENT = "quake-lake/0.1 (+https://github.com/Julminus/quake-lake)"
 # USGS sends a month of GeoJSON about 7 times smaller gzipped (measured: 2018's 12 months
@@ -23,6 +25,26 @@ Fetch = Callable[[str], bytes]
 
 class FetchError(RuntimeError):
     """A request that failed for good: a non-retryable status, or retries ran out."""
+
+
+class _NoDowngrade(HTTPRedirectHandler):
+    """Follows redirects as urllib does, except from https to plain http, which would send
+    the request and its answer in the clear: that one fails the fetch, without a retry."""
+
+    def redirect_request(
+        self, req: Request, fp: IO[bytes], code: int, msg: str, headers: Any, newurl: str
+    ) -> Request | None:
+        if urlsplit(req.full_url).scheme == "https" and urlsplit(newurl).scheme != "https":
+            fp.close()
+            raise FetchError(
+                f"GET {req.full_url} failed: HTTP {code} to a non-https address, refused"
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def urlopen(request: Request, timeout: float) -> Any:
+    """urllib's urlopen with the redirect rule above, its proxy and https handling unchanged."""
+    return build_opener(_NoDowngrade).open(request, timeout=timeout)
 
 
 def fetch(
