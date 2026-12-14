@@ -20,6 +20,8 @@ htmlcov/
 
 # The local lake (bronze/silver/gold written by the pipeline)
 lake/
+# scripts/measure_refresh.py's default scratch folder
+lake-scratch-*/
 
 # dbt's build output and logs
 transform/target/

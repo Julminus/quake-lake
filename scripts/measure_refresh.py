@@ -1,15 +1,20 @@
 """Refresh lake/ the daily way and record what changed: docs/results/refresh-s12r.json.
 
-    uv run python scripts/measure_refresh.py --lake lake --scratch lake-scratch-s12r
+    uv run python scripts/measure_refresh.py --scratch lake-scratch-s12r
 
-Runs the daily commands on --lake, as separate processes, each timed: a BMKG snapshot,
+Needs a built lake/ (bronze, silver and gold.duckdb). Runs the daily commands on it with
+the CLI's and dbt's default paths, relative to the repository (so silver's state records
+the same bronze as a plain `quake-lake silver --incremental`), as separate processes, each
+timed: a BMKG snapshot,
 the USGS events added, revised or deleted in the last 7 days (network), `quake-lake silver
 --incremental`, `dbt build` and `quake-lake export-gold`. Before it writes anything it
-copies the lake's gold to --scratch (emptied first) to diff the fact table against. After
+copies the lake's gold to --scratch (a new folder, or one this script made: it is emptied)
+to diff the fact table against. After
 the incremental silver, a full rebuild of the same bronze into --scratch must give the same
 files (events and quarantine, byte for byte) and the same rows (DuckDB EXCEPT ALL both
-ways), or the script stops before dbt. The lake must be the default paths' (lake/), since
-dbt and export-gold read and write lake/silver, lake/gold.duckdb and lake/gold_parquet.
+ways), or the script stops before dbt. On any failure the lake keeps what the earlier
+steps wrote (bronze only grows): `quake-lake silver` (a full rebuild) and `make gold` finish
+it.
 """
 
 from __future__ import annotations
@@ -32,23 +37,30 @@ ROOT = Path(__file__).parent.parent
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--lake", type=Path, default=Path("lake"))
-    p.add_argument("--scratch", type=Path, default=Path("lake-scratch-s12r"))
-    p.add_argument("--out", type=Path, default=Path("docs/results/refresh-s12r.json"))
+    p.add_argument("--scratch", type=Path, default=ROOT / "lake-scratch-s12r")
+    p.add_argument("--out", type=Path, default=ROOT / "docs/results/refresh-s12r.json")
     args = p.parse_args()
-    lake, scratch = args.lake.resolve(), args.scratch.resolve()
-    if lake != (ROOT / "lake").resolve():
-        sys.exit("--lake must be the repository's lake/ (dbt and export-gold use its paths)")
+    lake, scratch = (ROOT / "lake").resolve(), args.scratch.resolve()
+    if not (lake / "gold.duckdb").is_file():
+        sys.exit(f"no {lake / 'gold.duckdb'}: build the lake first (make backfill silver gold)")
     if scratch == lake or lake in scratch.parents or scratch in lake.parents:
-        sys.exit("--scratch must be outside --lake (and not hold it)")
+        sys.exit("--scratch must be outside lake/ (and not hold it)")
+    if (
+        scratch.exists()
+        and any(scratch.iterdir())
+        and not (scratch / "gold-before.duckdb").exists()
+    ):
+        sys.exit(f"{scratch} is not empty and not this script's: pick a new folder")
     shutil.rmtree(scratch, ignore_errors=True)
     scratch.mkdir(parents=True)
     shutil.copy2(lake / "gold.duckdb", scratch / "gold-before.duckdb")
     before = _counts(lake, scratch / "gold-before.duckdb")
     env = {
         **os.environ,
-        "BRONZE_URI": str(lake / "bronze"),
-        "SILVER_URI": str(lake / "silver"),
+        # The defaults' spelling: silver's state compares the bronze URI as a string.
+        "BRONZE_URI": str(Path("lake/bronze")),
+        "SILVER_URI": str(Path("lake/silver")),
+        "GOLD_DB": "lake/gold.duckdb",
         "DBT_USE_COLORS": "false",
     }
     started = datetime.now(UTC).isoformat(timespec="seconds")
@@ -62,8 +74,7 @@ def main() -> None:
         seconds = round(time.perf_counter() - t, 2)
         if r.returncode != 0:
             sys.exit(f"{' '.join(cmd)} failed:\n{r.stdout}\n{r.stderr}")
-        out = r.stdout.replace(str(lake), "<lake>").replace(str(scratch), "<scratch>")
-        lines = [line for line in out.splitlines() if line.strip()]
+        lines = [line for line in _scrub(r.stdout, scratch).splitlines() if line.strip()]
         steps[name] = {"command": " ".join(cmd), "seconds": seconds, "output": lines[-12:]}
         print(f"{name}: {seconds} s", file=sys.stderr)
 
@@ -92,12 +103,17 @@ def main() -> None:
         "incremental_equals_full": identity,
         "fct_earthquakes_changes": _fact_diff(scratch / "gold-before.duckdb", lake / "gold.duckdb"),
     }
-    out = ROOT / args.out
+    out = args.out
     out.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
     print(f"wrote {out}", file=sys.stderr)
 
 
 STATE = "state/records.parquet"
+
+
+def _scrub(text: str, scratch: Path) -> str:
+    """This machine's paths out of a command's output: the scratch folder, then the repo."""
+    return text.replace(str(scratch), "<scratch>").replace(str(ROOT.resolve()), "<repo>")
 
 
 def _digests(root: Path) -> dict[str, str]:
@@ -160,12 +176,12 @@ def _fact_diff(before: Path, after: Path) -> dict[str, int]:
     con.execute(f"attach '{before.as_posix()}' as b (read_only)")
     con.execute(f"attach '{after.as_posix()}' as a (read_only)")
     q = {
-        "added": "select count(*) from a.fct_earthquakes where event_id not in"
-        " (select event_id from b.fct_earthquakes)",
-        "removed": "select count(*) from b.fct_earthquakes where event_id not in"
-        " (select event_id from a.fct_earthquakes)",
+        "added": "select count(*) from a.fct_earthquakes anti join b.fct_earthquakes"
+        " using (event_id)",
+        "removed": "select count(*) from b.fct_earthquakes anti join a.fct_earthquakes"
+        " using (event_id)",
         "changed": "select count(*) from a.fct_earthquakes x join b.fct_earthquakes y"
-        " using (event_id) where x.row_hash <> y.row_hash",
+        " using (event_id) where x.row_hash is distinct from y.row_hash",
     }
     return {k: con.execute(sql).fetchone()[0] for k, sql in q.items()}
 

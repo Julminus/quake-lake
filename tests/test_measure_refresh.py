@@ -41,6 +41,9 @@ def test_row_diff_counts_duplicates_both_ways(tmp_path: Path) -> None:
     assert m._row_diff(a, a) == [0, 0]
 
 
-def test_state_is_left_out_of_the_file_comparison() -> None:
-    files = {"events/year=2026/month=12/part-0.parquet": "d1", m.STATE: "s"}
-    assert m._without_state(files) == {"events/year=2026/month=12/part-0.parquet": "d1"}
+def test_scrub_replaces_the_scratch_before_the_repo_that_holds_it() -> None:
+    scratch = m.ROOT.resolve() / "lake-scratch-s12r"
+    out = f"wrote to {scratch / 'silver'} and {m.ROOT.resolve() / 'lake'}"
+    assert (
+        m._scrub(out, scratch) == f"wrote to {Path('<scratch>/silver')} and {Path('<repo>/lake')}"
+    )

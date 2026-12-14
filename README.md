@@ -77,7 +77,8 @@ project.
 ### The local lake, refreshed the daily way (2026-12-14)
 
 The local lake (backfill of 2026-11-20, then daily fetches) was brought from 13 to 14
-December with `make run`'s commands, silver incremental, each a separate process and timed
+December with `make run`'s commands, but `quake-lake silver --incremental` in place of its
+full rebuild, each a separate process and timed
 once (`scripts/measure_refresh.py`, 14:46 UTC,
 [`refresh-s12r.json`](docs/results/refresh-s12r.json)); a full rebuild of the same bronze
 into another folder checked the incremental silver before dbt ran:
@@ -94,16 +95,22 @@ into another folder checked the incremental silver before dbt ran:
   20,743; 2,188 of M5 and up, 150 of M6 and up, both unchanged), the newest at 11:06 UTC on
   2026-12-14 (was 13:06 UTC on 2026-12-13). Bronze went from 161 to 165 objects.
 - **The incremental run fell back to a full rebuild, as designed:** it printed "the code or a
-  library changed since the state was written" (silver changed after the lake's state was
-  written). Its output was the same as the full rebuild's: 146 files byte for byte (the
+  library changed since the state was written" (most likely `silver.py`'s change of the same
+  morning, `07d156f`; the state doesn't record when it was written). Its output was the same as the full rebuild's: 146 files byte for byte (the
   state too) and 0 rows either way with DuckDB `EXCEPT ALL`.
 - **A second refresh 25 s later took the incremental path**
   ([`refresh-s12r-rerun.json`](docs/results/refresh-s12r-rerun.json)): it read 8 of 169
   objects (the open day's, 314 records) in 0.9 s, against 2.3 s for the full rebuild it was
   checked against (same files, 0 rows either way), and rewrote 6 of the 144 months. No event
-  changed (gold: 0 added, revised or removed), but USGS's 126 events now come from the new
-  object, and silver keeps each event's `bronze_key`. Single runs, not medians, and each
-  time includes the process's start-up.
+  changed (gold: 0 added, revised or removed), but USGS's 126 events and BMKG's re-fetched
+  ones now come from the new objects, and silver keeps each event's `bronze_key`. Single
+  runs, not medians, and each time includes the process's start-up (the in-process medians
+  are in the Silver section below: 0.28 s against 1.28 s on the 13 December lake).
+- **Found in review:** these two runs gave the CLI absolute paths, so silver's state recorded
+  a bronze the plain daily command doesn't name, and the next `quake-lake silver
+  --incremental` rebuilt in full once (it printed "the state was built from another
+  bronze"; the run after it read only the open day). The script now uses the CLI's default
+  paths.
 
 ### Bronze
 
@@ -518,9 +525,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **313 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 295 of them run, in about
-  25 s (one run on 2026-12-13, with 276; 47 s with coverage, 295 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **316 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 298 of them run, in about
+  25 s (one run on 2026-12-13, with 276; 52 s with coverage, 298 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
