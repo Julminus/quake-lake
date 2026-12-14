@@ -71,10 +71,9 @@ event, url, calls = json.loads(sys.argv[1]), sys.argv[2], int(sys.argv[3])
 out = {"peak_at_start_mib": peak()}
 t = time.perf_counter()
 import ssl
-import quake_lake.ingest as ingest
 from botocore.httpsession import get_cert_path
 from quake_lake.handler import lambda_handler
-ingest.USGS_URL = url
+os.environ["QUAKE_LAKE_USGS_URL"] = url  # the stand-in; wins over any already set
 # The stand-in speaks plain HTTP; on AWS urllib (USGS) and botocore (S3) each load a CA
 # bundle into a TLS context, so load both here and keep them alive (about 4 MiB).
 tls = [ssl.create_default_context(), ssl.create_default_context(cafile=get_cert_path(True))]
