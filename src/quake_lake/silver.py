@@ -16,7 +16,9 @@ only be written under the ``ingest_date`` of the day they are fetched, so every 
 than bronze's newest is closed: the state keeps, for the closed days' objects, the newest
 row of each event id (deleted ones and replaced ids included, before any merge) and their
 quarantined records. An incremental run reads the state and only the objects of the open
-days, then runs the same steps as a full rebuild from the deduplication on.
+days, then runs the same steps as a full rebuild from the deduplication on, except two: it
+computes the province only for places the state hasn't one for, and rewrites only the months
+whose bytes changed.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ import io
 import itertools
 import json
 import math
+import platform
 import re
 import sys
 from collections.abc import Callable
@@ -43,6 +46,7 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
+from numpy.lib.introspect import opt_func_info
 from pandera.errors import SchemaErrors
 from pandera.pandas import Check, Column, DataFrameSchema
 
@@ -119,6 +123,8 @@ RECORD = DataFrameSchema(
 
 
 _FRAME_COLUMNS = [*RECORD.columns, "bronze_key"]
+_PLACE = ["latitude", "longitude"]
+_PROVINCE = ["province_code", "province", "province_km", "offshore"]
 
 
 @dataclass(frozen=True)
@@ -134,6 +140,7 @@ class Result:
     retracted: int  # USGS events whose newest version is deleted
     listed: int = 0  # bronze objects in all
     full_because: str = ""  # an incremental run that read all of bronze: why
+    unchanged: int = 0  # partitions an incremental run left alone: their bytes were the same
 
 
 @dataclass(frozen=True)
@@ -143,6 +150,9 @@ class _State:
     open_from: str  # the oldest ingest_date still read on every run
     unreadable: list[dict[str, Any]]  # the closed objects' quarantine entries, as written
     invalid: list[dict[str, Any]]
+    # The province columns of each place (latitude, longitude) of these rows that the run
+    # writing the state put in silver (one row per place): its next run computes only others.
+    provinces: pd.DataFrame
 
 
 def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False) -> Result:
@@ -234,8 +244,8 @@ def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False)
         )
     df, merged = _merge_sources(df)
     df = df.sort_values(["time", "event_id"], ignore_index=True)
-    df["province_code"], df["province"], df["province_km"], df["offshore"] = _province(
-        df["latitude"].to_numpy(), df["longitude"].to_numpy()
+    df["province_code"], df["province"], df["province_km"], df["offshore"] = _provinces(
+        df, None if state is None else state.provinces
     )
 
     # One conversion to Arrow; rows are sorted by time, so each month is one slice of it.
@@ -245,9 +255,22 @@ def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False)
         n = sum(1 for _ in run)
         parts[f"events/{m}/part-0.parquet"] = _parquet(table.slice(start, n))
         start += n
+    listed = silver.list("events/")
+    same: set[str] = set()
     with ThreadPoolExecutor(IO_THREADS) as pool:
-        list(pool.map(silver.put, parts, parts.values()))
-        stale = [k for k in silver.list("events/") if k.endswith(".parquet") and k not in parts]
+        if state is not None:
+            # Only the months whose bytes changed. Compared with the files themselves (a GET
+            # each, cheaper than a PUT), not with digests kept in the state: a run that failed
+            # after its writes would leave those digests describing older files.
+            there = [k for k in parts if k in listed]
+            same = {
+                k
+                for k, old in zip(there, pool.map(silver.get, there), strict=True)
+                if old == parts[k]
+            }
+        writes = {k: v for k, v in parts.items() if k not in same}
+        list(pool.map(silver.put, writes, writes.values()))
+        stale = [k for k in listed if k.endswith(".parquet") and k not in parts]
         list(pool.map(silver.delete, stale))
     silver.put("quarantine/events.jsonl", "".join(json.dumps(b) + "\n" for b in bad).encode())
 
@@ -267,6 +290,7 @@ def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False)
             open_from=open_from,
             unreadable=[e for e in unreadable if e["bronze_key"] in closed],
             invalid=[e for e in invalid if e["bronze_key"] in closed],
+            provinces=df[[*_PLACE, *_PROVINCE]].drop_duplicates(_PLACE),
         ),
     )
     return Result(
@@ -281,6 +305,7 @@ def build_silver(bronze: Storage, silver: Storage, *, incremental: bool = False)
         retracted=retracted,
         listed=len(keys),
         full_because=full_because,
+        unchanged=len(same),
     )
 
 
@@ -313,7 +338,20 @@ def _fingerprint() -> str:
     # Python's too: quarantine entries quote its error messages, which change between versions.
     libraries = (pd.__version__, pa.__version__, np.__version__, version("pandera"))
     h.update(repr((INDONESIA_BBOX, sys.version_info[:2], libraries)).encode())
+    # The state keeps computed provinces: the polygons, and what decides the last bit of sin,
+    # cos and arccos: the SIMD code numpy runs them with, else the C library (OS, libc).
+    for name in ("provinces.json", "provinces.csv"):
+        h.update((files("quake_lake") / name).read_bytes())
+    h.update(repr(_math_code()).encode())
     return h.hexdigest()
+
+
+def _math_code() -> tuple[Any, ...]:
+    # opt_func_info's `signature` regex matches one type letter, never "dd": filter here.
+    simd = {f: v["dd"]["current"] for f, v in opt_func_info(func_name="^(sin|cos|arccos)$").items()}
+    if set(simd) != {"sin", "cos", "arccos"}:
+        raise RuntimeError(f"numpy's dispatch info changed shape: {simd!r:.200}")
+    return sys.platform, platform.machine(), platform.version(), platform.libc_ver(), simd
 
 
 def _closed_digest(closed: frozenset[str]) -> str:
@@ -331,7 +369,10 @@ def _save_state(silver: Storage, bronze_uri: str, state: _State) -> None:
         "unreadable": state.unreadable,
         "invalid": state.invalid,
     }
-    table = pa.Table.from_pandas(state.rows[_FRAME_COLUMNS], preserve_index=False)
+    # Each row with its place's province, when silver holds that place (a left merge keeps
+    # the rows' order; `provinces` has one row per place).
+    rows = state.rows[_FRAME_COLUMNS].merge(state.provinces, on=_PLACE, how="left")
+    table = pa.Table.from_pandas(rows, preserve_index=False)
     # One object, so the rows and what they cover can't be written apart.
     table = table.replace_schema_metadata(
         {**(table.schema.metadata or {}), _STATE_META: json.dumps(meta).encode()}
@@ -361,6 +402,9 @@ def _load_state(silver: Storage, bronze_uri: str, keys: list[str]) -> tuple[_Sta
         ):
             raise TypeError("a field of the state's metadata has the wrong type")
         rows = _typed(table.to_pandas())
+        known = rows["province_code"].notna()
+        provinces = rows.loc[known, [*_PLACE, *_PROVINCE]].drop_duplicates(_PLACE)
+        rows = rows[_FRAME_COLUMNS]
     # OSError: pyarrow's "Couldn't deserialize thrift" for a footer over its size limit.
     # shortcut: the closed days' quarantine entries live in that footer and only grow; a
     # bronze that quarantined ~1,000 records a day for a year would pass the 100 MB limit
@@ -373,7 +417,7 @@ def _load_state(silver: Storage, bronze_uri: str, keys: list[str]) -> tuple[_Sta
     closed = frozenset(k for k in keys if "" < _day(k) < open_from)
     if _closed_digest(closed) != digest:
         return None, f"bronze's objects before ingest_date={open_from} changed"
-    return _State(rows, closed, open_from, unreadable, invalid), ""
+    return _State(rows, closed, open_from, unreadable, invalid, provinces), ""
 
 
 # Overflow: a time or number too large for a datetime or a float; recursion: deep nesting.
@@ -606,6 +650,25 @@ def _province_shapes() -> tuple[
     )
 
 
+def _provinces(df: pd.DataFrame, known: pd.DataFrame | None) -> list[np.ndarray]:
+    """Each row's province columns: its place's from ``known`` (the state's), else computed.
+    The same as computing all only because ``_province`` gives a point the same answer in any
+    batch, and the fingerprint ties the state to the polygons and numpy's sin/cos code."""
+    todo = np.ones(len(df), dtype=bool)
+    if known is not None:
+        hit = df[_PLACE].merge(known, on=_PLACE, how="left")
+        todo = hit["province_code"].isna().to_numpy()
+    new = _province(df["latitude"].to_numpy()[todo], df["longitude"].to_numpy()[todo])
+    columns = []
+    for col, values in zip(_PROVINCE, new, strict=True):
+        a = np.empty(len(df), dtype=values.dtype)  # the dtypes a full rebuild gives
+        a[todo] = values
+        if not todo.all():
+            a[~todo] = hit.loc[~todo, col].to_numpy()
+        columns.append(a)
+    return columns
+
+
 def _province(lats: np.ndarray, lons: np.ndarray) -> tuple[Any, Any, Any, Any]:
     """The province polygon each point is in; outside all, the nearest one.
 
@@ -633,12 +696,28 @@ def _province(lats: np.ndarray, lons: np.ndarray) -> tuple[Any, Any, Any, Any]:
     km = np.zeros(len(lats))
     out = np.flatnonzero(~inside.any(axis=1))
     events = _unit(lats[out], lons[out])
-    for i in range(0, len(out), 256):  # 256 x 30,000 vertices per step, about 60 MB
-        dots = events[i : i + 256] @ vertices.T
-        j = dots.argmax(axis=1)
-        best[out[i : i + 256]] = owner[j]
-        cos = dots[np.arange(len(j)), j]
-        km[out[i : i + 256]] = EARTH_KM * np.arccos(np.clip(cos, -1.0, 1.0))
+    for i in range(0, len(out), 64):  # 64 x 30,000 vertices per step, about 15 MB
+        e = events[i : i + 64]
+        # BLAS (the matrix product) may round a row differently by which rows share the call,
+        # so its dots only shortlist: the best vertex, and for a row with a rival within 1e-12
+        # (a dot of two unit 3-vectors is off by under 1e-15; a vertex two provinces share is
+        # an exact tie) every vertex that close. Those are recomputed one product at a time,
+        # which rounds the same for a row in any batch; the largest wins, the first on ties.
+        # So a point's answer doesn't depend on its batch: --incremental reuses it.
+        dots = np.matmul(e, vertices.T)
+        rows, j = np.arange(len(e)), dots.argmax(axis=1)
+        m = dots[rows, j]
+        dots[rows, j] = -np.inf
+        tied = np.flatnonzero(dots.max(axis=1) >= m - 1e-12)
+        dots[rows, j] = m
+        rt, ct = np.nonzero(dots[tied] >= m[tied, None] - 1e-12)
+        alone = np.setdiff1d(rows, tied)
+        r, c = np.concatenate([alone, tied[rt]]), np.concatenate([j[alone], ct])
+        exact = e[r, 0] * vertices[c, 0] + e[r, 1] * vertices[c, 1] + e[r, 2] * vertices[c, 2]
+        order = np.lexsort((c, -exact, r))
+        top = order[np.r_[True, r[order][1:] != r[order][:-1]]]  # each row's first, in order
+        best[out[i : i + 64]] = owner[c[top]]
+        km[out[i : i + 64]] = EARTH_KM * np.arccos(np.clip(exact[top], -1.0, 1.0))
     offshore = np.zeros(len(lats), dtype=bool)
     offshore[out] = True
     return codes[best], names[best], km.round(1), offshore

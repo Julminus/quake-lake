@@ -114,6 +114,8 @@ def _silver(args: argparse.Namespace, started: float) -> int:
         return 1
     seconds = time.perf_counter() - started
     stale = f", deleted {_count(r.deleted, 'stale partition')}" if r.deleted else ""
+    if r.unchanged:
+        stale = f" ({r.unchanged:,} of them unchanged, not rewritten){stale}"
     if args.incremental:
         how = f"full rebuild: {r.full_because}" if r.full_because else "the rest from the state"
         print(f"read {r.objects:,} of {_count(r.listed, 'bronze object')} ({how})")

@@ -633,7 +633,7 @@ def test_offshore_events_get_the_nearest_province_and_its_distance():
 
 
 def test_the_nearest_province_search_is_the_same_in_steps():
-    # More points outside every polygon than one step of the search (256) takes.
+    # More points outside every polygon than one step of the search (64) takes.
     lats, lons = np.full(300, -11.5), np.linspace(105.0, 115.0, 300)
     codes, _, km, _ = silver._province(lats, lons)
     alone = [silver._province(lats[i : i + 1], lons[i : i + 1]) for i in range(300)]
@@ -961,9 +961,11 @@ def test_cli_silver_incremental(tmp_path, capsys):
         "read 2 of 2 bronze objects (full rebuild: no state yet)\nread 2 bronze objects, 2 records\n"
     )
     assert main(args) == 0
-    assert capsys.readouterr().out.startswith(
+    out = capsys.readouterr().out
+    assert out.startswith(
         "read 1 of 2 bronze objects (the rest from the state)\nread 1 bronze object, 1 record\n"
     )
+    assert f"in 1 monthly partition to {tmp_path} (1 of them unchanged, not rewritten) in " in out
 
 
 def test_a_state_from_another_bronze_is_not_used(tmp_path):
@@ -996,3 +998,129 @@ def test_losing_the_newest_day_still_gives_the_full_rebuilds_events(tmp_path):
         k: v for k, v in full.items() if k != silver.STATE
     }
     assert events(out)["event_id"].tolist() == ["us1", "us2"]
+
+
+def test_a_point_gets_the_same_province_however_the_matrix_product_rounds(monkeypatch):
+    # Outside every polygon, nearest to a border vertex Aceh and Sumatera Utara share: an
+    # exact tie, which a product rounded a little differently (another batch, another BLAS)
+    # would otherwise break either way. --incremental reuses a point's answer, so it must not.
+    lat, lon = np.array([2.145]), np.array([98.132])
+    want = silver._province(lat, lon)
+    assert (want[0][0], want[3][0]) == ("ID-AC", True)
+    matmul, rng = np.matmul, np.random.default_rng(0)
+    monkeypatch.setattr(
+        np,
+        "matmul",
+        lambda a, b: matmul(a, b) * (1 + rng.uniform(-1e-15, 1e-15, (len(a), b.shape[1]))),
+    )
+    for _ in range(20):
+        got = silver._province(lat, lon)
+        assert [g.tolist() for g in got] == [w.tolist() for w in want]
+
+
+def test_the_fingerprint_follows_the_code_numpy_runs_sin_cos_and_arccos_with(monkeypatch):
+    math_code = silver._math_code
+    assert set(math_code()[-1]) == {"sin", "cos", "arccos"}
+    before = silver._fingerprint()
+    monkeypatch.setattr(silver, "_math_code", lambda: ("another machine",))
+    silver._fingerprint.cache_clear()
+    try:
+        assert silver._fingerprint() != before
+    finally:
+        silver._fingerprint.cache_clear()
+    monkeypatch.setattr(silver, "opt_func_info", lambda **kw: {})
+    with pytest.raises(RuntimeError, match="dispatch info changed"):
+        math_code()
+
+
+class Recording(LocalStorage):
+    def __init__(self, root) -> None:
+        super().__init__(root)
+        self.puts: list[str] = []
+
+    def put(self, key: str, data: bytes) -> None:
+        self.puts.append(key)
+        super().put(key, data)
+
+
+def test_an_incremental_run_computes_and_writes_only_what_changed(tmp_path, monkeypatch):
+    october, september = T0 - timedelta(days=31), T0 - timedelta(days=61)
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(
+        usgs_key(19),
+        usgs(
+            feature("us1"),
+            feature("us2", t=october),
+            feature("us3", t=september),
+            feature("us5", t=T0 + timedelta(hours=1), lat=-11.5),  # at sea
+        ),
+    )
+    bronze.put(usgs_key(20), usgs(feature("us6", t=T0 + timedelta(hours=3), lat=-5.0)))
+    out = Recording(tmp_path / "silver")
+    build_silver(bronze, out, incremental=True)  # day 19 is closed: its provinces are kept
+    computed = []
+    province = silver._province
+    monkeypatch.setattr(
+        silver, "_province", lambda lats, lons: computed.append(len(lats)) or province(lats, lons)
+    )
+    november = "events/year=2026/month=11/part-0.parquet"
+    # Computed: the events whose newest row is in an open day (the last run's newest day
+    # and later); the rest come from the state.
+    steps = [
+        (  # us1 revised and moved, Jawa Tengah to Yogyakarta; us4 new; us6 on day 20
+            usgs_key(21, "updated_20261114T000000Z"),
+            usgs(
+                feature("us1", lat=-7.7956, lon=110.3695, updated=T0 + timedelta(days=1)),
+                feature("us4", t=T0 + timedelta(hours=2), lat=-3.0),
+            ),
+            3,
+            [november],
+        ),
+        (  # us3 deleted: its month leaves silver, no other is written; us1 and us4 on day 21
+            usgs_key(22, "updated_20261115T000000Z"),
+            usgs(feature("us3", t=september, status="deleted", updated=T0 + timedelta(days=2))),
+            2,
+            [],
+        ),
+        (  # a refetch of us1's older version changes nothing
+            usgs_key(23),
+            usgs(feature("us1")),
+            0,
+            [],
+        ),
+    ]
+    for n, (key, body, rows, written) in enumerate(steps):
+        bronze.put(key, body)
+        computed.clear()
+        out.puts.clear()
+        result = build_silver(bronze, out, incremental=True)
+        assert result.full_because == ""
+        assert sum(computed) == rows
+        assert [k for k in out.puts if k.startswith("events/")] == written
+        assert result.unchanged == result.partitions - len(written)
+        assert files_of(out) == full_rebuild(bronze, tmp_path / f"full{n}")
+    df = events(out).set_index("event_id")
+    assert list(df.index) == ["us2", "us1", "us5", "us4", "us6"]
+    assert df.loc["us1", ["province_code", "province_km", "offshore"]].tolist() == [
+        "ID-YO",
+        0,
+        False,
+    ]
+    assert out.list("events/year=2026/month=09/") == []
+
+
+def test_an_incremental_run_rewrites_a_month_that_differs_from_what_it_builds(tmp_path):
+    # Compared with the file itself, not with a digest the last run kept: a month written by
+    # a run that failed before its state, or damaged since, is put right.
+    bronze = LocalStorage(tmp_path / "bronze")
+    bronze.put(usgs_key(20), usgs(feature("us1"), feature("us2", t=T0 - timedelta(days=31))))
+    bronze.put(usgs_key(21), usgs(feature("us3", t=T0 + timedelta(hours=1))))
+    out = Recording(tmp_path / "silver")
+    build_silver(bronze, out)
+    october = "events/year=2026/month=10/part-0.parquet"
+    out.put(october, out.get(october)[:-10])
+    out.puts.clear()
+    result = build_silver(bronze, out, incremental=True)
+    assert result.full_because == ""
+    assert [k for k in out.puts if k.startswith("events/")] == [october]
+    assert files_of(out) == full_rebuild(bronze, tmp_path / "full")

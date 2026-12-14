@@ -94,6 +94,7 @@ def _real(bronze: LocalStorage, lake_silver: Path, scratch: Path, repeats: int) 
         "incremental_seconds": inc,
         "speedup": round(statistics.median(ratios), 1),
         "incremental_objects_read": ri.objects,
+        "incremental_partitions_written": ri.partitions - ri.unchanged,
         "incremental_bytes_read": _bytes(bronze, _todo(bronze, inc_out)) + len(state),
         "full_equals_lake_silver_files": _same_files(full_files, _digests(lake_silver)),
         "incremental_equals_full_files": _digests(inc_out.root) == full_files,
@@ -120,6 +121,7 @@ def _grow(bronze, scratch, newest, days, snapshot, args) -> dict:
         "full_seconds": full,
         "incremental_seconds": inc,
         "incremental_objects_read": ri.objects,
+        "incremental_partitions_written": ri.partitions - ri.unchanged,
         "incremental_bytes_read": _bytes(bronze, todo) + len(state),
         "state_bytes": len(state),
         "incremental_equals_full_files": same,
@@ -135,8 +137,17 @@ def _paired(bronze, inc_out, full_out, state, repeats):
     """Incremental and full runs alternated, so a change in the machine's load hits both;
     the speed-up is the median of each pair's ratio."""
     inc, full, ratios = [], [], []
+    # Every repeat starts from the same silver, state and events alike: an incremental run
+    # writes only the months that changed, so a second run from the first one's output
+    # would write none (restored untimed).
+    saved = {k: inc_out.get(k) for k in inc_out.list()}
+    assert saved[silver.STATE] == state
     for _ in range(repeats):
-        i, ri = _timed(lambda: _incremental(bronze, inc_out, state))
+        for key in set(inc_out.list()) - set(saved):  # a month the last repeat added
+            inc_out.delete(key)
+        for key, body in saved.items():
+            inc_out.put(key, body)
+        i, ri = _timed(lambda: _incremental(bronze, inc_out))
         f, r = _timed(lambda: silver.build_silver(bronze, full_out))
         inc.append(i)
         full.append(f)
@@ -144,8 +155,7 @@ def _paired(bronze, inc_out, full_out, state, repeats):
     return inc, full, ratios, ri, r
 
 
-def _incremental(bronze: LocalStorage, out: LocalStorage, state: bytes) -> silver.Result:
-    out.put(silver.STATE, state)  # every repeat starts from the same state
+def _incremental(bronze: LocalStorage, out: LocalStorage) -> silver.Result:
     r = silver.build_silver(bronze, out, incremental=True)
     assert not r.full_because, r.full_because
     return r

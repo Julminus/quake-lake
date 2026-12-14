@@ -254,8 +254,8 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   so gold can decide what counts: 3,666 of Sulawesi Utara's 5,734 events have a USGS place
   in the Philippines (S8, nearest reference point; with polygons Sulawesi Utara has 5,229 of
   26,920, 2026-12-13).
-- **`--incremental` writes the same bytes as a full rebuild, and pays off as bronze grows,
-  not today** (2026-12-13,
+- **`--incremental` writes the same bytes as a full rebuild, and paid off as bronze grew,
+  not on that day's lake** (2026-12-13, before the next point's change,
   [`incremental-silver-s12m.json`](docs/results/incremental-silver-s12m.json); a model job
   ran on the same PC throughout, so single times vary up to 2x: 7 runs of each, alternated,
   medians; the speed-up is the median of each pair's ratio). On a
@@ -289,6 +289,29 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   grows with the events, not the objects (the first version also listed every closed key,
   6.1 MB at a year, and pyarrow stored that list twice; it now keeps a digest). Peak memory of the measuring process: 1.5 GB (the full
   rebuild at + 365 days, 326,930 records).
+- **Since 2026-12-14 an incremental run computes provinces only for new places and rewrites
+  only the months that changed: 0.28 s instead of 1.28 s on today's lake** (S12q,
+  [`incremental-silver-s12q.json`](docs/results/incremental-silver-s12q.json), before:
+  [`…-s12q-before.json`](docs/results/incremental-silver-s12q-before.json), both with the same
+  script on the same 161-object copy of the lake, 7 alternated pairs each, medians, the
+  model job running alongside as before; the script now puts silver back as it was before
+  each incremental run, so every one does the same writes). Today it reads the 4 objects of
+  the open day, computes the province of 18 of 26,925 events and writes none of the 144
+  months (nothing changed); a full rebuild took 1.56 s (1.62 s before: the batch-independent
+  search costs nothing measurable) and gave the same bytes as the old code's `lake/silver`.
+  On the simulated growth, where the new day changes 5 months:
+
+  | Bronze | Full rebuild | Incremental before | Incremental now | Speed-up now | Same files |
+  |---|---|---|---|---|---|
+  | + 30 days (2,351 objects) | 2.3 s | 1.3 s | 0.39 s | 5.8x | yes |
+  | + 90 days (6,731) | 3.2 s | 1.2 s | 0.41 s | 7.9x | yes |
+  | + 365 days (26,806) | 6.0 s | 1.6 s | 0.57 s | 11.8x | yes |
+
+  The full rebuilds took 2.1, 2.5 and 6.8 s in the "before" run, so the + 90 days one came out
+  27% slower this time with the same province cost on the real lake; with the model job
+  running, single sizes vary that much (S12m's figures for the same sizes were 2.4, 3.3 and
+  5.8 s). On S3 a daily run now PUTs only the changed months (5 here instead of 144) and
+  GETs the existing 144 to compare (GETs cost a twelfth of PUTs; not measured on S3).
 
 ### Gold
 
@@ -464,16 +487,16 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **308 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 290 of them run, in about
-  25 s (one run on 2026-12-13, with 276; 41 s with coverage); the other 18 are the 14 that test the
+- **312 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 294 of them run, in about
+  25 s (one run on 2026-12-13, with 276; 47 s with coverage, 294 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
   short to split and another 400 both fail as before, a bad piece stores no piece, and
   silver from 12 pieces of the
-  recorded 63-event answer equals silver from the answer whole. 14
+  recorded 63-event answer equals silver from the answer whole. 18
   are for `--incremental`: one builds six steps of bronze (an unreadable object, bad records,
   a key with no day, a day read twice, a late revision, a renamed id, a deletion of an
   event stored days before, a refetch of older versions, a BMKG event left alone when its
@@ -484,7 +507,14 @@ dashboard joined the stack on 2026-12-12, so without its container):
   closed day that gained or lost an object), and compare the
   same way; one gives it another bronze with the same keys, one loses the newest day
   (events and quarantine still match; only the state keeps that day open); one checks the CLI's lines, and one that an exact tie between two BMKG events
-  goes to the smaller id. 24
+  goes to the smaller id. One counts what each run computes and writes over three days (a
+  revision that moves an event to another province, a new event, a deletion that empties a
+  month, a refetch of an older version): provinces only for the open days' events, only the
+  month that changed written, every file equal to a full rebuild's; one damages a month
+  that won't change and checks the next run rewrites it (months are compared with the files,
+  not with digests); one perturbs the matrix product by up to 1e-15 at a point whose nearest
+  boundary vertex two provinces share, and the answer stays the same (it flips between them
+  with the old search); one that the fingerprint covers numpy's sin, cos and arccos code. 24
   test the DAG's alert callbacks, which need no Airflow: the messages (a run's queued time
   missing, without a zone or unreadable leaves the age out), and the webhook
   against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
@@ -933,10 +963,36 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   an incremental run has closed it; a full rebuild reads it. The closed days' quarantine entries live in the
   state's Parquet footer, which pyarrow refuses past 100 MB (then every run rebuilds in
   full; about a year of 1,000 bad records a day). A failed write of the state fails the
-  run, after the events and quarantine are written; the old state still fits bronze. The
-  province step and the
-  writes still cover every event, which is why it is no faster on today's lake
-  ([results](#silver)).
+  run, after the events and quarantine are written; the old state still fits bronze.
+  Until 2026-12-14 the province step and the writes still covered every event, which is why
+  it was no faster on that day's lake ([results](#silver)). Now (S12q) two steps skip what
+  didn't change, and the files are still byte-identical to a full rebuild's:
+  - **The province step runs only for places the state has no province for.** Beside each
+    closed row the state keeps the province silver gave its latitude and longitude, so a run
+    computes the events whose newest row is in an open day (and any place new to silver)
+    and looks the rest up. That is exact only if the step gives a point the same answer
+    whatever points share its batch. The nearest-vertex search used a BLAS matrix product,
+    whose rounding may depend on the batch (it didn't here, but BLAS doesn't promise it), so
+    the choice was between a test that it holds on today's data and a computation that
+    doesn't depend on the batch. It is the second: the product now only shortlists, the
+    best vertex and, for a point with a rival within 1e-12 (the product's error is under
+    1e-15; a vertex two provinces share is an exact tie), every vertex that close; those
+    are recomputed one multiply and add at a time, which numpy rounds the same for an
+    element in any array, and the largest wins, the first on ties. A test perturbs the
+    product by up to 1e-15 at a point whose nearest vertex Aceh and Sumatera Utara share:
+    the old search flips between them, the new one doesn't. On the 26,925 real events the
+    columns are identical whole, shuffled, one point at a time and in batches of 7, 255,
+    257 and 1,000, and a full rebuild is byte-identical to the old code's silver. The
+    fingerprint now also covers the polygon files and what decides the last bit of sin, cos
+    and arccos (which SIMD code numpy runs each with, else the C library: the OS, its
+    version and libc), so a state never mixes provinces computed elsewhere; a Windows update
+    costs one full rebuild. The review caught that numpy's `opt_func_info(signature="dd")`
+    matches nothing (the regex sees one type letter at a time), so the first version hashed
+    an empty dict; it now filters in Python and refuses an answer without the three.
+  - **Only the months whose bytes changed are rewritten.** An incremental run reads each
+    month's file back (a GET; on S3 cheaper than the PUT it saves) and puts only those that
+    differ; not digests kept in the state, which a run that failed after its writes would
+    leave describing older files. A full rebuild still writes every month.
 - **Validate first, then deduplicate.** Every row is checked before duplicates are resolved,
   so a broken revision (a magnitude of 99, say) goes to quarantine and the last good version
   stays in silver. Checks: coordinates inside the box USGS is queried with (BMKG covers a
@@ -1348,12 +1404,13 @@ AI agents. The results that most need a person:
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
-- **Silver, later:** the province step for new rows only, now most of an incremental run
-  (1.1 to 1.4 s of every run, for all 26,920 events): the state could keep each row's
-  province, safe only while the step gives a row the same answer whatever rows share its
-  batch (it did here, shuffled and one row at a time, but BLAS doesn't promise it); and
-  writing only the months that changed. (Done: province polygons, 2026-12-13; reading only
-  new bronze days, `quake-lake silver --incremental`, 2026-12-13.)
+- **Silver, later:** the open days' events still get the province step on every run,
+  though most were computed the run before (their rows aren't in the state until their day
+  closes); a cache of every place silver holds would skip them too, if that ever costs
+  more than it does now (18 events on today's lake). (Done: province polygons, 2026-12-13;
+  reading only new bronze days, `quake-lake silver --incremental`, 2026-12-13; the province
+  step for new places only, batch-independent, and writing only the months that changed,
+  2026-12-14.)
 - **Bronze, later:** events USGS moves out of the box (none in a year here): a second,
   wider box for the update-time query, if one ever does.
 - **Done, 2026-12-14:** a query over USGS's 20,000-event limit is split by origin time.
