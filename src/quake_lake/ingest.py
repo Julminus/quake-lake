@@ -29,10 +29,12 @@ from quake_lake.fetch import Fetch, FetchError, fetch
 from quake_lake.storage import Storage
 
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
-# Set, these replace USGS_URL and BMKG_URL (read on every request), e.g. with CI's stand-in
-# server for the whole-DAG test (tests/stub_sources.py).
+# Set, these replace USGS_URL and BMKG_URL (read once per run, see source_url), e.g. with CI's
+# stand-in server for the whole-DAG test (tests/stub_sources.py).
 USGS_URL_ENV = "QUAKE_LAKE_USGS_URL"
 BMKG_URL_ENV = "QUAKE_LAKE_BMKG_URL"
+# The only hosts a set address may reach over plain http (urlsplit lowercases the name).
+LOOPBACK = ("127.0.0.1", "::1", "localhost")
 # Indonesia spans about 6°N to 11°S and 95°E to 141°E; one degree of margin on each side.
 INDONESIA_BBOX = {"minlatitude": -12, "maxlatitude": 7, "minlongitude": 94, "maxlongitude": 142}
 # The backfill's start (make backfill). A query by update time asks for origin times from here,
@@ -76,9 +78,16 @@ def month_windows(start: datetime, end: datetime) -> list[Window]:
     return windows
 
 
-def usgs_url(start: datetime, end: datetime, updated_after: datetime | None = None) -> str:
+def usgs_url(
+    start: datetime,
+    end: datetime,
+    updated_after: datetime | None = None,
+    *,
+    base: str | None = None,
+) -> str:
     """Events with an origin time from ``start`` to ``end``; with ``updated_after``, only
-    those USGS added, revised or deleted after it (a deleted one has status "deleted")."""
+    those USGS added, revised or deleted after it (a deleted one has status "deleted").
+    ``base`` is the endpoint, already checked by source_url (default: checked here)."""
     # USGS treats both ends as inclusive, so an event exactly on a boundary can
     # appear in two windows; silver deduplicates on the event id.
     query = {
@@ -93,21 +102,22 @@ def usgs_url(start: datetime, end: datetime, updated_after: datetime | None = No
         **INDONESIA_BBOX,
         "orderby": "time-asc",
     }
-    return f"{source_url(USGS_URL_ENV, USGS_URL)}?{urlencode(query)}"
+    return f"{base or source_url(USGS_URL_ENV, USGS_URL)}?{urlencode(query)}"
 
 
 def source_url(env: str, default: str) -> str:
     """The address in the environment variable ``env`` if set, else ``default``.
 
-    Only http(s) with a host: urllib would also open a file:, ftp: or data: URL. No query or
+    Only https with a host, or plain http to this machine (the stand-in server's), since
+    urllib would also open a file:, ftp: or data: URL. No query or
     fragment (the path is built on), and no user:password@, which error messages would show.
     A refused value isn't echoed either: its query or user part may hold a key."""
     url = (os.environ.get(env) or "").strip() or default
     try:
         parts = urlsplit(url)
         ok = (
-            parts.scheme in ("http", "https")
-            and bool(parts.hostname)
+            bool(parts.hostname)
+            and (parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in LOOPBACK))
             and (parts.port is None or parts.port > 0)  # .port raises past 65535 or on "abc"
             and "@" not in parts.netloc
         )
@@ -117,8 +127,9 @@ def source_url(env: str, default: str) -> str:
     # control character (urlsplit drops tabs and newlines without a word; http.client wouldn't).
     if not ok or "?" in url or "#" in url or not url.isprintable() or " " in url:
         raise ValueError(
-            f"{env} must be an http(s) URL with a host, and no query or user:password@, like "
-            f"{default} (its value isn't shown: it may hold a key)"
+            f"{env} must be an https URL with a host (http only to 127.0.0.1, ::1 or localhost), "
+            f"and no query or user:password@, like {default} (its value isn't shown: it may "
+            "hold a key)"
         )
     return url.rstrip("/")
 
@@ -130,6 +141,7 @@ def ingest_usgs(
     now: datetime,
     updated_after: datetime | None = None,
     fetch: Fetch = fetch,
+    base: str | None = None,
 ) -> list[Written]:
     """One request and one bronze object per window under USGS's limit (named
     ``updated_<updated_after>_<end>`` with
@@ -138,10 +150,11 @@ def ingest_usgs(
 
     A window over USGS's 20,000-event limit is halved by origin time until every piece
     fits; each piece is then one object, named by its own range, stored only once every
-    piece has arrived and is a FeatureCollection."""
+    piece has arrived and is a FeatureCollection. ``base``: as for usgs_url."""
+    base = base or source_url(USGS_URL_ENV, USGS_URL)
     written = []
     for window in windows:
-        pieces = _usgs_pieces(*window, updated_after, fetch)
+        pieces = _usgs_pieces(*window, updated_after, fetch, base)
         counts = [_usgs_events(body) for _, _, body in pieces]  # all checked before any put
         for (start, end, body), events in zip(pieces, counts, strict=True):
             name = f"{_stamp(start)}_{_stamp(end)}"
@@ -164,20 +177,20 @@ def _usgs_events(body: bytes) -> int:
 
 
 def _usgs_pieces(
-    start: datetime, end: datetime, updated_after: datetime | None, fetch: Fetch
+    start: datetime, end: datetime, updated_after: datetime | None, fetch: Fetch, base: str
 ) -> list[tuple[datetime, datetime, bytes]]:
     """``[(start, end, body)]``, or past USGS's limit the pieces of both halves, in order.
 
     Both ends are inclusive, so an event on a cut is in two pieces; silver keeps one."""
     try:
-        return [(start, end, fetch(usgs_url(start, end, updated_after)))]
+        return [(start, end, fetch(usgs_url(start, end, updated_after, base=base)))]
     except FetchError as e:
         half = (end - start) // timedelta(seconds=2)  # whole seconds, as the query has them
         if OVER_LIMIT not in str(e) or half < 1:
             raise
     mid = start + timedelta(seconds=half)
-    return _usgs_pieces(start, mid, updated_after, fetch) + _usgs_pieces(
-        mid, end, updated_after, fetch
+    return _usgs_pieces(start, mid, updated_after, fetch, base) + _usgs_pieces(
+        mid, end, updated_after, fetch, base
     )
 
 
@@ -187,11 +200,14 @@ def ingest_bmkg(
     now: datetime,
     feeds: Sequence[str] = BMKG_FEEDS,
     fetch: Fetch = fetch,
+    base: str | None = None,
 ) -> list[Written]:
-    """One snapshot per feed. The feeds only hold the latest events, so poll them often."""
+    """One snapshot per feed. The feeds only hold the latest events, so poll them often.
+    ``base`` is the feeds' folder, already checked by source_url (default: checked here)."""
+    base = base or source_url(BMKG_URL_ENV, BMKG_URL)
     written = []
     for feed in feeds:
-        body = fetch(f"{source_url(BMKG_URL_ENV, BMKG_URL)}/{feed}.json")
+        body = fetch(f"{base}/{feed}.json")
         gempa = _json(body, "BMKG").get("Infogempa", {})
         gempa = gempa.get("gempa") if isinstance(gempa, dict) else None
         if not isinstance(gempa, dict | list):

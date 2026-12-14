@@ -180,7 +180,7 @@ def test_a_storage_setup_error_is_a_message_not_a_traceback(net, monkeypatch, ca
 def test_the_fetch_reaches_the_stand_in_server_ci_runs_the_dag_against(
     monkeypatch, tmp_path, capsys
 ):
-    """tests/stub_sources.py over real HTTP, as the dag-test job uses it."""
+    """tests/stub_sources.py over real HTTP, as CI's whole-DAG test uses it."""
     server = serve()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
@@ -201,8 +201,19 @@ def test_the_fetch_reaches_the_stand_in_server_ci_runs_the_dag_against(
     assert "/elsewhere/autogempa.json failed: HTTP 404" in err
 
 
-def test_a_bad_source_url_is_an_error_message_not_a_traceback(monkeypatch, tmp_path, capsys):
-    monkeypatch.setenv("QUAKE_LAKE_USGS_URL", "file:///etc/passwd")
-    assert main(["usgs", "--bronze", str(tmp_path)]) == 1
-    assert "error: QUAKE_LAKE_USGS_URL must be an http(s) URL" in capsys.readouterr().err
+@pytest.mark.parametrize(
+    ("command", "env"),
+    [("usgs", "QUAKE_LAKE_USGS_URL"), ("bmkg", "QUAKE_LAKE_BMKG_URL")],
+)
+def test_a_bad_source_url_is_one_error_message_not_a_traceback(
+    net, monkeypatch, tmp_path, capsys, command, env
+):
+    monkeypatch.setenv(env, "http://example.org/plain")
+    assert main([command, "--bronze", str(tmp_path)]) == 1
+    out, err = capsys.readouterr()
+    # Checked once before any request: one line, not one per feed (BMKG has 3).
+    assert err.startswith(f"error: {env} must be an https URL")
+    assert err.count("\n") == 1
+    assert out == ""
+    assert net.urls == []
     assert LocalStorage(tmp_path).list() == []

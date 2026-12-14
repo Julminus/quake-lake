@@ -111,6 +111,14 @@ def test_bad_events_are_refused_before_any_request(net, bronze, event):
     assert net.urls == []
 
 
+@pytest.mark.parametrize("env", ["QUAKE_LAKE_USGS_URL", "QUAKE_LAKE_BMKG_URL"])
+def test_a_bad_source_url_is_refused_once_before_any_request(net, bronze, monkeypatch, env):
+    monkeypatch.setenv(env, "http://example.org/plain")
+    with pytest.raises(ValueError, match=f"^{env} must be an https URL"):
+        lambda_handler({}, None)
+    assert net.urls == []
+
+
 def test_needs_bronze_uri(net, monkeypatch):
     monkeypatch.delenv("BRONZE_URI", raising=False)
     with pytest.raises(KeyError, match="BRONZE_URI"):

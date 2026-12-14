@@ -18,12 +18,17 @@ from quake_lake.fetch import FetchError
 from quake_lake.handler import DEFAULT_DAYS, MAX_DAYS
 from quake_lake.ingest import (
     BMKG_FEEDS,
+    BMKG_URL,
+    BMKG_URL_ENV,
     HISTORY_START,
+    USGS_URL,
+    USGS_URL_ENV,
     IngestError,
     Written,
     ingest_bmkg,
     ingest_usgs,
     month_windows,
+    source_url,
 )
 from quake_lake.storage import Storage, open_storage
 
@@ -77,8 +82,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _steps(
     args: argparse.Namespace, storage: Storage, now: datetime
 ) -> list[Callable[[], list[Written]]]:
+    # The address is checked once, here: a bad one is one error, not one per feed or month.
     if args.command == "bmkg":
-        return [partial(ingest_bmkg, storage, now=now, feeds=[f]) for f in BMKG_FEEDS]
+        base = source_url(BMKG_URL_ENV, BMKG_URL)
+        return [partial(ingest_bmkg, storage, now=now, feeds=[f], base=base) for f in BMKG_FEEDS]
+    base = source_url(USGS_URL_ENV, USGS_URL)
     # A window that ends in the future would be named as if it were complete.
     until = min(args.until or now, now)
     if args.since is None:
@@ -92,7 +100,7 @@ def _steps(
                 f"--days {args.days} reaches before {HISTORY_START.date()}: use --since"
             )
         window = (HISTORY_START, until)
-        return [partial(ingest_usgs, storage, [window], now=now, updated_after=changed)]
+        return [partial(ingest_usgs, storage, [window], now=now, updated_after=changed, base=base)]
     if args.since > now:
         raise ValueError(f"--since ({args.since.isoformat()}) is in the future")
     windows = month_windows(args.since, until)
@@ -100,7 +108,7 @@ def _steps(
         raise ValueError(
             f"--since ({args.since.isoformat()}) must be before --until ({until.isoformat()})"
         )
-    return [partial(ingest_usgs, storage, [w], now=now) for w in windows]
+    return [partial(ingest_usgs, storage, [w], now=now, base=base) for w in windows]
 
 
 def _silver(args: argparse.Namespace, started: float) -> int:

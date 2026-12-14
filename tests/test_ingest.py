@@ -14,15 +14,18 @@ from conftest import PALU_EVENTS, fixture
 from quake_lake.fetch import FetchError, fetch
 from quake_lake.ingest import (
     BMKG_FEEDS,
+    BMKG_URL,
     BMKG_URL_ENV,
     HISTORY_START,
     OVER_LIMIT,
+    USGS_URL,
     USGS_URL_ENV,
     IngestError,
     Written,
     ingest_bmkg,
     ingest_usgs,
     month_windows,
+    source_url,
     usgs_url,
 )
 from quake_lake.storage import LocalStorage
@@ -321,6 +324,43 @@ def test_the_environment_can_point_the_fetch_elsewhere(tmp_path, monkeypatch):
     assert urls == ["HTTP://127.0.0.1:8765/DataMKG/TEWS/autogempa.json"]
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["http://localhost:8765/q", "http://LocalHost/q", "http://[::1]:8765/q", "https://x.org/q"],
+)
+def test_plain_http_only_to_this_machine(monkeypatch, value):
+    monkeypatch.setenv(USGS_URL_ENV, value)
+    assert usgs_url(HISTORY_START, NOW).startswith(f"{value}?format=geojson&")
+
+
+def test_the_real_addresses_are_https():
+    assert source_url(USGS_URL_ENV, USGS_URL) == "https://earthquake.usgs.gov/fdsnws/event/1/query"
+    assert source_url(BMKG_URL_ENV, BMKG_URL) == "https://data.bmkg.go.id/DataMKG/TEWS"
+
+
+def test_an_address_checked_once_is_not_read_again(tmp_path, monkeypatch):
+    """The CLI and the handler check the address once and pass it on as ``base``."""
+    monkeypatch.setenv(USGS_URL_ENV, "file:///etc/passwd")
+    monkeypatch.setenv(BMKG_URL_ENV, "file:///etc/passwd")
+    storage = LocalStorage(tmp_path)
+    urls: list[str] = []
+    usgs = fixture("usgs-palu-2018-09-28.json")
+    bmkg = fixture("bmkg-autogempa.json")
+    window = [(HISTORY_START, NOW)]
+    ingest_usgs(
+        storage, window, now=NOW, base="https://x.org/q", fetch=lambda u: urls.append(u) or usgs
+    )
+    ingest_bmkg(
+        storage,
+        now=NOW,
+        feeds=["autogempa"],
+        base="https://x.org/TEWS",
+        fetch=lambda u: urls.append(u) or bmkg,
+    )
+    assert urls[0].startswith("https://x.org/q?format=geojson&")
+    assert urls[1] == "https://x.org/TEWS/autogempa.json"
+
+
 def test_a_blank_source_url_is_the_real_one(monkeypatch):
     monkeypatch.setenv(USGS_URL_ENV, "  ")
     assert usgs_url(HISTORY_START, NOW).startswith(
@@ -341,11 +381,14 @@ def test_a_blank_source_url_is_the_real_one(monkeypatch):
         "https://example.org/query#x",
         "https://example.org/query?",  # empty, but the query would start "??"
         "https://example.org/query#",  # empty, but the query would become a fragment
-        "http://example.org:abc/query",
-        "http://example.org:99999/query",
-        "http://example.org:0/query",
-        "http://example.org/fdsnws\n/query",  # urlsplit drops the newline silently
-        "http://example.org/fdsnws /query",
+        "https://example.org:abc/query",
+        "https://example.org:99999/query",
+        "https://example.org:0/query",
+        "https://example.org/fdsnws\n/query",  # urlsplit drops the newline silently
+        "https://example.org/fdsnws /query",
+        "http://example.org/query",  # plain http, to another machine
+        "http://localhost.example.org/query",
+        "http://127.0.0.1.example.org/query",
     ],
 )
 def test_a_source_url_must_be_http_with_a_host(monkeypatch, value):

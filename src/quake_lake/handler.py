@@ -17,7 +17,18 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Any
 
-from quake_lake.ingest import BMKG_FEEDS, HISTORY_START, Written, ingest_bmkg, ingest_usgs
+from quake_lake.ingest import (
+    BMKG_FEEDS,
+    BMKG_URL,
+    BMKG_URL_ENV,
+    HISTORY_START,
+    USGS_URL,
+    USGS_URL_ENV,
+    Written,
+    ingest_bmkg,
+    ingest_usgs,
+    source_url,
+)
 from quake_lake.storage import open_storage
 
 DEFAULT_DAYS = 7
@@ -50,14 +61,24 @@ def lambda_handler(event: dict[str, Any] | None, context: object = None) -> dict
     # BMKG first and one feed at a time: its feeds only hold the latest events, so
     # neither a broken feed nor a slow USGS may cost the others their snapshot.
     # USGS can be fetched again at any time.
+    # Each address is checked once, before any fetch: a bad one fails the invocation once.
     steps: list[tuple[str, Callable[[], list[Written]]]] = []
     if "bmkg" in sources:
+        bmkg = source_url(BMKG_URL_ENV, BMKG_URL)
         steps += [
-            (f"bmkg {f}", partial(ingest_bmkg, storage, now=now, feeds=[f])) for f in BMKG_FEEDS
+            (f"bmkg {f}", partial(ingest_bmkg, storage, now=now, feeds=[f], base=bmkg))
+            for f in BMKG_FEEDS
         ]
     if "usgs" in sources:
         changed = now - timedelta(days=days)
-        usgs = partial(ingest_usgs, storage, [(HISTORY_START, now)], now=now, updated_after=changed)
+        usgs = partial(
+            ingest_usgs,
+            storage,
+            [(HISTORY_START, now)],
+            now=now,
+            updated_after=changed,
+            base=source_url(USGS_URL_ENV, USGS_URL),
+        )
         steps.append(("usgs", usgs))
 
     written: list[Written] = []
