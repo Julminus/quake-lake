@@ -89,7 +89,7 @@ jobs:
             /fixtures/usgs-palu-2018-09-28.json \
             "local/lake/bronze/source=usgs/ingest_date=2026-11-20/20180928T000000Z_20180929T000000Z.json"
           # `airflow tasks test` exits 0 when the task fails, so each step reads the log.
-          # (`airflow dags test` can't run a DAG with a deadline in 3.3.2: apache/airflow#73428.)
+          # (`airflow dags test` can't run a DAG with a deadline in 3.3.2: apache/airflow#73428, fixed in 3.4.1.)
           # One container for all four: every `compose run` with deps re-runs airflow-init.
           mkdir -m 777 out
           docker compose run --rm -v "$PWD/out:/out" --entrypoint bash airflow-cli -c \

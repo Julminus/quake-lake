@@ -74,6 +74,37 @@ project.
   Maluku (3,945), Maluku Utara (3,618) and Sulawesi Utara (2,061) at the top of the
   provinces (the screenshot above).
 
+### The local lake, refreshed the daily way (2026-12-14)
+
+The local lake (backfill of 2026-11-20, then daily fetches) was brought from 13 to 14
+December with `make run`'s commands, silver incremental, each a separate process and timed
+once (`scripts/measure_refresh.py`, 14:46 UTC,
+[`refresh-s12r.json`](docs/results/refresh-s12r.json)); a full rebuild of the same bronze
+into another folder checked the incremental silver before dbt ran:
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 0.7 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.1 s | 1 object: 126 events added, revised or deleted since 7 December |
+| Silver | `quake-lake silver --incremental` | 2.3 s | a full rebuild (see below): 165 objects, 27,581 records → 26,927 events |
+| Gold | `dbt build` | 3.3 s | 64 of 64 passed; 2 new earthquakes, 5 revised, 0 removed |
+| Export | `quake-lake export-gold` | 0.3 s | 5 marts |
+
+- **The lake now:** 26,926 earthquakes in gold (was 26,924), 20,745 of them Indonesian (was
+  20,743; 2,188 of M5 and up, 150 of M6 and up, both unchanged), the newest at 11:06 UTC on
+  2026-12-14 (was 13:06 UTC on 2026-12-13). Bronze went from 161 to 165 objects.
+- **The incremental run fell back to a full rebuild, as designed:** it printed "the code or a
+  library changed since the state was written" (silver changed after the lake's state was
+  written). Its output was the same as the full rebuild's: 146 files byte for byte (the
+  state too) and 0 rows either way with DuckDB `EXCEPT ALL`.
+- **A second refresh 25 s later took the incremental path**
+  ([`refresh-s12r-rerun.json`](docs/results/refresh-s12r-rerun.json)): it read 8 of 169
+  objects (the open day's, 314 records) in 0.9 s, against 2.3 s for the full rebuild it was
+  checked against (same files, 0 rows either way), and rewrote 6 of the 144 months. No event
+  changed (gold: 0 added, revised or removed), but USGS's 126 events now come from the new
+  object, and silver keeps each event's `bronze_key`. Single runs, not medians, and each
+  time includes the process's start-up.
+
 ### Bronze
 
 - **Backfill, 2015-01-01 to 2026-11-20:** 143 requests (one per calendar month), **26,763
@@ -1243,7 +1274,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   USGS command renders its template. `airflow dags test` would run the whole DAG, but in
   Airflow 3.3.2 it ends in a traceback and a non-zero exit once a DAG with a deadline
   alert succeeds
-  ([apache/airflow#73428](https://github.com/apache/airflow/issues/73428)).
+  ([apache/airflow#73428](https://github.com/apache/airflow/issues/73428); fixed in
+  Airflow 3.4.1, released 2026-12-14, which this image doesn't use yet).
 - **Terraform: plan only, and a plan needs no AWS account.** Nothing is applied (no cloud
   spend without a decision). With `plan_without_credentials=true` the provider gets
   placeholder keys and skips its start-up calls (checking the keys, looking up the account);
@@ -1406,10 +1438,11 @@ AI agents. The results that most need a person:
   on S3 (its `minio` target
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
-- **Airflow, later:** a whole-DAG test with `airflow dags test` once apache/airflow#73428 is
-  fixed (its manual run would fetch BMKG and USGS live, so CI would need them pointed at
-  recorded responses). (Done: failures and the deadline alert posted to a chat webhook,
-  2026-12-13.)
+- **Airflow, later:** a whole-DAG test with `airflow dags test`. apache/airflow#73428 is
+  fixed in Airflow 3.4.1 (released 2026-12-14; checked that day), so it now needs the image
+  moved from 3.3.2 to 3.4.1, and the fetch's BMKG and USGS addresses made configurable so CI
+  can point them at recorded responses (a DAG run fetches live). (Done: failures and the deadline alert
+  posted to a chat webhook, 2026-12-13.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
