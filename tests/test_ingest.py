@@ -360,6 +360,9 @@ def test_a_source_url_must_be_http_with_a_host(monkeypatch, value):
         "https://me:s3cret@example.org/DataMKG/TEWS",
         "https://example.org/DataMKG/TEWS?api_key=s3cret",
         "ftp://example.org/s3cret",
+        "https://me:s3cret\uff0f@example.org/x",  # urlsplit's own error would quote it
+        "https://[s3cret]/x",  # likewise
+        "http://[::1/s3cret",
     ],
 )
 def test_a_refused_source_url_is_not_echoed(tmp_path, monkeypatch, value):

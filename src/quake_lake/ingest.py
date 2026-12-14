@@ -103,23 +103,19 @@ def source_url(env: str, default: str) -> str:
     fragment (the path is built on), and no user:password@, which error messages would show.
     A refused value isn't echoed either: its query or user part may hold a key."""
     url = (os.environ.get(env) or "").strip() or default
-    parts = urlsplit(url)
     try:
-        port_ok = parts.port is None or parts.port > 0  # .port raises past 65535 or on "abc"
-    except ValueError:
-        port_ok = False
+        parts = urlsplit(url)
+        ok = (
+            parts.scheme in ("http", "https")
+            and bool(parts.hostname)
+            and (parts.port is None or parts.port > 0)  # .port raises past 65535 or on "abc"
+            and "@" not in parts.netloc
+        )
+    except ValueError:  # urlsplit's and .port's own messages quote the value
+        ok = False
     # "?" and "#" even with nothing after them (urlsplit reports those as ""), and no space or
     # control character (urlsplit drops tabs and newlines without a word; http.client wouldn't).
-    if (
-        parts.scheme not in ("http", "https")
-        or not parts.hostname
-        or not port_ok
-        or "@" in parts.netloc
-        or "?" in url
-        or "#" in url
-        or not url.isprintable()
-        or " " in url
-    ):
+    if not ok or "?" in url or "#" in url or not url.isprintable() or " " in url:
         raise ValueError(
             f"{env} must be an http(s) URL with a host, and no query or user:password@, like "
             f"{default} (its value isn't shown: it may hold a key)"
