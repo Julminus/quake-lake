@@ -533,9 +533,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **361 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 343 of them run, in about
-  36 s (one run on 2026-12-15; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **364 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 346 of them run, in about
+  36 s (one run on 2026-12-15; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
@@ -544,9 +544,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
   defaults being https, 6 refused values that hold a secret and must not be echoed, an
   address checked once and passed on, the CLI's single error line for each source, the Lambda's (the other source
   still fetched),
-  and the CLI fetching from `tests/stub_sources.py` over real HTTP. 6 are for redirects
+  and the CLI fetching from `tests/stub_sources.py` over real HTTP. 9 are for redirects
   (same scheme and http to https followed; https to http, HTTP or ftp refused at once, also
-  as the second hop). 7
+  as the second hop; plain http on this machine to http on another, or to ftp, refused). 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
   short to split and another 400 both fail as before, a bad piece stores no piece, and
@@ -903,7 +903,8 @@ as CI's whole-DAG test does; a set value must be https with a host (plain http o
 127.0.0.1, ::1 or localhost, the stand-in server's), and no query, fragment,
 user:password@, bad port or whitespace (a refused value isn't printed). Each address is
 checked once per run, before that source's first request, so a bad one is one error line. The fetch follows
-redirects, except from https to anything else (http, ftp): that fails at once, unretried. compose.yaml doesn't pass them to Airflow's containers, so the compose DAG
+redirects, except to anything but https (http, ftp): that fails at once, unretried. The
+one exception is the stand-in's plain http, which may redirect to plain http on this machine. compose.yaml doesn't pass them to Airflow's containers, so the compose DAG
 always fetches live. `make run` does a BMKG snapshot, the USGS events added, revised or
 deleted in the last 7 days, silver and gold. Run dbt from the repository root (the Makefile does):
 the default paths are
