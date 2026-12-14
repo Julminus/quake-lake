@@ -533,8 +533,8 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **364 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 346 of them run, in about
+- **365 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 347 of them run, in about
   36 s (one run on 2026-12-15; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
@@ -544,9 +544,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
   defaults being https, 6 refused values that hold a secret and must not be echoed, an
   address checked once and passed on, the CLI's single error line for each source, the Lambda's (the other source
   still fetched),
-  and the CLI fetching from `tests/stub_sources.py` over real HTTP. 9 are for redirects
-  (same scheme and http to https followed; https to http, HTTP or ftp refused at once, also
-  as the second hop; plain http on this machine to http on another, or to ftp, refused). 7
+  and the CLI fetching from `tests/stub_sources.py` over real HTTP. 10 are for redirects
+  (https to https, http to https, and http on this machine to http on it followed; https to http, HTTP or ftp refused at once, also
+  as the second hop; plain http on this machine to http on another, to a user@ address, or to ftp, refused). 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
   short to split and another 400 both fail as before, a bad piece stores no piece, and
