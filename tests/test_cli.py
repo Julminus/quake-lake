@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
@@ -8,6 +9,7 @@ import pytest
 from conftest import PALU_EVENTS, fixture
 from quake_lake.cli import main
 from quake_lake.storage import LocalStorage
+from stub_sources import serve
 
 
 def test_backfill_writes_one_object_per_month(net, tmp_path, capsys):
@@ -173,3 +175,34 @@ def test_a_storage_setup_error_is_a_message_not_a_traceback(net, monkeypatch, ca
     err = capsys.readouterr().err
     assert err == "error: The config profile (no-such-profile) could not be found\n"
     assert net.urls == []
+
+
+def test_the_fetch_reaches_the_stand_in_server_ci_runs_the_dag_against(
+    monkeypatch, tmp_path, capsys
+):
+    """tests/stub_sources.py over real HTTP, as the dag-test job uses it."""
+    server = serve()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setenv("QUAKE_LAKE_USGS_URL", f"{base}/fdsnws/event/1/query")
+    monkeypatch.setenv("QUAKE_LAKE_BMKG_URL", f"{base}/DataMKG/TEWS/")
+    try:
+        assert main(["bmkg", "--bronze", str(tmp_path)]) == 0
+        assert main(["usgs", "--bronze", str(tmp_path), "--until", "2026-12-14"]) == 0
+        monkeypatch.setenv("QUAKE_LAKE_BMKG_URL", f"{base}/elsewhere")
+        assert main(["bmkg", "--bronze", str(tmp_path / "404")]) == 1
+    finally:
+        server.shutdown()
+        server.server_close()
+    out, err = capsys.readouterr()
+    assert "wrote 3 objects" in out
+    assert ": 31 events" in out
+    assert "updated_20261207T000000Z_20261214T000000Z.json  63 events" in out
+    assert "/elsewhere/autogempa.json failed: HTTP 404" in err
+
+
+def test_a_bad_source_url_is_an_error_message_not_a_traceback(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("QUAKE_LAKE_USGS_URL", "file:///etc/passwd")
+    assert main(["usgs", "--bronze", str(tmp_path)]) == 1
+    assert "error: QUAKE_LAKE_USGS_URL must be an http(s) URL" in capsys.readouterr().err
+    assert LocalStorage(tmp_path).list() == []

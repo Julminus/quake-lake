@@ -14,8 +14,10 @@ from conftest import PALU_EVENTS, fixture
 from quake_lake.fetch import FetchError, fetch
 from quake_lake.ingest import (
     BMKG_FEEDS,
+    BMKG_URL_ENV,
     HISTORY_START,
     OVER_LIMIT,
+    USGS_URL_ENV,
     IngestError,
     Written,
     ingest_bmkg,
@@ -301,3 +303,52 @@ def test_ingest_bmkg_refuses_what_is_not_the_feed(tmp_path, body):
     with pytest.raises(IngestError, match="BMKG"):
         ingest_bmkg(storage, now=NOW, fetch=lambda u: body)
     assert storage.list() == []
+
+
+def test_the_environment_can_point_the_fetch_elsewhere(tmp_path, monkeypatch):
+    monkeypatch.setenv(USGS_URL_ENV, " http://127.0.0.1:8765/fdsnws/event/1/query/ ")
+    monkeypatch.setenv(BMKG_URL_ENV, "HTTP://127.0.0.1:8765/DataMKG/TEWS")  # any case
+    assert usgs_url(HISTORY_START, NOW).startswith(
+        "http://127.0.0.1:8765/fdsnws/event/1/query?format=geojson&"
+    )
+    urls: list[str] = []
+    ingest_bmkg(
+        LocalStorage(tmp_path),
+        now=NOW,
+        feeds=["autogempa"],
+        fetch=lambda u: urls.append(u) or fixture("bmkg-autogempa.json"),
+    )
+    assert urls == ["HTTP://127.0.0.1:8765/DataMKG/TEWS/autogempa.json"]
+
+
+def test_a_blank_source_url_is_the_real_one(monkeypatch):
+    monkeypatch.setenv(USGS_URL_ENV, "  ")
+    assert usgs_url(HISTORY_START, NOW).startswith(
+        "https://earthquake.usgs.gov/fdsnws/event/1/query?"
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "file:///etc/passwd",  # urllib would read the file
+        "ftp://example.org/query",
+        "data:,{}",
+        "earthquake.usgs.gov/fdsnws/event/1/query",  # no scheme
+        "https://",
+        "https://:8080/query",
+        "https://example.org/query?format=geojson",  # the query is built on
+        "https://example.org/query#x",
+    ],
+)
+def test_a_source_url_must_be_http_with_a_host(monkeypatch, value):
+    monkeypatch.setenv(USGS_URL_ENV, value)
+    with pytest.raises(ValueError, match="QUAKE_LAKE_USGS_URL must be an http"):
+        usgs_url(HISTORY_START, NOW)
+
+
+def test_a_source_url_with_a_password_is_refused_and_not_echoed(tmp_path, monkeypatch):
+    monkeypatch.setenv(BMKG_URL_ENV, "https://me:s3cret@example.org/DataMKG/TEWS")
+    with pytest.raises(ValueError, match="QUAKE_LAKE_BMKG_URL must not hold") as e:
+        ingest_bmkg(LocalStorage(tmp_path), now=NOW, fetch=lambda u: b"")
+    assert "s3cret" not in str(e.value)

@@ -18,22 +18,27 @@ parsing, typing and deduplication are the silver layer's job.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from quake_lake.fetch import Fetch, FetchError, fetch
 from quake_lake.storage import Storage
 
 USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query"
+# Set, these replace USGS_URL and BMKG_URL (read on every request), e.g. with CI's stand-in
+# server for the whole-DAG test (tests/stub_sources.py).
+USGS_URL_ENV = "QUAKE_LAKE_USGS_URL"
+BMKG_URL_ENV = "QUAKE_LAKE_BMKG_URL"
 # Indonesia spans about 6°N to 11°S and 95°E to 141°E; one degree of margin on each side.
 INDONESIA_BBOX = {"minlatitude": -12, "maxlatitude": 7, "minlongitude": 94, "maxlongitude": 142}
 # The backfill's start (make backfill). A query by update time asks for origin times from here,
 # not USGS's default of the last 30 days, and no earlier, so a revised 1990s event stays out.
 HISTORY_START = datetime(2015, 1, 1, tzinfo=UTC)
-BMKG_URL = "https://data.bmkg.go.id/DataMKG/TEWS/{feed}.json"
+BMKG_URL = "https://data.bmkg.go.id/DataMKG/TEWS"  # + /<feed>.json
 # Latest event, latest 15 events of M5.0+, latest 15 felt events.
 BMKG_FEEDS = ("autogempa", "gempaterkini", "gempadirasakan")
 
@@ -88,7 +93,23 @@ def usgs_url(start: datetime, end: datetime, updated_after: datetime | None = No
         **INDONESIA_BBOX,
         "orderby": "time-asc",
     }
-    return f"{USGS_URL}?{urlencode(query)}"
+    return f"{source_url(USGS_URL_ENV, USGS_URL)}?{urlencode(query)}"
+
+
+def source_url(env: str, default: str) -> str:
+    """The address in the environment variable ``env`` if set, else ``default``.
+
+    Only http(s) with a host: urllib would also open a file:, ftp: or data: URL. No query or
+    fragment (the path is built on), and no user:password@, which error messages would show."""
+    url = (os.environ.get(env) or "").strip() or default
+    parts = urlsplit(url)
+    if "@" in parts.netloc:
+        raise ValueError(f"{env} must not hold a user name or password")  # not echoed
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.query or parts.fragment:
+        raise ValueError(
+            f"{env} must be an http(s) URL with a host and no query, like {default}, got {url!r}"
+        )
+    return url.rstrip("/")
 
 
 def ingest_usgs(
@@ -159,7 +180,7 @@ def ingest_bmkg(
     """One snapshot per feed. The feeds only hold the latest events, so poll them often."""
     written = []
     for feed in feeds:
-        body = fetch(BMKG_URL.format(feed=feed))
+        body = fetch(f"{source_url(BMKG_URL_ENV, BMKG_URL)}/{feed}.json")
         gempa = _json(body, "BMKG").get("Infogempa", {})
         gempa = gempa.get("gempa") if isinstance(gempa, dict) else None
         if not isinstance(gempa, dict | list):
