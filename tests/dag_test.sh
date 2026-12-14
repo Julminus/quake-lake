@@ -17,8 +17,8 @@ airflow db migrate > /out/db-migrate.txt 2>&1 || { tail -40 /out/db-migrate.txt;
 # 2026-12-14 is the logical date: usgs asks for the 7 days before it (the stub ignores that).
 # A failing task retries twice, 2 minutes apart: 10 minutes is a hang, well inside the job's 20.
 start=$SECONDS
-timeout 10m airflow dags test quake_lake 2026-12-14 --mark-success-pattern '^freshness$' \
-  > /out/dags-test.txt 2>&1 || { tail -60 /out/dags-test.txt; exit 1; }
+timeout -k 30s 10m airflow dags test quake_lake 2026-12-14 --mark-success-pattern '^freshness$' \
+  > /out/dags-test.txt 2>&1 || { echo "dags test exited $? (124: timed out)"; tail -60 /out/dags-test.txt; exit 1; }
 echo "airflow dags test: $((SECONDS - start)) s"
 
 # The run and every task succeeded, whatever the exit code says.

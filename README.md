@@ -525,14 +525,14 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **339 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 321 of them run, in about
+- **342 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 324 of them run, in about
   25 s (one run on 2026-12-13, with 276; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 22
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 25
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
   15 values refused (other schemes, no host, a bad port, an empty `?` or `#`, a newline or
-  space), 3 refused values that hold a secret and must not be echoed, the CLI's message,
+  space), 6 refused values that hold a secret and must not be echoed, the CLI's message,
   and the CLI fetching from `tests/stub_sources.py` over real HTTP. 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
@@ -882,8 +882,8 @@ else to `lake/bronze`, and silver to `$SILVER_URI`, else `lake/silver`; `--bronz
 `--silver` override them. The fetch asks USGS and BMKG at their real addresses unless
 `QUAKE_LAKE_USGS_URL` (the query endpoint, `https://earthquake.usgs.gov/fdsnws/event/1/query`)
 or `QUAKE_LAKE_BMKG_URL` (the feeds' folder, `https://data.bmkg.go.id/DataMKG/TEWS`) is set,
-as CI's whole-DAG test does; a set value must be http(s) with a host, and no query or
-user:password@. compose.yaml doesn't pass them to Airflow's containers, so the compose DAG
+as CI's whole-DAG test does; a set value must be http(s) with a host, and no query,
+fragment, user:password@, bad port or whitespace (a refused value isn't printed). compose.yaml doesn't pass them to Airflow's containers, so the compose DAG
 always fetches live. `make run` does a BMKG snapshot, the USGS events added, revised or
 deleted in the last 7 days, silver and gold. Run dbt from the repository root (the Makefile does):
 the default paths are
