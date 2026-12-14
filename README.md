@@ -458,7 +458,15 @@ dashboard joined the stack on 2026-12-12, so without its container):
   run made exactly two POSTs: the deadline 1 s after it passed, and silver's failure on its
   third try (none for the two that were retried), with the try number and the link to its
   log. The webhook's path appeared in no container or task log
-  ([`alerts-s12l.log`](docs/results/alerts-s12l.log)).
+  ([`alerts-s12l.log`](docs/results/alerts-s12l.log)). **Again on Airflow 3.4.1**
+  (2026-12-14 UTC, same method): exactly two POSTs, the deadline's 0.20 s after it passed
+  and silver's failure 0.08 s after its third try failed, as `application/json` with
+  `{"text": ...}` and the same texts; nothing for the two retried tries, and the path in no
+  container or task log. 3.4 stores the callback's arguments differently (with a marker for
+  decoding them on the worker), but the context the callback gets still has the fields the
+  message reads (the deadline time now arrives as a datetime, which prints the same), so
+  the code needed no change; a test now pins that context
+  ([`alerts-s12u.log`](docs/results/alerts-s12u.log)).
 - **Memory:** 1,294 MiB with the stack idle (scheduler 741, API server 267, DAG
   processor 155, MinIO 71, Postgres 60); during the whole-history run the scheduler peaked
   at 1,199 MiB and MinIO at 253 (`docker stats`, sampled in a loop). Docker's VM here has
@@ -525,9 +533,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **360 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 342 of them run, in about
-  34 s (one run on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **361 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 343 of them run, in about
+  36 s (one run on 2026-12-15; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
@@ -563,9 +571,10 @@ dashboard joined the stack on 2026-12-12, so without its container):
   boundary vertex two provinces share, and the answer stays the same (it flips between them
   with the old search); one that the fingerprint follows what sin, cos and arccos give (one
   bit of arccos changes it; a missing dispatch table doesn't stop it), one that two
-  processes get the same fingerprint. 24
+  processes get the same fingerprint. 25
   test the DAG's alert callbacks, which need no Airflow: the messages (a run's queued time
-  missing, without a zone or unreadable leaves the age out), and the webhook
+  missing, without a zone or unreadable leaves the age out; the context Airflow 3.4.1
+  passed in the live check gives the text the webhook got), and the webhook
   against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
   an HTTP 500, a closed port, a timeout and a malformed URL each logged as one warning
   without the URL, never raised; a 301, 302, 303 or 307 logged, not followed; a `file:` or `data:` URL,
@@ -1245,7 +1254,8 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   SLAs; their replacement is a deadline alert, still marked experimental: a run that hasn't
   succeeded an hour after it was queued calls `missed_deadline` in
   [`plugins/quake_lake_alerts.py`](plugins/quake_lake_alerts.py), which logs an error in
-  the scheduler's log, and posts it to the alert webhook if one is set (next bullet).
+  the scheduler's log (on 3.4.1 also in a log file of its own under
+  `logs/executor_callbacks/`), and posts it to the alert webhook if one is set (next bullet).
   Airflow clears a run's deadline only when the run succeeds, so a run that failed early
   is still reported when its hour is up: its data isn't there either.
   The callback lives in a plugin module because Airflow stores it as an import path and a
@@ -1321,9 +1331,9 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   traceback and a non-zero exit once a DAG with a deadline alert succeeded
   ([apache/airflow#73428](https://github.com/apache/airflow/issues/73428)). A `dags test`
   run logs no queued time (`queued_at: None`) and is over long before the hour, so the
-  deadline alert never fires here. The callbacks' own tests run on 3.4.1, but the live check
-  of the alert firing (`docs/results/alerts-s12l.log`) was on 3.3.2, and 3.4.0 changed where
-  a deadline callback's arguments are decoded: not yet seen firing on 3.4.1.
+  deadline alert never fires here. The callbacks' own tests run on 3.4.1, and both alerts
+  were seen reaching a webhook from the compose stack on 3.4.1 by hand
+  ([`alerts-s12u.log`](docs/results/alerts-s12u.log), 2026-12-14), not in CI.
 - **Terraform: plan only, and a plan needs no AWS account.** Nothing is applied (no cloud
   spend without a decision). With `plan_without_credentials=true` the provider gets
   placeholder keys and skips its start-up calls (checking the keys, looking up the account);
@@ -1487,13 +1497,13 @@ AI agents. The results that most need a person:
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
 - **Airflow, later:** a whole-DAG test of a failure path (a source answering 503, then the
-  retries and the alert), with the stub made to fail on request; the S12l live alert check
-  (deadline and failure, to a local webhook) re-run on 3.4.1; the compose stack on 3.4.1
+  retries and the alert), with the stub made to fail on request; the compose stack on 3.4.1
   is exercised by the `airflow` job (`db migrate`, `airflow tasks test`, the async engine,
-  the API server's health), not yet by a scheduled run. (Done: failures and the
-  deadline alert posted to a chat webhook, 2026-12-13; the whole DAG with `airflow dags
-  test` on Airflow 3.4.1 against recorded answers, in CI, 2026-12-14; one image build for
-  both, 2026-12-14.)
+  the API server's health) and ran one manual run by hand, not yet a scheduled run. (Done:
+  failures and the deadline alert posted to a chat webhook, 2026-12-13; the whole DAG with
+  `airflow dags test` on Airflow 3.4.1 against recorded answers, in CI, 2026-12-14; one
+  image build for both, 2026-12-14; the live alert check, deadline and failure to a local
+  webhook, re-run on 3.4.1, 2026-12-14.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
