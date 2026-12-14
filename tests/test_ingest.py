@@ -339,6 +339,13 @@ def test_a_blank_source_url_is_the_real_one(monkeypatch):
         "https://:8080/query",
         "https://example.org/query?format=geojson",  # the query is built on
         "https://example.org/query#x",
+        "https://example.org/query?",  # empty, but the query would start "??"
+        "https://example.org/query#",  # empty, but the query would become a fragment
+        "http://example.org:abc/query",
+        "http://example.org:99999/query",
+        "http://example.org:0/query",
+        "http://example.org/fdsnws\n/query",  # urlsplit drops the newline silently
+        "http://example.org/fdsnws /query",
     ],
 )
 def test_a_source_url_must_be_http_with_a_host(monkeypatch, value):
@@ -347,8 +354,16 @@ def test_a_source_url_must_be_http_with_a_host(monkeypatch, value):
         usgs_url(HISTORY_START, NOW)
 
 
-def test_a_source_url_with_a_password_is_refused_and_not_echoed(tmp_path, monkeypatch):
-    monkeypatch.setenv(BMKG_URL_ENV, "https://me:s3cret@example.org/DataMKG/TEWS")
-    with pytest.raises(ValueError, match="QUAKE_LAKE_BMKG_URL must not hold") as e:
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://me:s3cret@example.org/DataMKG/TEWS",
+        "https://example.org/DataMKG/TEWS?api_key=s3cret",
+        "ftp://example.org/s3cret",
+    ],
+)
+def test_a_refused_source_url_is_not_echoed(tmp_path, monkeypatch, value):
+    monkeypatch.setenv(BMKG_URL_ENV, value)
+    with pytest.raises(ValueError, match="QUAKE_LAKE_BMKG_URL must be an http") as e:
         ingest_bmkg(LocalStorage(tmp_path), now=NOW, fetch=lambda u: b"")
     assert "s3cret" not in str(e.value)

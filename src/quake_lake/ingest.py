@@ -100,14 +100,29 @@ def source_url(env: str, default: str) -> str:
     """The address in the environment variable ``env`` if set, else ``default``.
 
     Only http(s) with a host: urllib would also open a file:, ftp: or data: URL. No query or
-    fragment (the path is built on), and no user:password@, which error messages would show."""
+    fragment (the path is built on), and no user:password@, which error messages would show.
+    A refused value isn't echoed either: its query or user part may hold a key."""
     url = (os.environ.get(env) or "").strip() or default
     parts = urlsplit(url)
-    if "@" in parts.netloc:
-        raise ValueError(f"{env} must not hold a user name or password")  # not echoed
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.query or parts.fragment:
+    try:
+        port_ok = parts.port is None or parts.port > 0  # .port raises past 65535 or on "abc"
+    except ValueError:
+        port_ok = False
+    # "?" and "#" even with nothing after them (urlsplit reports those as ""), and no space or
+    # control character (urlsplit drops tabs and newlines without a word; http.client wouldn't).
+    if (
+        parts.scheme not in ("http", "https")
+        or not parts.hostname
+        or not port_ok
+        or "@" in parts.netloc
+        or "?" in url
+        or "#" in url
+        or not url.isprintable()
+        or " " in url
+    ):
         raise ValueError(
-            f"{env} must be an http(s) URL with a host and no query, like {default}, got {url!r}"
+            f"{env} must be an http(s) URL with a host, and no query or user:password@, like "
+            f"{default} (its value isn't shown: it may hold a key)"
         )
     return url.rstrip("/")
 

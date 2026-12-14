@@ -55,6 +55,19 @@ def net(monkeypatch) -> FakeNet:
 
 
 @pytest.fixture(autouse=True)
+def _sources_and_no_proxy(monkeypatch):
+    """The sources' real addresses, whatever this shell points the fetch at, and no proxy:
+    urllib would send even 127.0.0.1 (the stand-in server's tests) through one. A no_proxy
+    also stops urllib reading Windows' registry proxy."""
+    monkeypatch.delenv("QUAKE_LAKE_USGS_URL", raising=False)
+    monkeypatch.delenv("QUAKE_LAKE_BMKG_URL", raising=False)
+    for name in ("http_proxy", "https_proxy", "all_proxy", "no_proxy"):
+        monkeypatch.delenv(name, raising=False)
+        monkeypatch.delenv(name.upper(), raising=False)
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+
+
+@pytest.fixture(autouse=True)
 def _offline_aws(request, monkeypatch):
     """Fake AWS settings, so making a boto3 client never looks for real credentials.
 
@@ -66,9 +79,6 @@ def _offline_aws(request, monkeypatch):
     monkeypatch.delenv("AWS_PROFILE", raising=False)
     monkeypatch.delenv("AWS_ENDPOINT_URL", raising=False)
     monkeypatch.delenv("AWS_ENDPOINT_URL_S3", raising=False)
-    # The sources' real addresses, whatever this shell points the fetch at.
-    monkeypatch.delenv("QUAKE_LAKE_USGS_URL", raising=False)
-    monkeypatch.delenv("QUAKE_LAKE_BMKG_URL", raising=False)
     for name, value in {
         "AWS_ACCESS_KEY_ID": "testing",
         "AWS_SECRET_ACCESS_KEY": "testing",
