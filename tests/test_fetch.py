@@ -248,17 +248,18 @@ def test_a_redirect_on_the_same_scheme_is_followed(server):
 
 
 class FakeHttps:
-    """Stands in for urllib's https handler (no TLS server here): answers ``redirect`` with
-    a 301 to it, anything else with 200 "secure"; records each URL asked for."""
+    """Stands in for urllib's https handler (no TLS server here): answers a URL in
+    ``redirects`` with a 301 to its target, anything else with 200 "secure"; records each URL
+    asked for."""
 
-    def __init__(self, monkeypatch, redirect: str, to: str) -> None:
+    def __init__(self, monkeypatch, redirects: dict[str, str]) -> None:
         self.urls: list[str] = []
 
         def https_open(handler, req):
             self.urls.append(req.full_url)
             headers = Message()
-            if req.full_url == redirect:
-                headers["Location"] = to
+            if req.full_url in redirects:
+                headers["Location"] = redirects[req.full_url]
             r = addinfourl(
                 io.BytesIO(b"secure"), headers, req.full_url, 301 if "Location" in headers else 200
             )
@@ -268,8 +269,10 @@ class FakeHttps:
         monkeypatch.setattr(HTTPSHandler, "https_open", https_open)
 
 
-def test_an_https_request_redirected_to_http_fails_at_once(server, monkeypatch):
-    https = FakeHttps(monkeypatch, "https://example.org/q", server.url)
+@pytest.mark.parametrize("scheme", ["http", "HTTP", "ftp"])
+def test_an_https_request_redirected_off_https_fails_at_once(server, monkeypatch, scheme):
+    to = server.url.replace("http", scheme, 1)
+    https = FakeHttps(monkeypatch, {"https://example.org/q": to})
     slept: list[float] = []
     with pytest.raises(
         FetchError, match=r"^GET https://example\.org/q failed: HTTP 301 to a non-https address"
@@ -280,8 +283,18 @@ def test_an_https_request_redirected_to_http_fails_at_once(server, monkeypatch):
     assert slept == []
 
 
+def test_a_downgrade_later_in_a_chain_fails_too(server, monkeypatch):
+    https = FakeHttps(
+        monkeypatch, {"https://example.org/q": "/moved", "https://example.org/moved": server.url}
+    )
+    with pytest.raises(FetchError, match=r"^GET https://example\.org/moved failed: HTTP 301"):
+        fetch("https://example.org/q")
+    assert https.urls == ["https://example.org/q", "https://example.org/moved"]
+    assert server.user_agents == []
+
+
 def test_redirects_to_https_are_followed(server, monkeypatch):
-    https = FakeHttps(monkeypatch, "https://example.org/q", "https://example.org/moved")
+    https = FakeHttps(monkeypatch, {"https://example.org/q": "https://example.org/moved"})
     assert fetch("https://example.org/q") == b"secure"
     assert https.urls == ["https://example.org/q", "https://example.org/moved"]
     # An upgrade, from http to https, too.

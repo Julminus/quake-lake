@@ -108,8 +108,8 @@ def usgs_url(
 def source_url(env: str, default: str) -> str:
     """The address in the environment variable ``env`` if set, else ``default``.
 
-    Only https with a host, or plain http to this machine (the stand-in server's), since
-    urllib would also open a file:, ftp: or data: URL. No query or
+    Only http(s) with a host, since urllib would also open a file:, ftp: or data: URL; and
+    plain http only to this machine (the stand-in server's), never in the clear. No query or
     fragment (the path is built on), and no user:password@, which error messages would show.
     A refused value isn't echoed either: its query or user part may hold a key."""
     url = (os.environ.get(env) or "").strip() or default

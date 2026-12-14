@@ -391,7 +391,7 @@ def test_a_blank_source_url_is_the_real_one(monkeypatch):
         "http://127.0.0.1.example.org/query",
     ],
 )
-def test_a_source_url_must_be_http_with_a_host(monkeypatch, value):
+def test_a_source_url_must_be_https_with_a_host(monkeypatch, value):
     monkeypatch.setenv(USGS_URL_ENV, value)
     with pytest.raises(ValueError, match="QUAKE_LAKE_USGS_URL must be an http"):
         usgs_url(HISTORY_START, NOW)
