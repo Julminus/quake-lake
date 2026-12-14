@@ -338,8 +338,7 @@ def _fingerprint() -> str:
     # Python's too: quarantine entries quote its error messages, which change between versions.
     libraries = (pd.__version__, pa.__version__, np.__version__, version("pandera"))
     h.update(repr((INDONESIA_BBOX, sys.version_info[:2], libraries)).encode())
-    # The state keeps computed provinces: the polygons, and what decides the last bit of sin,
-    # cos and arccos: the SIMD code numpy runs them with, else the C library (OS, libc).
+    # The state keeps computed provinces: the polygons, and what sin, cos and arccos give here.
     for name in ("provinces.json", "provinces.csv"):
         h.update((files("quake_lake") / name).read_bytes())
     h.update(repr(_math_code()).encode())
@@ -347,11 +346,24 @@ def _fingerprint() -> str:
 
 
 def _math_code() -> tuple[Any, ...]:
-    # opt_func_info's `signature` regex matches one type letter, never "dd": filter here.
-    simd = {f: v["dd"]["current"] for f, v in opt_func_info(func_name="^(sin|cos|arccos)$").items()}
-    if set(simd) != {"sin", "cos", "arccos"}:
-        raise RuntimeError(f"numpy's dispatch info changed shape: {simd!r:.200}")
-    return sys.platform, platform.machine(), platform.version(), platform.libc_ver(), simd
+    """What decides the last bit of the province step's sin, cos and arccos on this machine.
+
+    Their outputs over fixed grids, whatever runs them (numpy's SIMD code, or the C library,
+    which a Windows update can replace without changing any version string): contiguous
+    float64 as in the step, an odd length so a vector loop's tail runs too, sin and cos over
+    every radian the box holds, arccos over [-1, 1] and densely near 1 (near points). shortcut:
+    a library change that moves no bit on these grids isn't seen; a full rebuild settles it.
+    numpy's dispatch table is added as it comes (experimental API, so its shape isn't assumed).
+    """
+    n = (1 << 16) + 3
+    x = np.linspace(-np.pi, np.pi, n)
+    c = np.concatenate([np.linspace(-1.0, 1.0, n), np.linspace(0.999, 1.0, n)])
+    outputs = hashlib.sha256(np.sin(x).tobytes() + np.cos(x).tobytes() + np.arccos(c).tobytes())
+    try:
+        dispatch = repr(opt_func_info(func_name="^(sin|cos|arccos)$"))
+    except Exception as e:  # a missing or changed table must not stop silver building
+        dispatch = type(e).__name__
+    return sys.platform, platform.machine(), outputs.hexdigest(), dispatch
 
 
 def _closed_digest(closed: frozenset[str]) -> str:

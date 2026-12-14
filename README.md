@@ -487,16 +487,16 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **312 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 294 of them run, in about
-  25 s (one run on 2026-12-13, with 276; 47 s with coverage, 294 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **313 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 295 of them run, in about
+  25 s (one run on 2026-12-13, with 276; 47 s with coverage, 295 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
   short to split and another 400 both fail as before, a bad piece stores no piece, and
   silver from 12 pieces of the
-  recorded 63-event answer equals silver from the answer whole. 18
+  recorded 63-event answer equals silver from the answer whole. 19
   are for `--incremental`: one builds six steps of bronze (an unreadable object, bad records,
   a key with no day, a day read twice, a late revision, a renamed id, a deletion of an
   event stored days before, a refetch of older versions, a BMKG event left alone when its
@@ -514,7 +514,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
   that won't change and checks the next run rewrites it (months are compared with the files,
   not with digests); one perturbs the matrix product by up to 1e-15 at a point whose nearest
   boundary vertex two provinces share, and the answer stays the same (it flips between them
-  with the old search); one that the fingerprint covers numpy's sin, cos and arccos code. 24
+  with the old search); one that the fingerprint follows what sin, cos and arccos give (one
+  bit of arccos changes it; a missing dispatch table doesn't stop it), one that two
+  processes get the same fingerprint. 24
   test the DAG's alert callbacks, which need no Airflow: the messages (a run's queued time
   missing, without a zone or unreadable leaves the age out), and the webhook
   against a local HTTP server (the JSON it gets, nothing sent when the variable is unset, and
@@ -983,12 +985,19 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
     the old search flips between them, the new one doesn't. On the 26,925 real events the
     columns are identical whole, shuffled, one point at a time and in batches of 7, 255,
     257 and 1,000, and a full rebuild is byte-identical to the old code's silver. The
-    fingerprint now also covers the polygon files and what decides the last bit of sin, cos
-    and arccos (which SIMD code numpy runs each with, else the C library: the OS, its
-    version and libc), so a state never mixes provinces computed elsewhere; a Windows update
-    costs one full rebuild. The review caught that numpy's `opt_func_info(signature="dd")`
-    matches nothing (the regex sees one type letter at a time), so the first version hashed
-    an empty dict; it now filters in Python and refuses an answer without the three.
+    fingerprint now also covers the polygon files and what sin, cos and arccos give on this
+    machine: a digest of their outputs over fixed grids (contiguous float64 like the step's,
+    an odd length so a vector loop's tail runs, every radian the box holds, arccos densely
+    near 1), plus numpy's dispatch table as it comes. Outputs, not version strings: on
+    Windows arccos runs the C runtime's acos, and a monthly update can replace that DLL
+    without changing any version Python reports, while on Linux the kernel version (which
+    doesn't decide libm's results) would have forced a full rebuild at every host update. So
+    a state never mixes provinces computed by different maths code, as far as the grids can
+    tell (a change that moves no bit on them isn't seen). Two reviews shaped this: the first
+    found `opt_func_info(signature="dd")` matches nothing (the regex sees one type letter),
+    the second that the version strings missed Windows' monthly updates and that raising on
+    an unexpected dispatch table (experimental API) would stop even a full rebuild; a test
+    checks two processes get the same fingerprint, so runs don't fall back every time.
   - **Only the months whose bytes changed are rewritten.** An incremental run reads each
     month's file back (a GET; on S3 cheaper than the PUT it saves) and puts only those that
     differ; not digests kept in the state, which a run that failed after its writes would

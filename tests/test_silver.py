@@ -4,6 +4,8 @@ import csv
 import io
 import json
 import os
+import subprocess
+import sys
 import uuid
 from datetime import UTC, datetime, timedelta
 from importlib.resources import files
@@ -1018,9 +1020,11 @@ def test_a_point_gets_the_same_province_however_the_matrix_product_rounds(monkey
         assert [g.tolist() for g in got] == [w.tolist() for w in want]
 
 
-def test_the_fingerprint_follows_the_code_numpy_runs_sin_cos_and_arccos_with(monkeypatch):
+def test_the_fingerprint_follows_what_sin_cos_and_arccos_give(monkeypatch):
     math_code = silver._math_code
-    assert set(math_code()[-1]) == {"sin", "cos", "arccos"}
+    here = math_code()
+    assert "sin" in here[-1]
+    assert "arccos" in here[-1]
     before = silver._fingerprint()
     monkeypatch.setattr(silver, "_math_code", lambda: ("another machine",))
     silver._fingerprint.cache_clear()
@@ -1028,9 +1032,25 @@ def test_the_fingerprint_follows_the_code_numpy_runs_sin_cos_and_arccos_with(mon
         assert silver._fingerprint() != before
     finally:
         silver._fingerprint.cache_clear()
-    monkeypatch.setattr(silver, "opt_func_info", lambda **kw: {})
-    with pytest.raises(RuntimeError, match="dispatch info changed"):
-        math_code()
+    # arccos giving one other bit (a new C library) is another machine too.
+    arccos = np.arccos
+    monkeypatch.setattr(np, "arccos", lambda a: np.nextafter(arccos(a), 2.0))
+    assert math_code()[2] != here[2]
+    monkeypatch.setattr(np, "arccos", arccos)
+    # numpy's experimental dispatch table gone or changed: silver still builds.
+    monkeypatch.setattr(silver, "opt_func_info", lambda **kw: 1 / 0)
+    assert math_code()[:3] == here[:3]
+    assert math_code()[3] == "ZeroDivisionError"
+
+
+def test_the_fingerprint_is_the_same_in_another_process():
+    # Otherwise every --incremental run would fall back to a full rebuild.
+    code = "from quake_lake import silver; print(silver._fingerprint())"
+    runs = [
+        subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+        for _ in range(2)
+    ]
+    assert runs[0].stdout == runs[1].stdout == silver._fingerprint() + "\n"
 
 
 class Recording(LocalStorage):
