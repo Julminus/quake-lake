@@ -28,7 +28,7 @@ README ([How this was built](#how-this-was-built)).
 | Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](#end-to-end-from-an-empty-folder) |
 | Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](#end-to-end-from-an-empty-folder) |
 | A manual run of the daily DAG (2026-11-24, the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](#airflow) |
-| Tests | 370 offline tests (352 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
+| Tests | 374 offline tests (356 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
 
 ## Results
 
@@ -158,7 +158,7 @@ into another folder checked the incremental silver before dbt ran:
   parsed whole, which costs most when a piece is close to 20,000 events: 1.43 times the
   catalogue (38,473 events) cut into 18,558 and 19,915 peaked at 150.1 MiB (59%; 151.4
   warm). So where the cut falls matters as much as the size: today's catalogue cut that badly
-  would peak at about 142 MiB (56%), and 144 to 150 MiB (56 to 58%) in a warm process that
+  would peak at about 142 MiB (56%), and 144 to 150 MiB (56 to 59%) in a warm process that
   had already run the split once, a margin of only 5 to 10 MiB to 60%; 60% is reached at about 1.6
   times today's catalogue changed at once and 256 MB at about 7.5 times (straight lines
   through the three sizes, which they fit exactly, so nothing tests them; the box gains about
@@ -542,9 +542,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **370 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 352 of them run, in about
-  37 s (one run on the evening of 2026-12-15; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **374 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 356 of them run, in about
+  38 s (one run on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
@@ -1511,7 +1511,9 @@ province reference table (`src/quake_lake/provinces.csv`, built by
   colon (`http://127.0.0.1:evil.example.invalid:/`, since `urlsplit` reads the host up to the
   first colon and `http.client` connects to everything before the last). A redirect whose port
   doesn't parse is now refused (`38797dd`); a fresh review of that fix tried about 1.6 million
-  addresses offline and found none that gets past it.
+  addresses offline and found none that gets past it. A later re-review found that a redirect
+  to an address that doesn't parse at all (`http://[::1`) escaped as a bare `ValueError`
+  before any request was made; it is now refused like the others (`8fe5623`).
 - Each session's README commands were re-run from a fresh clone of this repository at its end.
 
 **What still needs a person** (as of 2026-11-28). Every check above was automated or done by
@@ -1567,7 +1569,7 @@ AI agents. The results that most need a person:
   Only tested on recorded answers, since no week here has come near the limit; the CLI's
   event total counts an event that sits exactly on a cut twice (silver keeps one). Its
   memory, measured offline at full scale on 2026-12-13 UTC, fits the 256 MB Lambda (44%;
-  about 56 to 58% if the cuts fall badly, so a larger mass revision would need 512 MB or
+  about 56 to 59% if the cuts fall badly, so a larger mass revision would need 512 MB or
   pieces stored as they arrive).
 
 ## Data and credits
