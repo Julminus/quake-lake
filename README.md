@@ -537,18 +537,20 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **365 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 347 of them run, in about
-  36 s (one run on 2026-12-15; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **366 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 348 of them run, in about
+  39 s (one run on the evening of 2026-12-15; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
-  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
+  (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 38
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
   18 values refused (other schemes, no host, a bad port, an empty `?` or `#`, a newline or
   space, plain http to another machine), 4 allowed (plain http to localhost and ::1, and https), the
   defaults being https, 6 refused values that hold a secret and must not be echoed, an
   address checked once and passed on, the CLI's single error line for each source, the Lambda's (the other source
   still fetched),
-  and the CLI fetching from `tests/stub_sources.py` over real HTTP. 10 are for redirects
+  the CLI fetching from `tests/stub_sources.py` over real HTTP, and the stub answering one
+  source with 503 on request (4 attempts, no waits, the other source still fetched) and
+  taking an alert on `/alert`. 10 are for redirects
   (https to https, http to https, and http on this machine to http on it followed; https to http, HTTP or ftp refused at once, also
   as the second hop; plain http on this machine to http on another, to a user@ address, or to ftp, refused). 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
@@ -1339,6 +1341,28 @@ tests, set the MinIO variables from `.env.example` and `QUAKE_LAKE_MINIO=1`, the
   deadline alert never fires here. The callbacks' own tests run on 3.4.1, and both alerts
   were seen reaching a webhook from the compose stack on 3.4.1 by hand, with the deadline
   edited to 30 s ([`alerts-s12u.log`](docs/results/alerts-s12u.log), 2026-12-14), not in CI.
+- **CI runs the DAG's failure path too, with USGS answering 503** (since 2026-12-15). Next to
+  that run, the `airflow` job starts `tests/dag_test.sh` a second time, in a container of its
+  own, with `STUB_FAIL=usgs`: the stub answers every USGS request with 503 and `Retry-After:
+  0` (so the fetch's own 4 attempts don't wait 1, 2 and 4 s) and takes POSTs on `/alert`,
+  where `QUAKE_LAKE_ALERT_WEBHOOK` points. The DAG waits 2 minutes between tries, so a
+  cluster policy mounted into that container only,
+  [`tests/fast_retries/airflow_local_settings.py`](tests/fast_retries/airflow_local_settings.py),
+  sets the delay to 1 s; the DAG file, its 2 retries and every other run are unchanged (the
+  DAG tests still check the 2 minutes), and the script fails if `dags test` takes 2 minutes
+  or more, which it would with the policy not loaded. The checks: the run failed, with
+  `latest_only` and `bmkg` successful, `usgs` failed and the 4 tasks after it
+  `upstream_failed`; Airflow's metadata holds tries 1, 2 and 3 of `usgs`; the stub got 12
+  USGS requests (3 tries of 4 attempts), all answered 503, and the 3 BMKG feeds once each;
+  exactly one alert arrived, `quake_lake task usgs failed for good (try 3) in run <the
+  run's id>`, with the log link for try 3; and bronze holds BMKG's 3 objects and nothing
+  from USGS, with no silver, no `gold.duckdb` and no Parquet export. On its first green
+  run `dags test` took 17 s (the run 12 s). The `airflow` job took 3 min 15 s, against 2 min
+  21 s to 3 min 6 s for the 4 runs before this test: its last step still waits about 1 s
+  for both results, but a second Airflow container now shares the runner with the compose
+  steps. Writing it found one thing in the stub, not in the
+  pipeline: Python 3.12's request log escapes backslashes, so an alert logged through it
+  came back with a literal `\n`; the stub writes alert bodies itself.
 - **Terraform: plan only, and a plan needs no AWS account.** Nothing is applied (no cloud
   spend without a decision). With `plan_without_credentials=true` the provider gets
   placeholder keys and skips its start-up calls (checking the keys, looking up the account);
@@ -1501,15 +1525,17 @@ AI agents. The results that most need a person:
   on S3 (its `minio` target
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
-- **Airflow, later:** a whole-DAG test of a failure path (a source answering 503, then the
-  retries and the alert), with the stub made to fail on request; the compose stack on 3.4.1
-  is exercised by the `airflow` job (`db migrate`, `airflow tasks test`, the async engine,
-  the API server's health) and, by hand, by one manual run made to fail for the alert check
-  (deadline edited to 30 s, silver on a missing bucket); not yet by a scheduled run. (Done:
-  failures and the deadline alert posted to a chat webhook, 2026-12-13; the whole DAG with
-  `airflow dags test` on Airflow 3.4.1 against recorded answers, in CI, 2026-12-14; one
-  image build for both, 2026-12-14; the live alert check, deadline and failure to a local
-  webhook, re-run on 3.4.1, 2026-12-14.)
+- **Airflow, later:** the compose stack on 3.4.1 is exercised by the `airflow` job (`db
+  migrate`, `airflow tasks test`, the async engine, the API server's health) and, by hand,
+  by one manual run made to fail for the alert check (deadline edited to 30 s, silver on a
+  missing bucket); not yet by a scheduled run. The failure path in CI runs under `airflow
+  dags test`, in one process, so the scheduler's and the executor's handling of a retry
+  isn't in it. (Done: failures and the deadline alert posted to a chat webhook, 2026-12-13;
+  the whole DAG with `airflow dags test` on Airflow 3.4.1 against recorded answers, in CI,
+  2026-12-14; one image build for both, 2026-12-14; the live alert check, deadline and
+  failure to a local webhook, re-run on 3.4.1, 2026-12-14; a whole-DAG test of a failure
+  path in CI, USGS answering 503 through the DAG's 2 retries to the alert, with the stub
+  made to fail on request, 2026-12-15.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
