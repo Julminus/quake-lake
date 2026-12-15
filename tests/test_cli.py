@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import sys
 import threading
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -10,6 +12,9 @@ from conftest import PALU_EVENTS, fixture
 from quake_lake.cli import main
 from quake_lake.storage import LocalStorage
 from stub_sources import serve
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "plugins"))  # as test_dag.py does
+import quake_lake_alerts
 
 
 def test_backfill_writes_one_object_per_month(net, tmp_path, capsys):
@@ -199,6 +204,38 @@ def test_the_fetch_reaches_the_stand_in_server_ci_runs_the_dag_against(
     assert ": 31 events" in out
     assert "updated_20261207T000000Z_20261214T000000Z.json  63 events" in out
     assert "/elsewhere/autogempa.json failed: HTTP 404" in err
+
+
+def test_the_stand_in_fails_one_source_on_request_and_takes_the_alert(
+    monkeypatch, tmp_path, capsys
+):
+    """STUB_FAIL and /alert, as CI's failure-path run of the DAG uses them."""
+    with pytest.raises(ValueError, match="STUB_FAIL='usgs ': not one of usgs, bmkg"):
+        serve(fail="usgs ")
+    server = serve(fail="usgs")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    monkeypatch.setenv("QUAKE_LAKE_USGS_URL", f"{base}/fdsnws/event/1/query")
+    monkeypatch.setenv("QUAKE_LAKE_BMKG_URL", f"{base}/DataMKG/TEWS/")
+    monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", f"{base}/alert")
+    slept: list[float] = []
+    monkeypatch.setattr("quake_lake.fetch.time.sleep", slept.append)
+    try:
+        assert main(["bmkg", "--bronze", str(tmp_path)]) == 0
+        assert main(["usgs", "--bronze", str(tmp_path), "--until", "2026-12-14"]) == 1
+        quake_lake_alerts.notify("quake_lake task usgs failed for good")
+    finally:
+        server.shutdown()
+        server.server_close()
+    out, err = capsys.readouterr()
+    assert "wrote 3 objects" in out  # the other source still answers
+    assert "failed after 4 attempts: HTTP 503" in err
+    assert slept == [0.0, 0.0, 0.0]  # Retry-After: 0, not the 1, 2, 4 s backoff
+    usgs = [line for line in err.splitlines() if '"GET /fdsnws/event/1/query?' in line]
+    assert len(usgs) == 4, usgs
+    assert all('" 503 ' in line for line in usgs), usgs
+    assert 'alert {"text": "quake_lake task usgs failed for good"}' in err
+    assert len(LocalStorage(tmp_path).list()) == 3  # no USGS object
 
 
 @pytest.mark.parametrize(

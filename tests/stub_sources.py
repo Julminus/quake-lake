@@ -10,16 +10,22 @@ then point the fetch at it:
 USGS's query path answers usgs-updated-2026-12-03.json whatever it asks (the recording of the
 daily fetch's kind of query), each BMKG feed its own recording, anything else 404. Every
 request is logged to stderr. Standard library only: it runs in the Airflow image's Python too.
+
+For the failure path, STUB_FAIL=usgs (or bmkg) makes that source answer every request with
+503 and `Retry-After: 0`, so the fetch's own retries don't wait; and a POST to /alert (point
+QUAKE_LAKE_ALERT_WEBHOOK at it) is answered 200 and its body logged as `alert <body>`.
 """
 
 from __future__ import annotations
 
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
 FIXTURES = Path(__file__).parent / "fixtures"
+SOURCES = {"usgs": "/fdsnws/", "bmkg": "/DataMKG/"}  # STUB_FAIL's names: their paths' start
 ROUTES = {
     "/fdsnws/event/1/query": "usgs-updated-2026-12-03.json",
     **{
@@ -31,9 +37,17 @@ ROUTES = {
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        name = ROUTES.get(urlsplit(self.path).path)
+        path = urlsplit(self.path).path
+        name = ROUTES.get(path)
         if name is None:
             self.send_error(404)
+            return
+        failing = getattr(self.server, "fail", None)
+        if failing and path.startswith(SOURCES[failing]):
+            self.send_response(503)
+            self.send_header("Retry-After", "0")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
             return
         body = (FIXTURES / name).read_bytes()
         self.send_response(200)
@@ -42,13 +56,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self) -> None:
+        if urlsplit(self.path).path != "/alert":
+            self.send_error(404)
+            return
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.send_response(200)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+        self.log_message("alert %s", body.decode("utf-8", "replace"))
 
-def serve(port: int = 0) -> ThreadingHTTPServer:
-    """A server on 127.0.0.1 (``port`` 0: any free one); call ``serve_forever`` on it."""
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+def serve(port: int = 0, fail: str | None = None) -> ThreadingHTTPServer:
+    """A server on 127.0.0.1 (``port`` 0: any free one); call ``serve_forever`` on it.
+    ``fail``: a key of SOURCES, the source that answers 503."""
+    if fail and fail not in SOURCES:
+        raise ValueError(f"STUB_FAIL={fail!r}: not one of {', '.join(SOURCES)}")
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.fail = fail  # type: ignore[attr-defined]
+    return server
 
 
 if __name__ == "__main__":
-    server = serve(int(sys.argv[1]) if len(sys.argv) > 1 else 8765)
+    server = serve(int(sys.argv[1]) if len(sys.argv) > 1 else 8765, os.environ.get("STUB_FAIL"))
     print(f"serving the recorded fixtures on http://127.0.0.1:{server.server_port}", flush=True)
     server.serve_forever()
