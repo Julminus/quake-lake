@@ -19,6 +19,8 @@ for _ in $(seq 50); do (exec 3<> /dev/tcp/127.0.0.1/8765) 2> /dev/null && up=1 &
 airflow db migrate > /out/db-migrate.txt 2>&1 || { tail -40 /out/db-migrate.txt; exit 1; }
 
 if [[ -n ${STUB_FAIL:-} ]]; then
+  # The checks below are written for USGS failing.
+  [[ $STUB_FAIL == usgs ]] || { echo "STUB_FAIL=$STUB_FAIL: this script tests usgs only"; exit 1; }
   # A fresh container: nothing has written silver or gold yet, so their absence below means
   # this run didn't write them.
   for path in /tmp/lake /app/lake/gold.duckdb /app/lake/gold_parquet; do
@@ -57,6 +59,7 @@ assert tasks == {
 
 # The DAG's retries=2 (tests/test_dag.py pins it): usgs was tried 3 times, each time the
 # fetch's own 4 attempts, all answered 503; the BMKG feeds were fetched once, as usual.
+# On 3.4.1 a retry archives the try's row in task_instance and adds the next try's row.
 tries = sorted(
     n
     for (n,) in sqlite3.connect(os.environ["DB"]).execute(
@@ -70,7 +73,9 @@ log = open("/out/stub.log").read().splitlines()
 usgs = [line for line in log if '"GET /fdsnws/event/1/query?' in line]
 assert len(usgs) == 3 * 4 and all('HTTP/1.1" 503 ' in line for line in usgs), usgs
 bmkg = [line for line in log if '"GET /DataMKG/TEWS/' in line]
-assert len(bmkg) == 3 and all('HTTP/1.1" 200 ' in line for line in bmkg), bmkg
+assert all('HTTP/1.1" 200 ' in line for line in bmkg), bmkg
+feeds = sorted(line.split()[6] for line in bmkg)
+assert feeds == [f"/DataMKG/TEWS/{f}.json" for f in ("autogempa", "gempadirasakan", "gempaterkini")], feeds
 
 # One alert, once the retries were used up (a retried try sends none), naming the task,
 # the try and the run; the log link follows on a line of its own.

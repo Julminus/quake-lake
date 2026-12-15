@@ -5,6 +5,7 @@ import sys
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -220,7 +221,8 @@ def test_the_stand_in_fails_one_source_on_request_and_takes_the_alert(
     monkeypatch.setenv("QUAKE_LAKE_BMKG_URL", f"{base}/DataMKG/TEWS/")
     monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", f"{base}/alert")
     slept: list[float] = []
-    monkeypatch.setattr("quake_lake.fetch.time.sleep", slept.append)
+    # fetch's own time only: the server's threads keep the real one.
+    monkeypatch.setattr("quake_lake.fetch.time", SimpleNamespace(sleep=slept.append))
     try:
         assert main(["bmkg", "--bronze", str(tmp_path)]) == 0
         assert main(["usgs", "--bronze", str(tmp_path), "--until", "2026-12-14"]) == 1

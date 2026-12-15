@@ -61,11 +61,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        # Before the answer, so it is logged once the sender returns. Not through log_message:
+        # Python 3.12+ escapes its backslashes, so the JSON wouldn't load.
+        sys.stderr.write(f"alert {body.decode('utf-8', 'replace')}\n")
         self.send_response(200)
         self.send_header("Content-Length", "0")
         self.end_headers()
-        # Not through log_message: Python 3.12+ escapes its backslashes, so the JSON wouldn't load.
-        sys.stderr.write(f"alert {body.decode('utf-8', 'replace')}\n")
 
 
 def serve(port: int = 0, fail: str | None = None) -> ThreadingHTTPServer:
