@@ -221,7 +221,7 @@ def test_the_stand_in_fails_one_source_on_request_and_takes_the_alert(
     monkeypatch.setenv("QUAKE_LAKE_BMKG_URL", f"{base}/DataMKG/TEWS/")
     monkeypatch.setenv("QUAKE_LAKE_ALERT_WEBHOOK", f"{base}/alert")
     slept: list[float] = []
-    # fetch's own time only: the server's threads keep the real one.
+    # fetch's own time only, not time.sleep for the whole process.
     monkeypatch.setattr("quake_lake.fetch.time", SimpleNamespace(sleep=slept.append))
     try:
         assert main(["bmkg", "--bronze", str(tmp_path)]) == 0

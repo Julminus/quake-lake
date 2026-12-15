@@ -548,7 +548,7 @@ dashboard joined the stack on 2026-12-12, so without its container):
   defaults being https, 6 refused values that hold a secret and must not be echoed, an
   address checked once and passed on, the CLI's single error line for each source, the Lambda's (the other source
   still fetched),
-  and the CLI fetching from `tests/stub_sources.py` over real HTTP; one more checks that stub
+  and the CLI fetching from `tests/stub_sources.py` over real HTTP; one more checks the stub
   failing a source on request (503: 4 attempts, no waits, the other source still fetched)
   and taking an alert on `/alert`. 14 are for redirects
   (https to https, http to https, and http on this machine to http on it followed; https to http, HTTP or ftp refused at once, also

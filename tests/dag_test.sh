@@ -11,6 +11,9 @@
 # tests/fast_retries/airflow_local_settings.py for that run, so the retries are 1 s apart.
 set -euo pipefail
 
+# The failure path's checks below are written for USGS failing.
+[[ -z ${STUB_FAIL:-} || $STUB_FAIL == usgs ]] || { echo "STUB_FAIL=$STUB_FAIL: only usgs is tested"; exit 1; }
+
 python /repo/tests/stub_sources.py 8765 2> /out/stub.log &
 up=
 for _ in $(seq 50); do (exec 3<> /dev/tcp/127.0.0.1/8765) 2> /dev/null && up=1 && break; sleep 0.1; done
@@ -19,8 +22,6 @@ for _ in $(seq 50); do (exec 3<> /dev/tcp/127.0.0.1/8765) 2> /dev/null && up=1 &
 airflow db migrate > /out/db-migrate.txt 2>&1 || { tail -40 /out/db-migrate.txt; exit 1; }
 
 if [[ -n ${STUB_FAIL:-} ]]; then
-  # The checks below are written for USGS failing.
-  [[ $STUB_FAIL == usgs ]] || { echo "STUB_FAIL=$STUB_FAIL: this script tests usgs only"; exit 1; }
   # A fresh container: nothing has written silver or gold yet, so their absence below means
   # this run didn't write them.
   for path in /tmp/lake /app/lake/gold.duckdb /app/lake/gold_parquet; do
@@ -75,7 +76,8 @@ assert len(usgs) == 3 * 4 and all('HTTP/1.1" 503 ' in line for line in usgs), us
 bmkg = [line for line in log if '"GET /DataMKG/TEWS/' in line]
 assert all('HTTP/1.1" 200 ' in line for line in bmkg), bmkg
 feeds = sorted(line.split()[6] for line in bmkg)
-assert feeds == [f"/DataMKG/TEWS/{f}.json" for f in ("autogempa", "gempadirasakan", "gempaterkini")], feeds
+names = ("autogempa", "gempadirasakan", "gempaterkini")
+assert feeds == [f"/DataMKG/TEWS/{name}.json" for name in names], feeds
 
 # One alert, once the retries were used up (a retried try sends none), naming the task,
 # the try and the run; the log link follows on a line of its own.
