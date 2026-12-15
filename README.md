@@ -74,8 +74,8 @@ project.
   20,654 Indonesian earthquakes since 2015, 2,173 of M5 and up, 150 of M6 and up, the
   largest M7.8, and
   Maluku (3,945), Maluku Utara (3,618) and Sulawesi Utara (2,061) at the top of the
-  provinces. The screenshot above is the later lake of 2026-12-14, where silver's province
-  polygons (since 2026-12-13, [Silver](#silver)) put Maluku Utara (4,230), Maluku (3,949)
+  provinces. The screenshot above is the later lake of 2026-12-14: more events, and silver's
+  province polygons (since 2026-12-13, [Silver](#silver)) put Maluku Utara (4,230), Maluku (3,949)
   and Nusa Tenggara Timur (1,610) first.
 
 ### The local lake, refreshed the daily way (2026-12-14)
