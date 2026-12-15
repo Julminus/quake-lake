@@ -1,24 +1,20 @@
 # quake-lake
 
-A medallion-architecture data pipeline for Indonesian earthquake data: USGS and BMKG feeds land
-raw in a bronze layer on S3 (or MinIO, or a local folder), become one typed, deduplicated
-Parquet table in silver, and are modelled with dbt and DuckDB into gold marts that a
-Streamlit dashboard reads; an Airflow DAG runs the pipeline once a day. Terraform
-describes the AWS deployment (S3, a scheduled Lambda, Glue and Athena), planned and tested
-but never applied. Everything runs on one machine: `docker compose up` starts MinIO and
+Earthquakes in and around Indonesia since 2015 (USGS's catalogue for a box around Indonesia,
+M3.0 to M7.8 so far and mostly M4+, plus BMKG's latest-events feeds, polled daily) in a
+medallion data lake: the raw feeds land in a bronze layer on S3 (or MinIO, or a local
+folder), become one typed, deduplicated Parquet table in silver, and are modelled with dbt
+and DuckDB into gold marts that a Streamlit dashboard reads; an Airflow DAG runs the
+pipeline once a day. Everything runs on one machine: `docker compose up` starts MinIO and
 Airflow and runs the pipeline; without Docker, bronze and silver go to a folder and gold to
-a DuckDB file.
+a DuckDB file. The AWS deployment in [`infra/`](infra/) (S3, a scheduled Lambda, Glue and
+Athena) is Terraform that plans and passes its offline tests but has not been applied to an
+AWS account ([What's next](#whats-next)). Claude Code wrote the code, the tests and this
+README ([How this was built](#how-this-was-built)).
 
 [![CI](https://github.com/Julminus/quake-lake/actions/workflows/ci.yml/badge.svg)](https://github.com/Julminus/quake-lake/actions/workflows/ci.yml)
 ![Python 3.11 | 3.12 | 3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-
-**Status:** bronze (ingestion), silver (typed Parquet, validation, deduplication across
-sources, provinces), gold (dbt models, tests and an incremental fact table), the dashboard
-and the Airflow DAG that runs the pipeline daily are built and measured. The AWS deployment
-in [`infra/`](infra/) is Terraform that plans and passes its offline tests; it has not been
-applied to an AWS account. See [What's next](#whats-next). Claude Code wrote the code, the
-tests and this README: see [How this was built](#how-this-was-built).
 
 ![The quake-lake dashboard on the lake of 14 December 2026: 20,745 Indonesian earthquakes since 2015, 2,188 of M5 and up, 150 of M6 and up, the largest M7.8; a map of the earthquakes, a province leaderboard led by Maluku Utara, earthquakes per month and a magnitude histogram](docs/img/dashboard.png)
 
@@ -27,14 +23,23 @@ tests and this README: see [How this was built](#how-this-was-built).
 11:06 UTC that day), captured on 2026-12-15 with headless Chrome by
 `scripts/screenshot_dashboard.py`.</sub>
 
+| At a glance | | Source |
+|---|---|---|
+| Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](#end-to-end-from-an-empty-folder) |
+| Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](#end-to-end-from-an-empty-folder) |
+| A manual run of the daily DAG (2026-11-24, the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](#airflow) |
+| Tests | 370 offline tests (352 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
+
 ## Results
 
-Measured on this PC (Windows 11, Docker Desktop, a home connection in Indonesia): the whole
-pipeline end to end on 2026-11-26, and each layer on the day it was built, 2026-11-20
-(bronze), 2026-11-21 (silver), 2026-11-22 (gold), 2026-11-24 (Airflow) and 2026-11-25
-(Terraform), all UTC. So the layers' counts are a few days older than the end-to-end run's.
-Where each number comes from, and how to re-run it, is in
-[`docs/results/`](docs/results/README.md).
+Bronze (ingestion), silver (typed Parquet, validation, deduplication across sources,
+provinces), gold (dbt models, tests and an incremental fact table), the dashboard and the
+Airflow DAG that runs the pipeline daily are built and measured. Measured on this PC
+(Windows 11, Docker Desktop, a home connection in Indonesia): the whole pipeline end to end
+on 2026-11-26, and each layer on the day it was built, 2026-11-20 (bronze), 2026-11-21
+(silver), 2026-11-22 (gold), 2026-11-24 (Airflow) and 2026-11-25 (Terraform), all UTC. So
+the layers' counts are a few days older than the end-to-end run's. Where each number comes
+from, and how to re-run it, is in [`docs/results/`](docs/results/README.md).
 
 ### End to end, from an empty folder
 
@@ -274,7 +279,7 @@ fetched a day later, and one BMKG snapshot. 147 objects, 26,913 records.
   reference points, which agreed with OCHA's 34-province boundaries for 93.5% of events
   (S8: 98.1% on land, 92.7% at sea, 87.5% at sea 100 to 200 km from a reference point).
   Now the province is the polygon that holds the epicentre, else the nearest one
-  ([design decisions](#design-decisions)). **1,863 events (6.9%) changed province, 1,710 of
+  ([design decisions](#design-decisions-and-trade-offs)). **1,863 events (6.9%) changed province, 1,710 of
   them Indonesian**; 1,696 of the 1,863 are outside every polygon. The commonest move is
   Sulawesi Utara to Maluku Utara (621 events, the northern Molucca Sea), then Bengkulu to
   Sumatera Barat (147, at sea south of the Mentawai Islands). Against OCHA's ADM1, the
