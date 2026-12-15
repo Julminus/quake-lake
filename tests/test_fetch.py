@@ -300,6 +300,11 @@ def test_a_downgrade_later_in_a_chain_fails_too(server, monkeypatch):
         "http://example.invalid/x",
         "ftp://127.0.0.1/x",
         "http://x@127.0.0.1/x",
+        # urlsplit reads the host up to the first ':', http.client connects to all before the last
+        "http://127.0.0.1:evil.example.invalid:/x",
+        "http://localhost:evil.example.invalid:/x",
+        "http://localhost:%40evil.example.invalid:/x",
+        "http://[::1]:evil.example.invalid:/x",
     ],
 )
 def test_plain_http_is_only_redirected_to_the_listed_loopback_names(server, to):

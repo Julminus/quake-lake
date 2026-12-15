@@ -39,11 +39,18 @@ class _NoDowngrade(HTTPRedirectHandler):
         self, req: Request, fp: IO[bytes], code: int, msg: str, headers: Any, newurl: str
     ) -> Request | None:
         old, new = urlsplit(req.full_url), urlsplit(newurl)
-        local = (
-            old.scheme == new.scheme == "http"
-            and new.hostname in LOOPBACK
-            and "@" not in new.netloc
-        )
+        # urlsplit reads the host up to the first ':', http.client connects to everything before
+        # the last, so "http://127.0.0.1:evil:/" would pass the host check; its port won't parse.
+        try:
+            new.port  # noqa: B018
+        except ValueError:
+            local = False
+        else:
+            local = (
+                old.scheme == new.scheme == "http"
+                and new.hostname in LOOPBACK
+                and "@" not in new.netloc
+            )
         if new.scheme != "https" and not local:
             fp.close()
             raise FetchError(
