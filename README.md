@@ -537,9 +537,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **366 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 348 of them run, in about
-  39 s (one run on the evening of 2026-12-15; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **370 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 352 of them run, in about
+  39 s (one run with 348 on the evening of 2026-12-15; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 38
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
@@ -550,9 +550,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
   still fetched),
   the CLI fetching from `tests/stub_sources.py` over real HTTP, and the stub answering one
   source with 503 on request (4 attempts, no waits, the other source still fetched) and
-  taking an alert on `/alert`. 10 are for redirects
+  taking an alert on `/alert`. 14 are for redirects
   (https to https, http to https, and http on this machine to http on it followed; https to http, HTTP or ftp refused at once, also
-  as the second hop; plain http on this machine to http on another, to a user@ address, or to ftp, refused). 7
+  as the second hop; plain http on this machine to http on another, to a user@ address, to an address whose port doesn't parse (4 forms), or to ftp, refused). 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
   short to split and another 400 both fail as before, a bad piece stores no piece, and
