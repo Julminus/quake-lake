@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 import threading
 from datetime import UTC, datetime, timedelta
@@ -223,7 +224,7 @@ def test_the_stand_in_fails_one_source_on_request_and_takes_the_alert(
     try:
         assert main(["bmkg", "--bronze", str(tmp_path)]) == 0
         assert main(["usgs", "--bronze", str(tmp_path), "--until", "2026-12-14"]) == 1
-        quake_lake_alerts.notify("quake_lake task usgs failed for good")
+        quake_lake_alerts.notify("quake_lake task usgs failed for good\nLog: http://x/?a=1")
     finally:
         server.shutdown()
         server.server_close()
@@ -234,7 +235,9 @@ def test_the_stand_in_fails_one_source_on_request_and_takes_the_alert(
     usgs = [line for line in err.splitlines() if '"GET /fdsnws/event/1/query?' in line]
     assert len(usgs) == 4, usgs
     assert all('" 503 ' in line for line in usgs), usgs
-    assert 'alert {"text": "quake_lake task usgs failed for good"}' in err
+    # As tests/dag_test.sh reads it: one line per alert, the JSON body as sent.
+    (alert,) = [json.loads(line[6:]) for line in err.splitlines() if line.startswith("alert ")]
+    assert alert == {"text": "quake_lake task usgs failed for good\nLog: http://x/?a=1"}
     assert len(LocalStorage(tmp_path).list()) == 3  # no USGS object
 
 

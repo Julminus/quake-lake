@@ -74,10 +74,11 @@ assert len(bmkg) == 3 and all('HTTP/1.1" 200 ' in line for line in bmkg), bmkg
 
 # One alert, once the retries were used up (a retried try sends none), naming the task,
 # the try and the run; the log link follows on a line of its own.
-alerts = [json.loads(line.split(" alert ", 1)[1]) for line in log if " alert " in line]
+alerts = [json.loads(line[6:]) for line in log if line.startswith("alert ")]
 assert len(alerts) == 1, alerts
-first = alerts[0]["text"].splitlines()[0]
+first, link = alerts[0]["text"].split("\n")
 assert first == f"quake_lake task usgs failed for good (try 3) in run {run['run_id']}", first
+assert link.startswith("Log: http") and link.endswith("/tasks/usgs?try_number=3"), link
 print("the alert:", alerts[0])
 
 # bmkg wrote bronze; nothing after the failed task wrote silver or gold.

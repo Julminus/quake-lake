@@ -64,7 +64,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Length", "0")
         self.end_headers()
-        self.log_message("alert %s", body.decode("utf-8", "replace"))
+        # Not through log_message: Python 3.12+ escapes its backslashes, so the JSON wouldn't load.
+        sys.stderr.write(f"alert {body.decode('utf-8', 'replace')}\n")
 
 
 def serve(port: int = 0, fail: str | None = None) -> ThreadingHTTPServer:
