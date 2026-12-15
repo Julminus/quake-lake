@@ -314,6 +314,19 @@ def test_plain_http_is_only_redirected_to_the_listed_loopback_names(server, to):
         fetch(server.url, attempts=1)
 
 
+@pytest.mark.parametrize("to", ["http://[::1", "http://[::1/x", "https://[::1", "//[x]/y"])
+def test_a_redirect_to_an_address_that_doesnt_parse_is_refused(server, monkeypatch, to):
+    # urllib's own parse raised a bare ValueError here, before any request to it
+    server.script = [(307, {"Location": to}, b"")]
+    slept: list[float] = []
+    with pytest.raises(FetchError, match="HTTP 307 to an address that doesn't parse, refused"):
+        fetch(server.url, sleep=slept.append)
+    assert slept == []
+    FakeHttps(monkeypatch, {"https://example.org/q": to})  # https, through 301
+    with pytest.raises(FetchError, match=r"^GET https://example\.org/q failed: HTTP 301 to an"):
+        fetch("https://example.org/q")
+
+
 def test_redirects_to_https_are_followed(server, monkeypatch):
     https = FakeHttps(monkeypatch, {"https://example.org/q": "https://example.org/moved"})
     assert fetch("https://example.org/q") == b"secure"

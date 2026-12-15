@@ -58,6 +58,21 @@ class _NoDowngrade(HTTPRedirectHandler):
             )
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
+    def http_error_302(self, req: Request, fp: IO[bytes], code: int, msg: str, headers: Any) -> Any:
+        # urllib parses the address before redirect_request sees it, and a broken one such as
+        # "http://[::1" raises a bare ValueError there; nothing has been sent to it yet.
+        location = headers["location"] if "location" in headers else headers.get("uri", "")
+        try:
+            urlsplit(location)
+        except ValueError:
+            fp.close()
+            raise FetchError(
+                f"GET {req.full_url} failed: HTTP {code} to an address that doesn't parse, refused"
+            ) from None
+        return super().http_error_302(req, fp, code, msg, headers)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
+
 
 def urlopen(request: Request, timeout: float) -> Any:
     """urllib's urlopen with the redirect rule above, its proxy and https handling unchanged."""
