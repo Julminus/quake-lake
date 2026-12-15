@@ -1499,6 +1499,15 @@ province reference table (`src/quake_lake/provinces.csv`, built by
   round of fixes went to a new reviewer, until a round found nothing of medium severity or
   higher: 21 rounds in all (table). Their fixes are the `fix:`, `test:` and `docs:` commits at
   the end of each session.
+- The later additions (from 2026-12-11) didn't always keep to that: in 11 of them the last
+  round's fixes had no reviewer of their own. On 2026-12-15 two more fresh Opus reviewers read
+  those fixes, each given the findings it was meant to address, and recomputed the numbers they
+  touched (all matched their results files). One was incomplete: the loopback rule for
+  redirects from the stand-in's plain http could still be passed by an address with an extra
+  colon (`http://127.0.0.1:evil.example.invalid:/`, since `urlsplit` reads the host up to the
+  first colon and `http.client` connects to everything before the last). A redirect whose port
+  doesn't parse is now refused (`38797dd`); a fresh review of that fix tried about 1.6 million
+  addresses offline and found none that gets past it.
 - Each session's README commands were re-run from a fresh clone of this repository at its end.
 
 **What still needs a person** (as of 2026-11-28). Every check above was automated or done by
