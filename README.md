@@ -20,10 +20,12 @@ in [`infra/`](infra/) is Terraform that plans and passes its offline tests; it h
 applied to an AWS account. See [What's next](#whats-next). Claude Code wrote the code, the
 tests and this README: see [How this was built](#how-this-was-built).
 
-![The quake-lake dashboard: 20,654 Indonesian earthquakes since 2015, 2,173 of M5 and up, 150 of M6 and up, the largest M7.8; a map of the earthquakes, a province leaderboard led by Maluku, earthquakes per month and a magnitude histogram](docs/img/dashboard.png)
+![The quake-lake dashboard on the lake of 14 December 2026: 20,745 Indonesian earthquakes since 2015, 2,188 of M5 and up, 150 of M6 and up, the largest M7.8; a map of the earthquakes, a province leaderboard led by Maluku Utara, earthquakes per month and a magnitude histogram](docs/img/dashboard.png)
 
-<sub>The dashboard (`make dashboard`) on the gold of the end-to-end run below, captured with
-headless Chrome by `scripts/screenshot_dashboard.py`.</sub>
+<sub>The dashboard (`make dashboard`) on the local lake as
+[refreshed on 2026-12-14](#the-local-lake-refreshed-the-daily-way-2026-12-14) (newest event
+11:06 UTC that day), captured on 2026-12-15 with headless Chrome by
+`scripts/screenshot_dashboard.py`.</sub>
 
 ## Results
 
@@ -72,7 +74,9 @@ project.
   20,654 Indonesian earthquakes since 2015, 2,173 of M5 and up, 150 of M6 and up, the
   largest M7.8, and
   Maluku (3,945), Maluku Utara (3,618) and Sulawesi Utara (2,061) at the top of the
-  provinces (the screenshot above).
+  provinces. The screenshot above is the later lake of 2026-12-14, where silver's province
+  polygons (since 2026-12-13, [Silver](#silver)) put Maluku Utara (4,230), Maluku (3,949)
+  and Nusa Tenggara Timur (1,610) first.
 
 ### The local lake, refreshed the daily way (2026-12-14)
 
