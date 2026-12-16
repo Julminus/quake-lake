@@ -28,7 +28,7 @@ README ([How this was built](#how-this-was-built)).
 | Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](#end-to-end-from-an-empty-folder) |
 | Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](#end-to-end-from-an-empty-folder) |
 | A manual run of the daily DAG (2026-11-24, the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](#airflow) |
-| Tests | 374 offline tests (356 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
+| Tests | 380 offline tests (362 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
 
 ## Results
 
@@ -513,6 +513,48 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 <sub>The Airflow UI after the measurement, captured with headless Chrome; times are WIB (UTC+7).</sub>
 
+### Airflow on its schedule (2026-12-16)
+
+Two runs the scheduler created by itself on Airflow 3.4.1, 19:33 to 19:37 UTC on this PC,
+each on a fresh compose project with the live BMKG and USGS feeds
+([`airflow-scheduled-s12z.json`](docs/results/airflow-scheduled-s12z.json),
+`scripts/measure_scheduled.py`). The DAG started paused (an override sets
+`dags_are_paused_at_creation`; the start date is that day) and was unpaused through the REST
+API; nothing was triggered by hand. The alert webhook pointed at the test stub's `/alert`.
+Each ran once: this shows the schedule works on this stack, not that it has run every day.
+
+| Task | Plain run: try, seconds | MinIO stopped at the start: tries, seconds |
+|---|---|---|
+| `latest_only` | 1, 2.36 | 1, 2.41 |
+| `usgs` | 1, 3.43 | try 1 failed after 10.36, try 2 1.45 |
+| `bmkg` | 1, 0.77 | try 1 failed after 21.72, try 2 0.78 |
+| `silver` | 1, 0.95 | 1, 0.91 |
+| `gold` (`dbt build`) | 1, 4.19 | 1, 4.33 |
+| `export_gold`, `freshness` | 1, 0.28 and 1.78 | 1, 0.30 and 1.89 |
+| The run, start to end | 13.1 s (16.7 s from the unpause) | 155.3 s (158.2 s from the unpause) |
+
+- **What `@daily` means on 3.4.1:** a cron trigger (`0 0 * * *`, "At 00:00"). The run is
+  `scheduled__2026-12-16T00:00:00+00:00`, run type `scheduled`, triggered by `timetable`, and
+  its logical date, run-after time and data interval's start and end are all 00:00 UTC on
+  the 16th: a zero-length interval, due at the start of the day it is named after. With
+  `catchup=True` the scheduler queued it 3.6 s (2.8 s in the second project) after the
+  unpause, 19.5 hours after it was due; `usgs` fetched what USGS changed from 9 to 16
+  December 00:00. The DAG's next run is due at 00:00 UTC on the 17th; no other run was made.
+- **The retry, by the scheduler and the LocalExecutor:** with MinIO stopped, both fetches
+  got their data and failed writing it to bronze ("Could not connect to the endpoint URL").
+  MinIO was started 28.5 s after the unpause, once both had finished a try; the scheduler
+  ran each again 120.5 s and 120.3 s after its failed try ended (the DAG's 2-minute
+  `retry_delay`), and both succeeded on try 2. Silver to the export then ran once each.
+- **Alerts: none, as expected:** in both runs the receiver got 0 POSTs and the scheduler's
+  log has 0 of the callbacks' lines (no task failed for good, the 1-hour deadline wasn't
+  reached; the DAG has no retry callback). Then one alert sent by hand with the plugin's
+  `notify()` from the scheduler's container did arrive, the receiver's only one, so the
+  silence wasn't a broken webhook.
+- **Gold** after each run: 149 earthquakes (110 Indonesian), 38 provinces, 125 days,
+  37 province and magnitude rows: a week of USGS changes and BMKG's feeds, the same in both.
+  `docker compose up -d --wait` took 21.0 and 20.3 s. Windows' commit charge peaked at
+  30.9 GB and used RAM at 24.2 GB, the image build included (sampled every 20 s).
+
 ### Terraform (planned, not applied)
 
 - **`make plan` plans 43 resources with no AWS account** (2 to 3 s once initialised): four
@@ -568,9 +610,9 @@ dashboard joined the stack on 2026-12-12, so without its container):
 
 ### Tests
 
-- **374 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 356 of them run, in about
-  38 s (one run on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **380 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 362 of them run, in about
+  41 s (one run on 2026-12-17 WIB; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
@@ -1567,16 +1609,20 @@ AI agents. The results that most need a person:
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
 - **Airflow, later:** the compose stack on 3.4.1 is exercised by the `airflow` job (`db
-  migrate`, `airflow tasks test`, the async engine, the API server's health) and, by hand,
-  by one manual run made to fail for the alert check (deadline edited to 30 s, silver on a
-  missing bucket); not yet by a scheduled run. The failure path in CI runs under `airflow
-  dags test`, in one process, so the scheduler's and the executor's handling of a retry
-  isn't in it. (Done: failures and the deadline alert posted to a chat webhook, 2026-12-13;
+  migrate`, `airflow tasks test`, the async engine, the API server's health), by one manual
+  run made to fail for the alert check (deadline edited to 30 s, silver on a missing
+  bucket), and by two scheduled runs, once each on 2026-12-16; both were catch-up runs the
+  scheduler made when the DAG was unpaused, so a run made at its due time by a stack already
+  up, and a long-lived stack's day-to-day runs, are still unobserved. The failure path in CI
+  runs under `airflow dags test`, in one process, without the scheduler and executor; a
+  failure for good under them was only seen in the manual alert check. (Done: failures and
+  the deadline alert posted to a chat webhook, 2026-12-13;
   the whole DAG with `airflow dags test` on Airflow 3.4.1 against recorded answers, in CI,
   2026-12-14; one image build for both, 2026-12-14; the live alert check, deadline and
   failure to a local webhook, re-run on 3.4.1, 2026-12-14; a whole-DAG test of a failure
   path in CI, USGS answering 503 through the DAG's 2 retries to the alert, with the stub
-  made to fail on request, 2026-12-15.)
+  made to fail on request, 2026-12-15; two runs the scheduler made itself, one with a retry
+  after MinIO was stopped, 2026-12-16.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
