@@ -83,6 +83,32 @@ project.
   province polygons (since 2026-12-13, [Silver](#silver)) put Maluku Utara (4,230), Maluku (3,949)
   and Nusa Tenggara Timur (1,610) first.
 
+### The local lake, refreshed again (2026-12-17)
+
+The same script, three days later (18:52 UTC on 2026-12-16, 01:52 WIB on the 17th;
+[`refresh-s12y.json`](docs/results/refresh-s12y.json)); this time the incremental run took
+the incremental path:
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 0.7 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.1 s | 1 object: 124 events added, revised or deleted since 9 December |
+| Silver | `quake-lake silver --incremental` | 1.0 s | read 12 of 173 objects (469 records), rewrote 6 of 144 months → 26,943 events |
+| Gold | `dbt build` | 4.8 s | 64 of 64 passed; 19 new earthquakes, 7 revised, 3 removed |
+| Export | `quake-lake export-gold` | 0.3 s | 5 marts |
+
+- **The lake now:** 26,942 earthquakes in gold (was 26,926), 20,754 of them Indonesian (was
+  20,745; 2,188 of M5 and up, 150 of M6 and up, both unchanged), the newest at 02:36 UTC on
+  2026-12-16. Bronze went from 169 to 173 objects.
+- **The 3 removed were BMKG-only events that USGS has since published:** USGS's late
+  entries (origin times from 20 November to 10 December) matched them, so silver folded
+  each into its USGS event (40 folded, was 37). Of the 19 new earthquakes, 9 are from
+  before 15 December.
+- **Incremental equals full:** a full rebuild of the same bronze into another folder (2.2 s)
+  gave the same 146 files byte for byte (the state too) and 0 rows either way with DuckDB
+  `EXCEPT ALL`. Single runs, each time including the process's start-up; dbt's own timer
+  said 1.37 s of the 4.8 s.
+
 ### The local lake, refreshed the daily way (2026-12-14)
 
 The local lake (backfill of 2026-11-20, then daily fetches) was brought from 13 to 14
@@ -100,7 +126,7 @@ into another folder checked the incremental silver before dbt ran:
 | Gold | `dbt build` | 3.3 s | 64 of 64 passed; 2 new earthquakes, 5 revised, 0 removed |
 | Export | `quake-lake export-gold` | 0.3 s | 5 marts |
 
-- **The lake now:** 26,926 earthquakes in gold (was 26,924), 20,745 of them Indonesian (was
+- **The lake after it:** 26,926 earthquakes in gold (was 26,924), 20,745 of them Indonesian (was
   20,743; 2,188 of M5 and up, 150 of M6 and up, both unchanged), the newest at 11:06 UTC on
   2026-12-14 (was 13:06 UTC on 2026-12-13). Bronze went from 161 to 165 objects.
 - **The incremental run fell back to a full rebuild, as designed:** it printed "the code or a
