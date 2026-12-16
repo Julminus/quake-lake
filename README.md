@@ -28,7 +28,7 @@ README ([How this was built](#how-this-was-built)).
 | Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](#end-to-end-from-an-empty-folder) |
 | Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](#end-to-end-from-an-empty-folder) |
 | A manual run of the daily DAG (2026-11-24, the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](#airflow) |
-| Tests | 380 offline tests (362 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
+| Tests | 382 offline tests (364 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
 
 ## Results
 
@@ -521,7 +521,9 @@ each on a fresh compose project with the live BMKG and USGS feeds
 `scripts/measure_scheduled.py`). The DAG started paused (an override sets
 `dags_are_paused_at_creation`; the start date is that day) and was unpaused through the REST
 API; nothing was triggered by hand. The alert webhook pointed at the test stub's `/alert`.
-Each ran once: this shows the schedule works on this stack, not that it has run every day.
+Each ran once: this shows the scheduler creates and runs the due run by itself on this stack
+(a catch-up run at the unpause); a run firing at its own 00:00 UTC, or on later days, was not
+observed.
 
 | Task | Plain run: try, seconds | MinIO stopped at the start: tries, seconds |
 |---|---|---|
@@ -538,7 +540,7 @@ Each ran once: this shows the schedule works on this stack, not that it has run 
   its logical date, run-after time and data interval's start and end are all 00:00 UTC on
   the 16th: a zero-length interval, due at the start of the day it is named after. With
   `catchup=True` the scheduler queued it 3.6 s (2.8 s in the second project) after the
-  unpause, 19.5 hours after it was due; `usgs` fetched what USGS changed from 9 to 16
+  unpause, about 19.6 hours after it was due; `usgs` fetched what USGS changed from 9 to 16
   December 00:00. The DAG's next run is due at 00:00 UTC on the 17th; no other run was made.
 - **The retry, by the scheduler and the LocalExecutor:** with MinIO stopped, both fetches
   got their data and failed writing it to bronze ("Could not connect to the endpoint URL").
@@ -547,13 +549,15 @@ Each ran once: this shows the schedule works on this stack, not that it has run 
   `retry_delay`), and both succeeded on try 2. Silver to the export then ran once each.
 - **Alerts: none, as expected:** in both runs the receiver got 0 POSTs and the scheduler's
   log has 0 of the callbacks' lines (no task failed for good, the 1-hour deadline wasn't
-  reached; the DAG has no retry callback). Then one alert sent by hand with the plugin's
-  `notify()` from the scheduler's container did arrive, the receiver's only one, so the
-  silence wasn't a broken webhook.
-- **Gold** after each run: 149 earthquakes (110 Indonesian), 38 provinces, 125 days,
+  reached; the DAG has no retry callback). Then, in the second project, one alert sent by
+  hand with the plugin's `notify()` from the scheduler's container did arrive, the
+  receiver's only one, so the silence wasn't a broken webhook.
+- **Gold** after each run: 149 earthquakes (110 Indonesian), 38 provinces, 125 days (the
+  span from the first Indonesian event to the last, quiet days as 0),
   37 province and magnitude rows: a week of USGS changes and BMKG's feeds, the same in both.
   `docker compose up -d --wait` took 21.0 and 20.3 s. Windows' commit charge peaked at
-  30.9 GB and used RAM at 24.2 GB, the image build included (sampled every 20 s).
+  30.9 GB and used RAM at 24.2 GB, the image build included (sampled every 20 s by a
+  separate PowerShell loop, added to the JSON by hand).
 
 ### Terraform (planned, not applied)
 
@@ -610,9 +614,9 @@ Each ran once: this shows the schedule works on this stack, not that it has run 
 
 ### Tests
 
-- **380 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 362 of them run, in about
-  41 s (one run on 2026-12-17 WIB; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **382 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 364 of them run, in about
+  37 s (one run on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,

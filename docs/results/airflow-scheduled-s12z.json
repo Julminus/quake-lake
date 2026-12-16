@@ -321,5 +321,10 @@
   },
   "positive_control_alerts": [
     "{\"text\": \"s12z positive control\"}"
-  ]
+  ],
+  "windows_memory_added_by_hand": {
+    "note": "Not written by the script: a separate PowerShell loop sampled the host every ~20 s (\\Memory\\Committed Bytes; total minus free physical memory) from Docker Desktop's start, 19:29:59 UTC, to the teardown, 19:37 UTC: 25 samples, the image build included. Before Docker: commit 17.41 GB, used RAM 12.45 GB.",
+    "peak_commit_gb": 30.93,
+    "peak_used_ram_gb": 24.16
+  }
 }
