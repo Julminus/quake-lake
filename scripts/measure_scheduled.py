@@ -87,10 +87,13 @@ def main() -> None:
         os.environ["COMPOSE_PROJECT_NAME"] = PROJECT
         os.environ["COMPOSE_FILE"] = os.pathsep.join(["compose.yaml", str(override)])
         report = {
-            "commit": git("rev-parse", "--short", "HEAD"),
+            "commit": git("describe", "--always", "--dirty"),
             "compose_project": PROJECT,
             "start_date": start.isoformat(),
         }
+        # down -v below must only ever reach this project's volumes.
+        if json.loads(compose("config", "--format", "json"))["name"] != PROJECT:
+            raise SystemExit(f"compose would not use the {PROJECT} project")
         compose("build")
         try:
             # Saved after each part, so a later failure keeps what was measured.
@@ -133,6 +136,15 @@ def part(retry: bool) -> dict:
     (run,) = [r for r in wait_for(lambda rs: rs[0]["state"] in DONE) if r["dag_run_id"] == run_id]
     time.sleep(5)  # a callback after the run's end would still be in the receiver's log
     assert len(runs()) == 1, "the scheduler made a second run"
+    assert (run["run_type"], run["triggered_by"], run["state"]) == (
+        "scheduled",
+        "timetable",
+        "success",
+    ), run
+    if retry:
+        for t in ("bmkg", "usgs"):
+            got = [(x["try_number"], x["state"]) for x in tries(run_id, t)]
+            assert got == [(1, "failed"), (2, "success")], (t, got)
     dag_after = request("GET", "")
     return {
         "airflow_version": version,

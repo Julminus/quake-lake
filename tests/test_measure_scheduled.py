@@ -16,6 +16,8 @@ import measure_scheduled as m
         ({"bmkg": "up_for_retry", "usgs": "success"}, True),
         ({"bmkg": "up_for_retry", "usgs": "running"}, False),
         ({"bmkg": "queued"}, False),
+        ({"bmkg": "failed", "usgs": "up_for_retry"}, True),
+        ({"bmkg": "up_for_retry"}, False),
         ({}, False),
     ],
 )
