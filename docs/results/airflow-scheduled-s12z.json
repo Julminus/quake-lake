@@ -1,0 +1,325 @@
+{
+  "commit": "8e56a5f",
+  "compose_project": "quake-lake-s12z",
+  "start_date": "2026-12-16",
+  "scheduled_run": {
+    "airflow_version": "3.4.1",
+    "compose_up_seconds": 21.0,
+    "dag_after_the_run": {
+      "is_paused": false,
+      "timetable_summary": "0 0 * * *",
+      "timetable_description": "At 00:00",
+      "next_dagrun_logical_date": "2026-12-17T00:00:00Z",
+      "next_dagrun_data_interval_start": "2026-12-17T00:00:00Z",
+      "next_dagrun_data_interval_end": "2026-12-17T00:00:00Z",
+      "next_dagrun_run_after": "2026-12-17T00:00:00Z"
+    },
+    "run": {
+      "dag_run_id": "scheduled__2026-12-16T00:00:00+00:00",
+      "run_type": "scheduled",
+      "triggered_by": "timetable",
+      "state": "success",
+      "logical_date": "2026-12-16T00:00:00Z",
+      "data_interval_start": "2026-12-16T00:00:00Z",
+      "data_interval_end": "2026-12-16T00:00:00Z",
+      "run_after": "2026-12-16T00:00:00Z",
+      "queued_at": "2026-12-16T19:33:32.242865Z",
+      "start_date": "2026-12-16T19:33:32.324171Z",
+      "end_date": "2026-12-16T19:33:45.411270Z"
+    },
+    "seconds": {
+      "unpause_to_run_queued": 3.6,
+      "queued_to_start": 0.1,
+      "start_to_end": 13.1,
+      "unpause_to_end": 16.7
+    },
+    "tasks": {
+      "bmkg": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 0.77
+      },
+      "export_gold": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 0.28
+      },
+      "freshness": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 1.78
+      },
+      "gold": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 4.19
+      },
+      "latest_only": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 2.36
+      },
+      "silver": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 0.95
+      },
+      "usgs": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 3.43
+      }
+    },
+    "tries": {
+      "bmkg": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:33:35.587950Z",
+          "end_date": "2026-12-16T19:33:36.359270Z",
+          "duration": 0.77
+        }
+      ],
+      "export_gold": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:33:43.397050Z",
+          "end_date": "2026-12-16T19:33:43.678448Z",
+          "duration": 0.28
+        }
+      ],
+      "freshness": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:33:43.397083Z",
+          "end_date": "2026-12-16T19:33:45.179360Z",
+          "duration": 1.78
+        }
+      ],
+      "gold": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:33:38.354720Z",
+          "end_date": "2026-12-16T19:33:42.547364Z",
+          "duration": 4.19
+        }
+      ],
+      "latest_only": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:33:32.502217Z",
+          "end_date": "2026-12-16T19:33:34.864721Z",
+          "duration": 2.36
+        }
+      ],
+      "silver": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:33:36.654176Z",
+          "end_date": "2026-12-16T19:33:37.601630Z",
+          "duration": 0.95
+        }
+      ],
+      "usgs": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:33:32.502558Z",
+          "end_date": "2026-12-16T19:33:35.927778Z",
+          "duration": 3.43
+        }
+      ]
+    },
+    "usgs_command": "/app/.venv/bin/quake-lake usgs --days 7 --until 2026-12-16T00:00:00+00:00",
+    "gold_rows": {
+      "agg_daily_activity": 125,
+      "agg_daily_activity_local": 305,
+      "agg_province_magnitude": 37,
+      "dim_province": 38,
+      "fct_earthquakes": 149,
+      "province_regions": 38,
+      "usgs_place_regions": 24,
+      "in_indonesia": 110
+    },
+    "alerts_received": [],
+    "alert_log_lines_in_scheduler": 0
+  },
+  "scheduled_run_with_minio_stopped": {
+    "airflow_version": "3.4.1",
+    "compose_up_seconds": 20.3,
+    "dag_after_the_run": {
+      "is_paused": false,
+      "timetable_summary": "0 0 * * *",
+      "timetable_description": "At 00:00",
+      "next_dagrun_logical_date": "2026-12-17T00:00:00Z",
+      "next_dagrun_data_interval_start": "2026-12-17T00:00:00Z",
+      "next_dagrun_data_interval_end": "2026-12-17T00:00:00Z",
+      "next_dagrun_run_after": "2026-12-17T00:00:00Z"
+    },
+    "run": {
+      "dag_run_id": "scheduled__2026-12-16T00:00:00+00:00",
+      "run_type": "scheduled",
+      "triggered_by": "timetable",
+      "state": "success",
+      "logical_date": "2026-12-16T00:00:00Z",
+      "data_interval_start": "2026-12-16T00:00:00Z",
+      "data_interval_end": "2026-12-16T00:00:00Z",
+      "run_after": "2026-12-16T00:00:00Z",
+      "queued_at": "2026-12-16T19:34:22.169543Z",
+      "start_date": "2026-12-16T19:34:22.246635Z",
+      "end_date": "2026-12-16T19:36:57.584165Z"
+    },
+    "seconds": {
+      "unpause_to_run_queued": 2.8,
+      "queued_to_start": 0.1,
+      "start_to_end": 155.3,
+      "unpause_to_end": 158.2,
+      "unpause_to_minio_started": 28.5
+    },
+    "tasks": {
+      "bmkg": {
+        "state": "success",
+        "try_number": 2,
+        "duration": 0.78
+      },
+      "export_gold": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 0.3
+      },
+      "freshness": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 1.89
+      },
+      "gold": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 4.33
+      },
+      "latest_only": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 2.41
+      },
+      "silver": {
+        "state": "success",
+        "try_number": 1,
+        "duration": 0.91
+      },
+      "usgs": {
+        "state": "success",
+        "try_number": 2,
+        "duration": 1.45
+      }
+    },
+    "tries": {
+      "bmkg": [
+        {
+          "try_number": 1,
+          "state": "failed",
+          "start_date": "2026-12-16T19:34:25.499745Z",
+          "end_date": "2026-12-16T19:34:47.218562Z",
+          "duration": 21.72,
+          "error_lines": [
+            "error: Could not connect to the endpoint URL: \"http://minio:9000/lake/bronze/source%3Dbmkg/ingest_date%3D2026-12-16/autogempa_20261216T193425Z.json\"",
+            "error: Could not connect to the endpoint URL: \"http://minio:9000/lake/bronze/source%3Dbmkg/ingest_date%3D2026-12-16/gempaterkini_20261216T193425Z.json\"",
+            "error: Could not connect to the endpoint URL: \"http://minio:9000/lake/bronze/source%3Dbmkg/ingest_date%3D2026-12-16/gempadirasakan_20261216T193425Z.json\""
+          ]
+        },
+        {
+          "try_number": 2,
+          "state": "success",
+          "start_date": "2026-12-16T19:36:47.557523Z",
+          "end_date": "2026-12-16T19:36:48.333272Z",
+          "duration": 0.78
+        }
+      ],
+      "export_gold": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:36:55.583626Z",
+          "end_date": "2026-12-16T19:36:55.881288Z",
+          "duration": 0.3
+        }
+      ],
+      "freshness": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:36:55.581247Z",
+          "end_date": "2026-12-16T19:36:57.471753Z",
+          "duration": 1.89
+        }
+      ],
+      "gold": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:36:50.564741Z",
+          "end_date": "2026-12-16T19:36:54.897280Z",
+          "duration": 4.33
+        }
+      ],
+      "latest_only": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:34:22.412348Z",
+          "end_date": "2026-12-16T19:34:24.827250Z",
+          "duration": 2.41
+        }
+      ],
+      "silver": [
+        {
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-16T19:36:49.487998Z",
+          "end_date": "2026-12-16T19:36:50.394115Z",
+          "duration": 0.91
+        }
+      ],
+      "usgs": [
+        {
+          "try_number": 1,
+          "state": "failed",
+          "start_date": "2026-12-16T19:34:22.411451Z",
+          "end_date": "2026-12-16T19:34:32.771346Z",
+          "duration": 10.36,
+          "error_lines": [
+            "error: Could not connect to the endpoint URL: \"http://minio:9000/lake/bronze/source%3Dusgs/ingest_date%3D2026-12-16/updated_20261209T000000Z_20261216T000000Z.json\""
+          ]
+        },
+        {
+          "try_number": 2,
+          "state": "success",
+          "start_date": "2026-12-16T19:36:33.313717Z",
+          "end_date": "2026-12-16T19:36:34.766593Z",
+          "duration": 1.45
+        }
+      ]
+    },
+    "usgs_command": "/app/.venv/bin/quake-lake usgs --days 7 --until 2026-12-16T00:00:00+00:00",
+    "gold_rows": {
+      "agg_daily_activity": 125,
+      "agg_daily_activity_local": 305,
+      "agg_province_magnitude": 37,
+      "dim_province": 38,
+      "fct_earthquakes": 149,
+      "province_regions": 38,
+      "usgs_place_regions": 24,
+      "in_indonesia": 110
+    },
+    "alerts_received": [],
+    "alert_log_lines_in_scheduler": 0
+  },
+  "positive_control_alerts": [
+    "{\"text\": \"s12z positive control\"}"
+  ]
+}
