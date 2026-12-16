@@ -85,9 +85,9 @@ project.
 
 ### The local lake, refreshed again (2026-12-17)
 
-The same script, three days later (18:52 UTC on 2026-12-16, 01:52 WIB on the 17th;
-[`refresh-s12y.json`](docs/results/refresh-s12y.json)); this time the incremental run took
-the incremental path:
+The same script, two days later (18:52 UTC on 2026-12-16, 01:52 WIB on the 17th;
+[`refresh-s12y.json`](docs/results/refresh-s12y.json)); this time `silver --incremental`
+took the incremental path on the first try:
 
 | Step | Command | Time | In → out |
 |---|---|---|---|
