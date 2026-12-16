@@ -558,6 +558,10 @@ observed.
   `docker compose up -d --wait` took 21.0 and 20.3 s. Windows' commit charge peaked at
   30.9 GB and used RAM at 24.2 GB, the image build included (sampled every 20 s by a
   separate PowerShell loop, added to the JSON by hand).
+- **Re-run as committed on 2026-12-17** (`56edd3c`, runs at 21:15 and 21:16 UTC on the 16th, output
+  kept out of the repo; the results file above is unchanged): its asserts passed, plain run
+  13.1 s, retry run 155.1 s (usgs and bmkg retried 120.3 and 121.0 s after try 1 failed),
+  gold the same 149 earthquakes (110 Indonesian), the control alert arrived.
 
 ### Terraform (planned, not applied)
 
