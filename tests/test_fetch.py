@@ -327,6 +327,14 @@ def test_a_redirect_to_an_address_that_doesnt_parse_is_refused(server, monkeypat
         fetch("https://example.org/q")
 
 
+@pytest.mark.parametrize("code", [301, 302, 303, 307, 308])
+def test_every_redirect_code_refuses_an_address_that_doesnt_parse(server, code):
+    # each code has its own handler method in urllib; one left out let the ValueError escape
+    server.script = [(code, {"Location": "http://[::1"}, b"")]
+    with pytest.raises(FetchError, match=f"HTTP {code} to an address that doesn't parse"):
+        fetch(server.url, attempts=1)
+
+
 def test_redirects_to_https_are_followed(server, monkeypatch):
     https = FakeHttps(monkeypatch, {"https://example.org/q": "https://example.org/moved"})
     assert fetch("https://example.org/q") == b"secure"

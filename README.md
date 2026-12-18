@@ -28,7 +28,7 @@ README ([How this was built](#how-this-was-built)).
 | Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](#end-to-end-from-an-empty-folder) |
 | Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](#end-to-end-from-an-empty-folder) |
 | A manual run of the daily DAG (2026-11-24, the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](#airflow) |
-| Tests | 382 offline tests (364 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
+| Tests | 388 offline tests (370 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](#tests) |
 
 ## Results
 
@@ -649,9 +649,9 @@ observed.
 
 ### Tests
 
-- **382 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 364 of them run, in about
-  37 s (one run on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **388 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 370 of them run, in about
+  34 s (one run on 2026-12-19 WIB; 37 s with 364 on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
@@ -662,9 +662,9 @@ observed.
   still fetched),
   and the CLI fetching from `tests/stub_sources.py` over real HTTP; one more checks the stub
   failing a source on request (503: 4 attempts, no waits, the other source still fetched)
-  and taking an alert on `/alert`. 14 are for redirects
+  and taking an alert on `/alert`. 23 are for redirects
   (https to https, http to https, and http on this machine to http on it followed; https to http, HTTP or ftp refused at once, also
-  as the second hop; plain http on this machine to http on another, to a user@ address, to an address whose port doesn't parse (4 forms), or to ftp, refused). 7
+  as the second hop; plain http on this machine to http on another, to a user@ address, to an address whose port doesn't parse (4 forms), or to ftp, refused; an address that doesn't parse at all refused, 4 forms and each of the 5 redirect codes). 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a
   week's query and a backfill month cut in halves (their requests and keys), a window too
   short to split and another 400 both fail as before, a bad piece stores no piece, and
