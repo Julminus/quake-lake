@@ -742,7 +742,7 @@ USGS, the alert webhook on the test stub. Nothing was triggered by hand.
 
 - **423 offline tests** (recorded responses and small built records) at 100% branch
   coverage of the Python package (CI fails below 90%). On Windows 405 of them run, in about
-  41 s (one run on 2026-12-20 WIB, before S12ae; 36 s with 386 on 2026-12-19 WIB, S12ac; 34 s with 370 earlier that night; 37 s with 364 on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+  41 s (one run on 2026-12-20 WIB, before S12ae; 38 s with 399 earlier that night; 36 s with 386 on 2026-12-19 WIB, S12ac; 34 s with 370 earlier that night; 37 s with 364 on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,

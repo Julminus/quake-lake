@@ -14,7 +14,8 @@ since been started and resynced; on 2026-12-20 at 04:37 local the PC was 0.022 s
 time.google.com.
 
 S12ae repeats S12ac with the clock right and the true-UTC check in the script: **is the run
-due at 2026-12-20T00:00:00Z queued within 60 s of that time by true UTC**, i.e. the
+due at 2026-12-20T00:00:00Z queued no earlier than that time and at most 60 s after it, by
+true UTC**, i.e. the
 scheduler's own lag plus its clock's measured error?
 
 ## How

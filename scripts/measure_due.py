@@ -146,7 +146,7 @@ def main() -> None:
                 if "run" in report:
                     try:
                         report["true_utc"] = true_utc(report, due)
-                    except (KeyError, TypeError, ValueError) as e:  # keep the first error's place
+                    except Exception as e:  # recorded; must not replace the first error
                         report["true_utc"] = {"error": repr(e)}
                     save(report, out)
             finally:
@@ -276,8 +276,8 @@ def clock_offset() -> dict:
     return {
         "pc_utc": datetime.fromtimestamp(pc, UTC).isoformat(),
         "container_utc": datetime.fromtimestamp(container, UTC).isoformat(),
-        "container_minus_pc_seconds": round(container - pc, 2),
-        "exec_round_trip_seconds": round(after - before, 2),
+        "container_minus_pc_seconds": round(container - pc, 4),  # S12ac's file has 2 decimals
+        "exec_round_trip_seconds": round(after - before, 4),
     }
 
 
@@ -305,9 +305,9 @@ def true_utc(report: dict, due: datetime) -> dict:
     """The queued lag on true UTC (docs/plan-s12ae.md): the scheduler's lag + (NTP - PC)
     - (container - PC), each offset the middle of its readings, and a bound on its error:
     half of each offset's spread between readings, half the largest NTP round trip and half
-    the largest `docker exec` round trip. on_time: False if run_after is not the due time,
-    if lag + bound < 0 (early) or if lag - bound > 60 s; else None if a reading is missing
-    or lag + bound > 60 s (undecided); else True."""
+    the largest `docker exec` round trip. on_time, in this order: False if run_after is not
+    the due time; None if a reading is missing; False if lag + bound < 0 (early) or
+    lag - bound > 60 s (late); None if lag + bound > 60 s (undecided); else True."""
     rule = f"run_after == due and 0 <= true-UTC lag + bound <= {ON_TIME_SECONDS} s"
     if report["run"]["run_after"] != api_time(due):
         return {"rule": rule, "on_time": False, "why": "run_after is not the due time"}
