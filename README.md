@@ -554,7 +554,7 @@ each on a fresh compose project with the live BMKG and USGS feeds
 API; nothing was triggered by hand. The alert webhook pointed at the test stub's `/alert`.
 Each ran once: this shows the scheduler creates and runs the due run by itself on this stack
 (a catch-up run at the unpause); a run firing at its own 00:00 UTC, or on later days, was not
-observed here (one at 00:00 UTC was observed on 2026-12-19:
+observed here (one at 00:00 UTC by the scheduler's clock was observed on 2026-12-19:
 [Airflow at its due time](#airflow-at-its-due-time-2026-12-19)).
 
 | Task | Plain run: try, seconds | MinIO stopped at the start: tries, seconds |
@@ -603,10 +603,11 @@ minutes with the DAG unpaused and nothing to catch up
 the question and the on-time rule were written down before the run in
 [`docs/plan-s12ac.md`](docs/plan-s12ac.md)). The setup is S12z's: a fresh compose project
 (`quake-lake-s12ac`), start date 2026-12-19, the DAG paused at creation and unpaused through
-the REST API at 23:25:28 UTC on the 18th by the scheduler container's clock, live BMKG and
+the REST API at about 23:25:28 UTC on the 18th (the PC's clock plus the container's offset
+read at `up`), live BMKG and
 USGS, the alert webhook on the test stub. Nothing was triggered by hand.
 
-| From the due time, 00:00:00 UTC on 2026-12-19 (07:00 WIB) | Seconds (Airflow's timestamps) |
+| From the due time, 00:00:00 UTC on 2026-12-19 by the scheduler's clock | Seconds (Airflow's timestamps) |
 |---|---|
 | Queued (`queued_at` 00:00:00.255) | 0.3 |
 | Run started | 0.3 |
@@ -619,24 +620,35 @@ USGS, the alert webhook on the test stub. Nothing was triggered by hand.
   logical date, run-after and data interval all 00:00 UTC on the 19th. The script's checks
   after saving passed: exactly one run, none queued before the due time (and the poll every
   5 s before it saw none). The DAG's next run is due at 00:00 UTC on the 20th.
-- **Whose clock:** every lag is Airflow's own timestamps, so the scheduler's clock (Docker's
-  VM). It read 0.09 s ahead of the PC's clock at `up` and 0.10 s at the end (each reading
-  within a `docker exec` round trip of 0.20 and 0.21 s). Neither was compared with true UTC:
-  "on time" means at 00:00 as the scheduler sees it.
+- **Whose clock, and how far from true UTC:** every lag is Airflow's own timestamps, so the
+  scheduler's clock (Docker's VM), as the plan defines "on time". It read 0.09 s ahead of the
+  PC's clock at `up` and 0.10 s at the end (each reading within a `docker exec` round trip of
+  0.20 and 0.21 s). The PC's clock was not right: checked by hand 6 minutes after the run
+  against two NTP servers (`w32tm`, time.windows.com and time.google.com), it was **101.9 s
+  behind** true UTC, and two HTTPS `Date` headers agree to the second
+  (`true_utc_check_added_by_hand` in the JSON; the plan's "about 78 s" was an older reading).
+  So the scheduler's 00:00 came about 102 s after true 00:00 UTC, and the run was queued
+  about 102 s after the true due time. Judged on true UTC it would miss the 60 s rule; the
+  delay is the host clock's error, which the scheduler cannot see, not time the scheduler
+  took.
 - **Tasks**, all on try 1: `latest_only` 2.14 s, `usgs` 3.47, `bmkg` 0.73, `silver` 0.72,
   `gold` 3.93, `export_gold` 0.28, `freshness` 1.66. Gold after it: 144 earthquakes (114
   Indonesian), 38 provinces, 127 daily-activity rows, 48 province and magnitude rows.
   Alerts: 0 POSTs and 0 callback lines in the scheduler's log.
 - **Cost:** `docker compose up -d --wait` 20.6 s. Windows' commit charge was at most
-  18.48 GB and used RAM 14.69 GB in the script's 36 samples (before the build to 00:00:07
-  UTC; the images were already built). Each container's peak from the unpause on
+  18.48 GB and used RAM 14.69 GB in the script's 36 samples, 23:24:36 UTC (before the build)
+  to 00:00:07 UTC by the PC's clock. The script keeps at most one sample a minute, so the
+  plan's samples after the build and after `up` were not kept separately, and only one falls
+  inside the 12 s run. Each container's peak from the unpause on
   (`docker stats`): the scheduler 693.8 MiB, the API server 288.1, the DAG processor 173.0,
   the other four 288.5 together.
 - **What one run shows:** on this stack, Airflow 3.4.1's scheduler queued the `@daily` run
-  0.3 s after it was due by its own clock, once. It does not show a long-lived stack's
+  0.3 s after it was due by its own clock, once. It does not show that the run comes at
+  00:00 true UTC on a host whose clock is off (this one's was 102 s behind), a long-lived stack's
   day-to-day runs (this one was up for one run and then removed with `down -v`), a run on
   a slower or busier machine, or a failure for good under the scheduler.
-- The script was started at 06:24:30 WIB by the PC clock, 30 s before the plan's window
+- The script was started at 06:24:30 WIB by the PC clock (the log file's creation time;
+  the JSON's first sample is 6 s later), 30 s before the plan's window
   (06:25 to 06:50); its own lead checks (5 minutes to 3 hours before the due time, the
   unpause at least 2 minutes before it) passed, and the unpause came 34.5 minutes early.
 
@@ -1698,8 +1710,8 @@ AI agents. The results that most need a person:
   run made to fail for the alert check (deadline edited to 30 s, silver on a missing
   bucket), by two scheduled runs on 2026-12-16, both catch-up runs the scheduler made when
   the DAG was unpaused, and by one run it made at its due time, 00:00 UTC on 2026-12-19, on a
-  stack that had been up for 35 minutes (queued 0.3 s after it by the scheduler's clock; one
-  night, one run). A long-lived stack's day-to-day runs are still unobserved. The failure path in CI
+  stack that had been up for 35 minutes (queued 0.3 s after it by the scheduler's clock,
+  which, like the PC's, was about 102 s behind true UTC; one night, one run). A long-lived stack's day-to-day runs are still unobserved. The failure path in CI
   runs under `airflow dags test`, in one process, without the scheduler and executor; a
   failure for good under them was only seen in the manual alert check. (Done: failures and
   the deadline alert posted to a chat webhook, 2026-12-13;

@@ -407,5 +407,26 @@
     "next_dagrun_data_interval_start": "2026-12-20T00:00:00Z",
     "next_dagrun_data_interval_end": "2026-12-20T00:00:00Z",
     "next_dagrun_run_after": "2026-12-20T00:00:00Z"
+  },
+  "true_utc_check_added_by_hand": {
+    "note": "Not the script's: run by hand after the measurement, with WSL already shut down. w32tm's offset is the NTP server's time minus this PC's (positive: the PC is behind). The scheduler container read 0.09 s (at up) and 0.10 s (at the end) ahead of this PC, so its clock was about this far behind true UTC too, assuming the PC's offset did not change between 00:00 and 00:06 UTC.",
+    "commands": [
+      "w32tm /stripchart /computer:time.windows.com /samples:5 /dataonly",
+      "w32tm /stripchart /computer:time.google.com /samples:3 /dataonly"
+    ],
+    "pc_utc_at_start": "2026-12-19T00:06:26",
+    "time.windows.com_offsets_seconds": [
+      101.8998262,
+      101.8996347,
+      101.9004194,
+      101.8996768,
+      101.8996283
+    ],
+    "time.google.com_offsets_seconds": [
+      101.9003213,
+      101.9000499,
+      101.8998544
+    ],
+    "http_date_check": "curl -sI https://www.google.com at PC 00:06:14 UTC: Date 00:07:56 GMT; https://www.cloudflare.com at PC 00:06:14-15: Date 00:07:57 GMT"
   }
 }
