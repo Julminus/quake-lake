@@ -174,3 +174,141 @@ def test_it_stops_past_the_memory_limits_and_keeps_the_sample(
     else:
         m.sample(report)
         assert len(report["memory_samples"]) == 1  # under a minute since the last one
+
+
+@pytest.mark.parametrize(
+    "project", ["quake-lake", "other-s12ae", "quake-lake-S12AE", "quake-lake-"]
+)
+def test_only_a_project_of_its_own_is_accepted(
+    monkeypatch: pytest.MonkeyPatch, project: str
+) -> None:
+    monkeypatch.setattr(m, "compose", no_compose)
+    with pytest.raises(SystemExit, match="--project must be quake-lake-"):
+        run_main(monkeypatch, "--project", project, "--yes")
+
+
+def test_project_and_out_reach_the_report_and_the_clean_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[tuple[str, ...]] = []
+
+    def compose(*args: str) -> str:
+        calls.append(args)
+        return '{"name": "quake-lake-s12ae"}'
+
+    saved: list[tuple[dict, Path]] = []
+    readings = iter([{"offset_seconds": 0.0, "at": "start"}, {"error": "unreachable"}])
+    monkeypatch.setattr(m, "compose", compose)
+    monkeypatch.setattr(m, "check_lead", lambda now, due: None)
+    monkeypatch.setattr(m, "ntp_offset", lambda: next(readings))
+    monkeypatch.setattr(m, "measure", lambda report, due, out: None)  # no run: no true_utc
+    monkeypatch.setattr(m, "save", lambda report, out: saved.append((report, out)))
+    out = tmp_path / "due.json"
+    run_main(monkeypatch, "--project", "quake-lake-s12ae", "--out", str(out), "--yes")
+    assert m.os.environ["COMPOSE_PROJECT_NAME"] == "quake-lake-s12ae"
+    assert calls == [("config", "--format", "json"), ("--profile", "tools", "down", "-v")]
+    ((report, path),) = saved
+    assert path == out
+    assert report["compose_project"] == "quake-lake-s12ae"
+    assert report["ntp"] == {
+        "at_start": {"offset_seconds": 0.0, "at": "start"},
+        "at_end": {"error": "unreachable"},
+    }
+    assert "true_utc" not in report
+
+
+# w32tm's output on this PC, 2026-12-20 (an NTP reply, then a host it cannot find).
+W32TM_OK = """Tracking time.google.com [[2001:4860:4806:c::]:123].
+Collecting 3 samples.
+The current time is 20/12/2026 04:35:08.
+04:35:08, d:+00.0183623s o:-00.0215966s  [                           *                           ]
+04:35:10, d:+00.0186466s o:-00.0214560s  [                           *                           ]
+04:35:12, d:+00.0187871s o:-00.0216441s  [                           *                           ]
+"""
+W32TM_NO_HOST = "The following error occurred: No such host is known. (0x80072AF9)\n"
+
+
+def fake_w32tm(monkeypatch: pytest.MonkeyPatch, stdout: str, code: int) -> list[list[str]]:
+    seen: list[list[str]] = []
+
+    def run(cmd: list[str], **kwargs: object) -> m.subprocess.CompletedProcess[str]:
+        seen.append(cmd)
+        return m.subprocess.CompletedProcess(cmd, code, stdout, "")
+
+    monkeypatch.setattr(m.subprocess, "run", run)
+    return seen
+
+
+def test_the_ntp_offset_is_parsed_from_w32tm(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = fake_w32tm(monkeypatch, W32TM_OK, 0)
+    got = m.ntp_offset()
+    assert seen == [["w32tm", "/stripchart", "/computer:time.google.com", "/samples:3"]]
+    assert got["offsets_seconds"] == [-0.0215966, -0.021456, -0.0216441]
+    assert got["delays_seconds"] == [0.0183623, 0.0186466, 0.0187871]
+    assert got["offset_seconds"] == -0.0215966  # the median
+    assert len(got["raw_lines"]) == 6
+    assert "error" not in got
+    json.dumps(got)
+
+
+def test_an_unreachable_ntp_server_is_recorded_not_fatal(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_w32tm(monkeypatch, W32TM_NO_HOST, -2147013895)
+    got = m.ntp_offset()
+    assert got["error"] == "no offset in w32tm's output (exit -2147013895)"
+    assert got["raw_lines"] == [W32TM_NO_HOST.strip()]
+    assert "offset_seconds" not in got
+
+    def missing(cmd: list[str], **kwargs: object) -> None:
+        raise FileNotFoundError("w32tm")  # off Windows
+
+    monkeypatch.setattr(m.subprocess, "run", missing)
+    assert "FileNotFoundError" in m.ntp_offset()["error"]
+
+
+def report_for(queued: str, pc_behind: tuple[float, float]) -> dict:
+    """A report as main() leaves it: S12ac's container offsets, NTP read at start and end."""
+    return {
+        "run": fake_run(queued),
+        "clocks": {
+            "at_up": {"container_minus_pc_seconds": 0.09, "exec_round_trip_seconds": 0.2},
+            "at_end": {"container_minus_pc_seconds": 0.1, "exec_round_trip_seconds": 0.21},
+        },
+        "ntp": {
+            name: {"offset_seconds": o, "delays_seconds": [0.018, 0.02]}
+            for name, o in zip(("at_start", "at_end"), pc_behind, strict=True)
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("queued", "pc_behind", "lag", "on_time"),
+    [
+        # S12ac: queued 0.255 s after 00:00 by a clock 101.9 s behind: late on true UTC.
+        ("2026-12-19T00:00:00.254913Z", (101.9, 101.9), 102.06, False),
+        # The clock right (tonight's -0.02 s): on time.
+        ("2026-12-19T00:00:00.254913Z", (-0.021, -0.022), 0.14, True),
+        # 59.9 s on true UTC, but the bound (0.2 s here) reaches past 60 s: undecided.
+        ("2026-12-19T00:00:59.9Z", (0.1, 0.1), 59.905, None),
+        ("2026-12-19T00:01:00.5Z", (0.0, 0.0), 60.405, False),
+    ],
+)
+def test_the_true_utc_lag_adds_the_clocks_errors(
+    queued: str, pc_behind: tuple[float, float], lag: float, on_time: bool | None
+) -> None:
+    got = m.true_utc(report_for(queued, pc_behind), DUE)
+    assert got["lag_seconds"] == pytest.approx(lag, abs=0.01)
+    spread = abs(pc_behind[0] - pc_behind[1])
+    assert got["error_bound_seconds"] == pytest.approx(spread / 2 + 0.01 + 0.005 + 0.105, abs=0.001)
+    assert got["on_time"] is on_time
+
+
+def test_true_utc_is_undecided_without_both_ntp_readings() -> None:
+    report = report_for("2026-12-19T00:00:00.3Z", (0.0, 0.0))
+    report["ntp"]["at_end"] = {"error": "no offset in w32tm's output (exit 1)"}
+    assert m.true_utc(report, DUE)["on_time"] is None
+
+
+def test_a_run_for_another_time_is_not_on_time_on_true_utc() -> None:
+    report = report_for("2026-12-19T00:00:00.3Z", (0.0, 0.0))
+    report["run"]["run_after"] = "2026-12-18T00:00:00Z"
+    assert m.true_utc(report, DUE)["on_time"] is False

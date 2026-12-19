@@ -1,16 +1,21 @@
 """One run of the quake_lake DAG that the scheduler creates AT its due time, on a compose
-stack that was already up and unpaused well before it; write docs/results/airflow-due-s12ac.json.
+stack that was already up and unpaused well before it; write --out (S12ac's file by default).
 
     uv run python scripts/measure_due.py --start-date 2026-12-19 --yes
+
+S12ac ran that (its defaults: --project quake-lake-s12ac, --out its JSON); S12ae adds
+--project quake-lake-s12ae --out docs/results/airflow-due-s12ae.json.
 
 What it is for: S12z's two scheduled runs were catch-up runs, made the moment the DAG was
 unpaused, ~19.6 h after their 00:00 UTC. This one is made by the scheduler's own loop when
 00:00 UTC comes. The plan, the "on time" threshold and what is recorded are in
-docs/plan-s12ac.md, written before the run.
+docs/plan-s12ac.md, written before the run; S12ae repeats it judged on true UTC
+(docs/plan-s12ae.md): this PC's offset to an NTP server (w32tm) is read at the start and
+the end, and `true_utc` turns the scheduler's lag into a lag on true UTC with an error bound.
 
 Same set-up as scripts/measure_scheduled.py, whose helpers it uses: a compose project of its
-own (-p quake-lake-s12ac, fresh volumes, `down -v` before and at the end, refused if compose
-resolves to any other project), the same override file (temporary; DAG paused at creation,
+own (--project; fresh volumes, `down -v` before and at the end, refused if compose resolves
+to any other project), the same override file (temporary; DAG paused at creation,
 alerts to the stub receiver), but QUAKE_LAKE_START_DATE is --start-date, a UTC day still to
 come, so there is nothing to catch up and the first run is due at that day's 00:00 UTC.
 Refuses to start less than 5 minutes before the due time, after it, or more than 3 hours
@@ -23,6 +28,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import statistics
+import subprocess
 import sys
 import tempfile
 import time
@@ -32,6 +40,7 @@ from pathlib import Path
 from measure_airflow import (
     DONE,
     ROOT,
+    TEXT,
     Sampler,
     compose,
     images,
@@ -63,6 +72,11 @@ MAX_LEAD = timedelta(hours=3)  # a stack idling for most of a day measures nothi
 UNPAUSE_BY = timedelta(minutes=2)  # the unpause must land this long before the due time
 ON_TIME_SECONDS = 60  # "on time": queued at most this long after the due time
 STOP_COMMIT_GB, STOP_RAM_GB = 36, 27
+# Its own project only: never the main `quake-lake` one, whose volumes `down -v` would delete;
+# the prefix is also what measure_airflow.Sampler reads `docker stats` by.
+PROJECT_NAME = re.compile(r"quake-lake-[a-z0-9][a-z0-9_-]*")
+NTP_SERVER = "time.google.com"
+NTP_SAMPLE = re.compile(r"d:([+-]?\d+\.\d+)s o:([+-]?\d+\.\d+)s")
 
 
 def check_lead(now: datetime, due: datetime, least: timedelta = MIN_LEAD) -> None:
@@ -90,14 +104,18 @@ def main() -> None:
     p = argparse.ArgumentParser()
     tomorrow = datetime.now(UTC).date() + timedelta(days=1)
     p.add_argument("--start-date", type=date.fromisoformat, default=tomorrow)
+    p.add_argument("--project", default=PROJECT, help="compose project, quake-lake-<name>")
     p.add_argument("--out", default="docs/results/airflow-due-s12ac.json")
-    p.add_argument("--yes", action="store_true", help=f"agree to delete {PROJECT}'s volumes")
+    p.add_argument("--yes", action="store_true", help="agree to delete the project's volumes")
     args = p.parse_args()
+    project: str = args.project
+    if not PROJECT_NAME.fullmatch(project):
+        raise SystemExit(f"--project must be quake-lake-<lower-case name>, not {project!r}")
     start: date = args.start_date
     due = datetime(start.year, start.month, start.day, tzinfo=UTC)
     check_lead(datetime.now(UTC), due)  # this PC's clock; the container's is checked below
     if not args.yes:
-        raise SystemExit(f"this deletes the {PROJECT} project's volumes; pass --yes")
+        raise SystemExit(f"this deletes the {project} project's volumes; pass --yes")
     out = Path(args.out).resolve()
     os.chdir(ROOT)
     with tempfile.TemporaryDirectory() as tmp:
@@ -105,23 +123,27 @@ def main() -> None:
         tests = (ROOT / "tests").as_posix()
         text = OVERRIDE.format(start=start, tests=tests, receiver=RECEIVER)
         override.write_text(text, encoding="utf-8")
-        os.environ["COMPOSE_PROJECT_NAME"] = PROJECT
+        os.environ["COMPOSE_PROJECT_NAME"] = project
         os.environ["COMPOSE_FILE"] = os.pathsep.join(["compose.yaml", str(override)])
         # down -v below must only ever reach this project's volumes.
-        if json.loads(compose("config", "--format", "json"))["name"] != PROJECT:
-            raise SystemExit(f"compose would not use the {PROJECT} project")
+        if json.loads(compose("config", "--format", "json"))["name"] != project:
+            raise SystemExit(f"compose would not use the {project} project")
         report: dict = {
             "commit": git("describe", "--always", "--dirty"),
-            "compose_project": PROJECT,
+            "compose_project": project,
             "start_date": start.isoformat(),
             "due_utc": due.isoformat(),
             "on_time_rule": f"run_after == due and queued_at - due <= {ON_TIME_SECONDS} s",
+            "ntp": {"at_start": ntp_offset()},
             "memory_samples": [],
         }
         try:
             measure(report, due, out)
         finally:
             try:
+                report["ntp"]["at_end"] = ntp_offset()
+                if "run" in report:
+                    report["true_utc"] = true_utc(report, due)
                 save(report, out)
             finally:
                 compose("--profile", "tools", "down", "-v")
@@ -241,7 +263,8 @@ def scheduler(*args: str) -> str:
 
 
 def clock_offset() -> dict:
-    """The scheduler container's UTC clock against this PC's (which runs ~78 s behind)."""
+    """The scheduler container's UTC clock against this PC's (this PC's own error against true
+    UTC is ntp_offset's)."""
     before = time.time()
     container = float(scheduler("date", "-u", "+%s.%N"))
     after = time.time()
@@ -251,6 +274,64 @@ def clock_offset() -> dict:
         "container_utc": datetime.fromtimestamp(container, UTC).isoformat(),
         "container_minus_pc_seconds": round(container - pc, 2),
         "exec_round_trip_seconds": round(after - before, 2),
+    }
+
+
+def ntp_offset(server: str = NTP_SERVER) -> dict:
+    """This PC's offset to an NTP server by `w32tm /stripchart` (o: the server's time minus
+    this PC's, so positive = the PC is behind, as S12ac's HTTP Date check confirmed; d: the
+    round trip, half of which bounds o's error). Never raises: a failure is recorded."""
+    cmd = ["w32tm", "/stripchart", f"/computer:{server}", "/samples:3"]
+    got: dict = {"command": " ".join(cmd), "pc_utc": datetime.now(UTC).isoformat()}
+    try:
+        done = subprocess.run(cmd, capture_output=True, timeout=60, **TEXT)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {**got, "error": repr(e)}
+    got["raw_lines"] = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
+    samples = [m.groups() for line in got["raw_lines"] if (m := NTP_SAMPLE.search(line))]
+    if not samples:
+        return {**got, "error": f"no offset in w32tm's output (exit {done.returncode})"}
+    got["delays_seconds"] = [float(d) for d, _ in samples]
+    got["offsets_seconds"] = [float(o) for _, o in samples]
+    got["offset_seconds"] = statistics.median(got["offsets_seconds"])
+    return got
+
+
+def true_utc(report: dict, due: datetime) -> dict:
+    """The queued lag on true UTC (docs/plan-s12ae.md): the scheduler's lag + (NTP - PC)
+    - (container - PC), each offset the middle of its readings, and a bound on its error:
+    half of each offset's spread between readings, half the largest NTP round trip and half
+    the largest `docker exec` round trip. on_time: True if lag + bound <= 60 s, False if
+    lag - bound > 60 s, None if the bound straddles 60 s or a reading is missing."""
+    rule = f"run_after == due and true-UTC lag + bound <= {ON_TIME_SECONDS} s"
+    ntp = [r for r in report["ntp"].values() if "offset_seconds" in r]
+    clocks = list(report.get("clocks", {}).values())
+    if len(ntp) < 2 or not clocks:
+        why = "needs an NTP offset at the start and at the end, and the container's offset"
+        return {"rule": rule, "on_time": None, "why": why}
+    o = [r["offset_seconds"] for r in ntp]
+    c = [r["container_minus_pc_seconds"] for r in clocks]
+    scheduler_lag = iso(report["run"]["queued_at"]) - due.timestamp()
+    lag = scheduler_lag + (max(o) + min(o)) / 2 - (max(c) + min(c)) / 2
+    bound = (
+        (max(o) - min(o)) / 2
+        + max(d for r in ntp for d in r["delays_seconds"]) / 2
+        + (max(c) - min(c)) / 2
+        + max(r["exec_round_trip_seconds"] for r in clocks) / 2
+    )
+    on_time = None
+    if report["run"]["run_after"] != api_time(due) or lag - bound > ON_TIME_SECONDS:
+        on_time = False
+    elif lag + bound <= ON_TIME_SECONDS:
+        on_time = True
+    return {
+        "rule": rule,
+        "pc_behind_ntp_seconds": round((max(o) + min(o)) / 2, 4),
+        "container_minus_pc_seconds": round((max(c) + min(c)) / 2, 3),
+        "scheduler_lag_seconds": round(scheduler_lag, 3),
+        "lag_seconds": round(lag, 3),
+        "error_bound_seconds": round(bound, 3),
+        "on_time": on_time,
     }
 
 
