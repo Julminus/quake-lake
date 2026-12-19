@@ -65,7 +65,8 @@ readings. With S12ac's numbers this gives 0.255 + 101.9 - 0.095 = 102.06 s.
 Its error bound, recorded as `error_bound_seconds`, is the sum of:
 
 - half the change in `o` between the two readings (the PC's clock drifting or being slewed
-  during the ~40 minutes between them; holds if the offset moves one way between readings);
+  during the 10 to 40 minutes between them, by when the script starts; holds if the offset
+  moves one way between readings);
 - half the largest NTP round trip `d` (an asymmetric network path can shift `o` by at most
   that; tonight `d` was about 0.018 s);
 - half the change in `c` between its two readings;
@@ -79,10 +80,15 @@ falls near 20 December, so Google's leap smear does not matter.
 ## What counts as on time (decided before the run)
 
 **On time = `run_after` is 2026-12-20T00:00:00Z and the true-UTC lag plus its error bound is
-at most 60 s** (`true_utc.on_time` = `true`). **Late** (`false`): `run_after` is anything
-else, or the lag minus the bound is over 60 s. **Undecided** (`null`): the bound straddles
-60 s, or a reading is missing (no NTP offset at the start or the end, or no container
-offset); undecided is not reported as on time. The 60 s is S12ac's, for the same reason: an
+between 0 and 60 s** (`true_utc.on_time` = `true`): queued no more than 60 s after true
+00:00, and not shown to be before it (a lag below zero but within the bound counts as on
+time). Checked in this order: **not on time** (`false`) if `run_after` is anything else,
+whatever the readings; then **undecided** (`null`) if a reading is missing (an NTP offset or
+a container offset at the start or the end); then **not on time** (`false`) if the lag plus
+the bound is below 0 (queued early) or the lag minus the bound is over 60 s (late); then
+**undecided** (`null`) if the lag plus the bound is over 60 s (the bound straddles it); else
+on time. Undecided is not reported as on time. If computing it fails, the error is recorded
+in `true_utc.error` (also not on time). The 60 s is S12ac's, for the same reason: an
 idle scheduler loops about once a second, and 60 s allows a slow loop without calling a
 missed minute on time.
 

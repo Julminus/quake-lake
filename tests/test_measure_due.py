@@ -287,9 +287,13 @@ def report_for(queued: str, pc_behind: tuple[float, float]) -> dict:
         ("2026-12-19T00:00:00.254913Z", (101.9, 101.9), 102.06, False),
         # The clock right (tonight's -0.02 s): on time.
         ("2026-12-19T00:00:00.254913Z", (-0.021, -0.022), 0.14, True),
-        # 59.9 s on true UTC, but the bound (0.2 s here) reaches past 60 s: undecided.
+        # 59.9 s on true UTC, but the bound (0.12 s here) reaches past 60 s: undecided.
         ("2026-12-19T00:00:59.9Z", (0.1, 0.1), 59.905, None),
         ("2026-12-19T00:01:00.5Z", (0.0, 0.0), 60.405, False),
+        # Queued before true 00:00 by more than the bound (the PC 1 s ahead): early, not on time.
+        ("2026-12-19T00:00:00.3Z", (-1.0, -1.0), -0.795, False),
+        # Before it, but within the bound: on time.
+        ("2026-12-19T00:00:00.05Z", (-0.022, -0.022), -0.067, True),
     ],
 )
 def test_the_true_utc_lag_adds_the_clocks_errors(
@@ -302,13 +306,70 @@ def test_the_true_utc_lag_adds_the_clocks_errors(
     assert got["on_time"] is on_time
 
 
-def test_true_utc_is_undecided_without_both_ntp_readings() -> None:
+@pytest.mark.parametrize(("part", "reading"), [("ntp", "at_end"), ("clocks", "at_end")])
+def test_true_utc_is_undecided_without_both_readings(part: str, reading: str) -> None:
     report = report_for("2026-12-19T00:00:00.3Z", (0.0, 0.0))
-    report["ntp"]["at_end"] = {"error": "no offset in w32tm's output (exit 1)"}
+    if part == "ntp":
+        report["ntp"][reading] = {"error": "no offset in w32tm's output (exit 1)"}
+    else:
+        del report["clocks"][reading]
     assert m.true_utc(report, DUE)["on_time"] is None
 
 
 def test_a_run_for_another_time_is_not_on_time_on_true_utc() -> None:
     report = report_for("2026-12-19T00:00:00.3Z", (0.0, 0.0))
     report["run"]["run_after"] = "2026-12-18T00:00:00Z"
+    report["ntp"]["at_end"] = {"error": "unreachable"}  # late whatever the clocks say
     assert m.true_utc(report, DUE)["on_time"] is False
+
+
+def test_a_comma_decimal_mark_and_a_failed_sample_are_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    out = "04:35:08, d:+00,0183623s o:-00,0215966s  [ * ]\n04:35:10, error: 0x800705B4\n"
+    fake_w32tm(monkeypatch, out, 0)
+    got = m.ntp_offset()
+    assert got["offsets_seconds"] == [-0.0215966]
+    assert got["delays_seconds"] == [0.0183623]
+
+
+def main_with_a_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, queued: str | None
+) -> tuple[list[dict], list[tuple[str, ...]]]:
+    """main() with measure() leaving S12ac-like readings; returns the saves and compose calls."""
+    calls: list[tuple[str, ...]] = []
+
+    def compose(*args: str) -> str:
+        calls.append(args)
+        return '{"name": "quake-lake-s12ac"}'
+
+    def measure(report: dict, due: datetime, out: Path) -> None:
+        done = report_for(queued or "", (0.0, 0.0))
+        report["run"] = done["run"] | {"queued_at": queued}
+        report["clocks"] = done["clocks"]
+
+    saved: list[dict] = []
+    ntp = {"offset_seconds": -0.02, "delays_seconds": [0.018]}
+    monkeypatch.setattr(m, "compose", compose)
+    monkeypatch.setattr(m, "check_lead", lambda now, due: None)
+    monkeypatch.setattr(m, "ntp_offset", lambda: ntp)
+    monkeypatch.setattr(m, "measure", measure)
+    monkeypatch.setattr(m, "save", lambda report, out: saved.append(json.loads(json.dumps(report))))
+    run_main(monkeypatch, "--start-date", "2026-12-19", "--out", str(tmp_path / "d.json"), "--yes")
+    return saved, calls
+
+
+def test_main_judges_the_run_on_true_utc(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    saved, calls = main_with_a_run(monkeypatch, tmp_path, "2026-12-19T00:00:00.3Z")
+    assert "true_utc" not in saved[-2]  # saved once before true_utc is tried
+    assert saved[-1]["true_utc"]["on_time"] is True
+    assert calls[-1] == ("--profile", "tools", "down", "-v")
+
+
+def test_a_true_utc_failure_keeps_the_report_and_the_clean_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    saved, calls = main_with_a_run(monkeypatch, tmp_path, None)  # no queued_at: TypeError
+    assert saved[-1]["ntp"]["at_end"]["offset_seconds"] == -0.02
+    assert "TypeError" in saved[-1]["true_utc"]["error"]
+    assert calls[-1] == ("--profile", "tools", "down", "-v")

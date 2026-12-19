@@ -76,7 +76,7 @@ STOP_COMMIT_GB, STOP_RAM_GB = 36, 27
 # the prefix is also what measure_airflow.Sampler reads `docker stats` by.
 PROJECT_NAME = re.compile(r"quake-lake-[a-z0-9][a-z0-9_-]*")
 NTP_SERVER = "time.google.com"
-NTP_SAMPLE = re.compile(r"d:([+-]?\d+\.\d+)s o:([+-]?\d+\.\d+)s")
+NTP_SAMPLE = re.compile(r"d:([+-]?\d+[.,]\d+)s o:([+-]?\d+[.,]\d+)s")  # either decimal mark
 
 
 def check_lead(now: datetime, due: datetime, least: timedelta = MIN_LEAD) -> None:
@@ -142,9 +142,13 @@ def main() -> None:
         finally:
             try:
                 report["ntp"]["at_end"] = ntp_offset()
-                if "run" in report:
-                    report["true_utc"] = true_utc(report, due)
                 save(report, out)
+                if "run" in report:
+                    try:
+                        report["true_utc"] = true_utc(report, due)
+                    except (KeyError, TypeError, ValueError) as e:  # keep the first error's place
+                        report["true_utc"] = {"error": repr(e)}
+                    save(report, out)
             finally:
                 compose("--profile", "tools", "down", "-v")
     print(json.dumps(report, indent=2))
@@ -291,8 +295,8 @@ def ntp_offset(server: str = NTP_SERVER) -> dict:
     samples = [m.groups() for line in got["raw_lines"] if (m := NTP_SAMPLE.search(line))]
     if not samples:
         return {**got, "error": f"no offset in w32tm's output (exit {done.returncode})"}
-    got["delays_seconds"] = [float(d) for d, _ in samples]
-    got["offsets_seconds"] = [float(o) for _, o in samples]
+    got["delays_seconds"] = [float(d.replace(",", ".")) for d, _ in samples]
+    got["offsets_seconds"] = [float(o.replace(",", ".")) for _, o in samples]
     got["offset_seconds"] = statistics.median(got["offsets_seconds"])
     return got
 
@@ -301,13 +305,16 @@ def true_utc(report: dict, due: datetime) -> dict:
     """The queued lag on true UTC (docs/plan-s12ae.md): the scheduler's lag + (NTP - PC)
     - (container - PC), each offset the middle of its readings, and a bound on its error:
     half of each offset's spread between readings, half the largest NTP round trip and half
-    the largest `docker exec` round trip. on_time: True if lag + bound <= 60 s, False if
-    lag - bound > 60 s, None if the bound straddles 60 s or a reading is missing."""
-    rule = f"run_after == due and true-UTC lag + bound <= {ON_TIME_SECONDS} s"
+    the largest `docker exec` round trip. on_time: False if run_after is not the due time,
+    if lag + bound < 0 (early) or if lag - bound > 60 s; else None if a reading is missing
+    or lag + bound > 60 s (undecided); else True."""
+    rule = f"run_after == due and 0 <= true-UTC lag + bound <= {ON_TIME_SECONDS} s"
+    if report["run"]["run_after"] != api_time(due):
+        return {"rule": rule, "on_time": False, "why": "run_after is not the due time"}
     ntp = [r for r in report["ntp"].values() if "offset_seconds" in r]
     clocks = list(report.get("clocks", {}).values())
-    if len(ntp) < 2 or not clocks:
-        why = "needs an NTP offset at the start and at the end, and the container's offset"
+    if len(ntp) < 2 or len(clocks) < 2:
+        why = "needs NTP and container offsets at the start and at the end"
         return {"rule": rule, "on_time": None, "why": why}
     o = [r["offset_seconds"] for r in ntp]
     c = [r["container_minus_pc_seconds"] for r in clocks]
@@ -320,7 +327,7 @@ def true_utc(report: dict, due: datetime) -> dict:
         + max(r["exec_round_trip_seconds"] for r in clocks) / 2
     )
     on_time = None
-    if report["run"]["run_after"] != api_time(due) or lag - bound > ON_TIME_SECONDS:
+    if lag + bound < 0 or lag - bound > ON_TIME_SECONDS:
         on_time = False
     elif lag + bound <= ON_TIME_SECONDS:
         on_time = True
