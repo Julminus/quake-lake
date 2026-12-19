@@ -625,7 +625,7 @@ USGS, the alert webhook on the test stub. Nothing was triggered by hand.
   PC's clock at `up` and 0.10 s at the end (each reading within a `docker exec` round trip of
   0.20 and 0.21 s). The PC's clock was not right: checked by hand 6 minutes after the run
   against two NTP servers (`w32tm`, time.windows.com and time.google.com), it was **101.9 s
-  behind** true UTC, and two HTTPS `Date` headers agree to the second
+  behind** true UTC (assuming it was the same at 00:00), and two HTTPS `Date` headers agree within their 1 s resolution
   (`true_utc_check_added_by_hand` in the JSON; the plan's "about 78 s" was an older reading).
   So the scheduler's 00:00 came about 102 s after true 00:00 UTC, and the run was queued
   about 102 s after the true due time. Judged on true UTC it would miss the 60 s rule; the
@@ -1720,8 +1720,8 @@ AI agents. The results that most need a person:
   failure to a local webhook, re-run on 3.4.1, 2026-12-14; a whole-DAG test of a failure
   path in CI, USGS answering 503 through the DAG's 2 retries to the alert, with the stub
   made to fail on request, 2026-12-15; two runs the scheduler made itself, one with a retry
-  after MinIO was stopped, 2026-12-16; one run made at its due time by a stack already up,
-  2026-12-19.)
+  after MinIO was stopped, 2026-12-16; one run made at its due time (by the scheduler's clock) by a stack
+  already up, 2026-12-19.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
