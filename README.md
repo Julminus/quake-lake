@@ -83,6 +83,37 @@ project.
   province polygons (since 2026-12-13, [Silver](#silver)) put Maluku Utara (4,230), Maluku (3,949)
   and Nusa Tenggara Timur (1,610) first.
 
+### The local lake, refreshed on 2026-12-20
+
+The same script a day later (21:24 UTC on 2026-12-19, 04:24 WIB on the 20th;
+[`refresh-s12ad.json`](docs/results/refresh-s12ad.json)); `silver --incremental` took the
+incremental path:
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 0.8 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.2 s | 1 object: 107 events added, revised or deleted since 12 December |
+| Silver | `quake-lake silver --incremental` | 1.1 s | read 8 of 181 objects (283 records), rewrote 6 of 144 months → 26,960 events |
+| Gold | `dbt build` | 3.8 s | 64 of 64 passed; 6 new earthquakes, 4 revised, 0 removed |
+| Export | `quake-lake export-gold` | 0.3 s | 5 marts |
+
+- **The lake now:** 26,959 earthquakes in gold (was 26,953), 20,770 of them Indonesian (was
+  20,765; 2,192 of M5 and up, was 2,190; 150 of M6 and up, unchanged), the newest at 06:03 UTC
+  on 2026-12-19. Bronze went from 177 to 181 objects (28,176 records).
+- **5 of the 6 new earthquakes are Indonesian;** the sixth, an M4.0 50 km ESE of Mangili
+  (Philippines), is one of 2 late USGS entries from 29 November. The largest and newest is
+  USGS's M5.7 (mww) 252 km SE of Masohi; BMKG listed it as M5.9, and silver folded BMKG's
+  event into it (54 folded, was 53).
+- **The 4 revisions are USGS's own:** an earthquake of 29 November 180 km NW of Tobelo went
+  from M4.9 to M5.0 (so, with the M5.7, M5 and up gained 2), the 18 November one near Ruteng
+  from M5.8 to M5.9, an intermediate-depth one of 6 December near Pante Makasar moved about
+  9 km (and 7 km shallower), and 18 December's Ende earthquake changed only its update time.
+- **Incremental equals full:** a full rebuild of the same bronze into another folder (2.4 s)
+  gave the same 146 files byte for byte (the state too) and 0 rows either way with DuckDB
+  `EXCEPT ALL`. Single runs, each time including the process's start-up; dbt's own timer
+  said 1.28 s of the 3.8 s. The CPU was idle (7% load just before the run), so these times
+  are faster than the 19 December ones, which ran under a video render.
+
 ### The local lake, refreshed on 2026-12-19
 
 The same script two days later again (18:18 UTC on 2026-12-18, 01:18 WIB on the 19th;
@@ -97,7 +128,7 @@ incremental path:
 | Gold | `dbt build` | 4.9 s | 64 of 64 passed; 11 new earthquakes, 22 revised, 0 removed |
 | Export | `quake-lake export-gold` | 0.5 s | 5 marts |
 
-- **The lake now:** 26,953 earthquakes in gold (was 26,942), 20,765 of them Indonesian (was
+- **The lake after it:** 26,953 earthquakes in gold (was 26,942), 20,765 of them Indonesian (was
   20,754; 2,190 of M5 and up, was 2,188; 150 of M6 and up, unchanged), the newest at 11:39 UTC
   on 2026-12-18 (a BMKG-only M3.1 near Bantul). Bronze went from 173 to 177 objects.
 - **All 11 new earthquakes are Indonesian;** 4 of them are USGS's late entries from 23 to 25

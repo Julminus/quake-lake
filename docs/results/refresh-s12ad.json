@@ -1,0 +1,114 @@
+{
+  "started_utc": "2026-12-19T21:24:08+00:00",
+  "before": {
+    "bronze_objects": 177,
+    "bronze_bytes": 19796897,
+    "silver_events": 26954,
+    "gold_earthquakes": 26953,
+    "gold_indonesian": 20765,
+    "gold_indonesian_m5_plus": 2190,
+    "gold_indonesian_m6_plus": 150,
+    "newest_origin_utc": "2026-12-18 11:39:42",
+    "newest_update_utc": "2026-12-18 15:22:08.040000"
+  },
+  "after": {
+    "bronze_objects": 181,
+    "bronze_bytes": 19883064,
+    "silver_events": 26960,
+    "gold_earthquakes": 26959,
+    "gold_indonesian": 20770,
+    "gold_indonesian_m5_plus": 2192,
+    "gold_indonesian_m6_plus": 150,
+    "newest_origin_utc": "2026-12-19 06:03:01.622000",
+    "newest_update_utc": "2026-12-19 20:59:47.040000"
+  },
+  "steps": {
+    "bmkg": {
+      "command": "quake-lake bmkg",
+      "seconds": 0.75,
+      "output": [
+        "source=bmkg/ingest_date=2026-12-19/autogempa_20261219T212408Z.json  1 event  420 bytes",
+        "source=bmkg/ingest_date=2026-12-19/gempaterkini_20261219T212408Z.json  15 events  4,164 bytes",
+        "source=bmkg/ingest_date=2026-12-19/gempadirasakan_20261219T212408Z.json  15 events  5,012 bytes",
+        "wrote 3 objects to lake\\bronze: 31 events, 9,596 bytes in 0.6 s"
+      ]
+    },
+    "usgs": {
+      "command": "quake-lake usgs",
+      "seconds": 1.17,
+      "output": [
+        "source=usgs/ingest_date=2026-12-19/updated_20261212T212409Z_20261219T212409Z.json  107 events  76,571 bytes",
+        "wrote 1 object to lake\\bronze: 107 events, 76,571 bytes in 1.0 s"
+      ]
+    },
+    "silver_incremental": {
+      "command": "quake-lake silver --incremental",
+      "seconds": 1.05,
+      "output": [
+        "read 8 of 181 bronze objects (the rest from the state)",
+        "read 8 bronze objects, 283 records",
+        "quarantined 0 records (quarantine/events.jsonl)",
+        "dropped 252 repeats of an event id",
+        "dropped 0 events USGS deleted",
+        "merged 54 BMKG events into the USGS event it matches",
+        "wrote 26,960 events in 144 monthly partitions to lake\\silver (138 of them unchanged, not rewritten) in 0.8 s"
+      ]
+    },
+    "silver_full_into_scratch": {
+      "command": "quake-lake silver",
+      "seconds": 2.43,
+      "output": [
+        "read 181 bronze objects, 28,176 records",
+        "quarantined 0 records (quarantine/events.jsonl)",
+        "dropped 1,162 repeats of an event id",
+        "dropped 0 events USGS deleted",
+        "merged 54 BMKG events into the USGS event it matches",
+        "wrote 26,960 events in 144 monthly partitions to <scratch>\\silver in 2.2 s"
+      ]
+    },
+    "gold": {
+      "command": "dbt build --project-dir transform --profiles-dir transform",
+      "seconds": 3.82,
+      "output": [
+        "21:24:17  60 of 64 PASS assert_aggregates_count_every_indonesian_earthquake_once ......... [PASS in 0.03s]",
+        "21:24:17  64 of 64 START test unique_agg_daily_activity_local_time_zone_activity_date_local  [RUN]",
+        "21:24:17  61 of 64 PASS not_null_agg_daily_activity_local_activity_date_local ............ [PASS in 0.03s]",
+        "21:24:17  62 of 64 PASS not_null_agg_daily_activity_local_earthquakes .................... [PASS in 0.03s]",
+        "21:24:17  63 of 64 PASS not_null_agg_daily_activity_local_time_zone ...................... [PASS in 0.02s]",
+        "21:24:17  64 of 64 PASS unique_agg_daily_activity_local_time_zone_activity_date_local .... [PASS in 0.02s]",
+        "21:24:17  ",
+        "21:24:17  Finished running 1 incremental model, 2 seeds, 4 table models, 52 data tests, 2 unit tests, 3 view models in 0 hours 0 minutes and 1.28 seconds (1.28s).",
+        "21:24:17  ",
+        "21:24:17  Completed successfully",
+        "21:24:17  ",
+        "21:24:17  Done. PASS=64 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=64"
+      ]
+    },
+    "export_gold": {
+      "command": "quake-lake export-gold",
+      "seconds": 0.27,
+      "output": [
+        "lake/gold_parquet/dim_province.parquet  38 rows",
+        "lake/gold_parquet/fct_earthquakes.parquet  26,959 rows",
+        "lake/gold_parquet/agg_daily_activity.parquet  4,371 rows",
+        "lake/gold_parquet/agg_daily_activity_local.parquet  13,112 rows",
+        "lake/gold_parquet/agg_province_magnitude.parquet  129 rows",
+        "wrote 5 marts in 0.1 s"
+      ]
+    }
+  },
+  "incremental_equals_full": {
+    "files_compared": 146,
+    "same_files": true,
+    "same_state": true,
+    "rows_only_incremental_only_full": [
+      0,
+      0
+    ]
+  },
+  "fct_earthquakes_changes": {
+    "added": 6,
+    "removed": 0,
+    "changed": 4
+  }
+}
