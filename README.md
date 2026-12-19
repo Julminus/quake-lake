@@ -106,13 +106,15 @@ incremental path:
   event into it (54 folded, was 53).
 - **The 4 revisions are USGS's own:** an earthquake of 29 November 180 km NW of Tobelo went
   from M4.9 to M5.0 (so, with the M5.7, M5 and up gained 2), the 18 November one near Ruteng
-  from M5.8 to M5.9, an intermediate-depth one of 6 December near Pante Makasar moved about
-  9 km (and 7 km shallower), and 18 December's Ende earthquake changed only its update time.
+  from M5.8 to M5.9 (both also moved 1 to 4 km), an intermediate-depth one of 6 December
+  near Pante Makasar (Timor-Leste, so not counted as Indonesian) moved 8.6 km and 7.5 km
+  shallower, and 18 December's Ende earthquake changed only its update time.
 - **Incremental equals full:** a full rebuild of the same bronze into another folder (2.4 s)
   gave the same 146 files byte for byte (the state too) and 0 rows either way with DuckDB
   `EXCEPT ALL`. Single runs, each time including the process's start-up; dbt's own timer
-  said 1.28 s of the 3.8 s. The CPU was idle (7% load just before the run), so these times
-  are faster than the 19 December ones, which ran under a video render.
+  said 1.28 s of the 3.8 s. Nothing else heavy was running (Windows reported 7% CPU load just
+  before the run; the JSON doesn't record load): the times are close to the 17 December
+  ones and faster than the 19 December ones, which ran under a video render.
 
 ### The local lake, refreshed on 2026-12-19
 
