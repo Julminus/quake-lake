@@ -1,0 +1,411 @@
+{
+  "commit": "4d363b3",
+  "compose_project": "quake-lake-s12ac",
+  "start_date": "2026-12-19",
+  "due_utc": "2026-12-19T00:00:00+00:00",
+  "on_time_rule": "run_after == due and queued_at - due <= 60 s",
+  "memory_samples": [
+    {
+      "t": 1797636276,
+      "commit_gb": 12.91,
+      "ram_gb": 9.4
+    },
+    {
+      "t": 1797636339,
+      "commit_gb": 18.24,
+      "ram_gb": 14.62
+    },
+    {
+      "t": 1797636399,
+      "commit_gb": 18.06,
+      "ram_gb": 14.46
+    },
+    {
+      "t": 1797636459,
+      "commit_gb": 18.05,
+      "ram_gb": 14.47
+    },
+    {
+      "t": 1797636520,
+      "commit_gb": 17.98,
+      "ram_gb": 14.47
+    },
+    {
+      "t": 1797636580,
+      "commit_gb": 17.93,
+      "ram_gb": 14.44
+    },
+    {
+      "t": 1797636641,
+      "commit_gb": 17.93,
+      "ram_gb": 14.43
+    },
+    {
+      "t": 1797636706,
+      "commit_gb": 17.89,
+      "ram_gb": 14.4
+    },
+    {
+      "t": 1797636766,
+      "commit_gb": 17.92,
+      "ram_gb": 14.43
+    },
+    {
+      "t": 1797636827,
+      "commit_gb": 17.92,
+      "ram_gb": 14.43
+    },
+    {
+      "t": 1797636887,
+      "commit_gb": 17.94,
+      "ram_gb": 14.46
+    },
+    {
+      "t": 1797636947,
+      "commit_gb": 17.95,
+      "ram_gb": 14.43
+    },
+    {
+      "t": 1797637008,
+      "commit_gb": 17.95,
+      "ram_gb": 14.44
+    },
+    {
+      "t": 1797637068,
+      "commit_gb": 17.94,
+      "ram_gb": 14.44
+    },
+    {
+      "t": 1797637128,
+      "commit_gb": 18.06,
+      "ram_gb": 14.47
+    },
+    {
+      "t": 1797637189,
+      "commit_gb": 18.06,
+      "ram_gb": 14.48
+    },
+    {
+      "t": 1797637249,
+      "commit_gb": 18.06,
+      "ram_gb": 14.48
+    },
+    {
+      "t": 1797637310,
+      "commit_gb": 18.07,
+      "ram_gb": 14.48
+    },
+    {
+      "t": 1797637375,
+      "commit_gb": 17.96,
+      "ram_gb": 14.46
+    },
+    {
+      "t": 1797637435,
+      "commit_gb": 17.94,
+      "ram_gb": 14.44
+    },
+    {
+      "t": 1797637496,
+      "commit_gb": 17.94,
+      "ram_gb": 14.44
+    },
+    {
+      "t": 1797637561,
+      "commit_gb": 17.94,
+      "ram_gb": 14.46
+    },
+    {
+      "t": 1797637621,
+      "commit_gb": 17.94,
+      "ram_gb": 14.46
+    },
+    {
+      "t": 1797637682,
+      "commit_gb": 17.95,
+      "ram_gb": 14.45
+    },
+    {
+      "t": 1797637742,
+      "commit_gb": 17.95,
+      "ram_gb": 14.45
+    },
+    {
+      "t": 1797637802,
+      "commit_gb": 17.93,
+      "ram_gb": 14.44
+    },
+    {
+      "t": 1797637863,
+      "commit_gb": 17.94,
+      "ram_gb": 14.46
+    },
+    {
+      "t": 1797637923,
+      "commit_gb": 17.95,
+      "ram_gb": 14.45
+    },
+    {
+      "t": 1797637983,
+      "commit_gb": 17.96,
+      "ram_gb": 14.47
+    },
+    {
+      "t": 1797638044,
+      "commit_gb": 17.97,
+      "ram_gb": 14.46
+    },
+    {
+      "t": 1797638104,
+      "commit_gb": 17.99,
+      "ram_gb": 14.48
+    },
+    {
+      "t": 1797638165,
+      "commit_gb": 17.97,
+      "ram_gb": 14.48
+    },
+    {
+      "t": 1797638225,
+      "commit_gb": 17.96,
+      "ram_gb": 14.47
+    },
+    {
+      "t": 1797638285,
+      "commit_gb": 17.97,
+      "ram_gb": 14.47
+    },
+    {
+      "t": 1797638346,
+      "commit_gb": 17.97,
+      "ram_gb": 14.47
+    },
+    {
+      "t": 1797638407,
+      "commit_gb": 18.48,
+      "ram_gb": 14.69
+    }
+  ],
+  "compose_up_seconds": 20.6,
+  "airflow_version": "3.4.1",
+  "images": {
+    "quake-lake-airflow:dev": "2.41GB",
+    "apache/airflow:slim-3.4.1-python3.12": "",
+    "quake-lake:dev": "1.18GB"
+  },
+  "clocks": {
+    "at_up": {
+      "pc_utc": "2026-12-18T23:25:28.506739+00:00",
+      "container_utc": "2026-12-18T23:25:28.599047+00:00",
+      "container_minus_pc_seconds": 0.09,
+      "exec_round_trip_seconds": 0.2
+    },
+    "at_end": {
+      "pc_utc": "2026-12-19T00:00:19.728757+00:00",
+      "container_utc": "2026-12-19T00:00:19.824084+00:00",
+      "container_minus_pc_seconds": 0.1,
+      "exec_round_trip_seconds": 0.21
+    }
+  },
+  "dag_before_unpause": {
+    "is_paused": true,
+    "timetable_summary": "0 0 * * *",
+    "timetable_description": "At 00:00",
+    "next_dagrun_logical_date": "2026-12-19T00:00:00Z",
+    "next_dagrun_data_interval_start": "2026-12-19T00:00:00Z",
+    "next_dagrun_data_interval_end": "2026-12-19T00:00:00Z",
+    "next_dagrun_run_after": "2026-12-19T00:00:00Z"
+  },
+  "unpaused_at_container_utc": "2026-12-18T23:25:28.819852+00:00",
+  "memory_mib_peak_containers": {
+    "s12ac-airflow-scheduler": 693.8,
+    "s12ac-airflow-apiserver": 288.1,
+    "s12ac-airflow-dag-processor": 173.0,
+    "s12ac-receiver": 30.1,
+    "s12ac-postgres": 85.6,
+    "s12ac-dashboard": 97.5,
+    "s12ac-minio": 75.3
+  },
+  "run_seen_at_container_utc": "2026-12-19T00:00:02.602278+00:00",
+  "run": {
+    "dag_run_id": "scheduled__2026-12-19T00:00:00+00:00",
+    "run_type": "scheduled",
+    "triggered_by": "timetable",
+    "state": "success",
+    "logical_date": "2026-12-19T00:00:00Z",
+    "data_interval_start": "2026-12-19T00:00:00Z",
+    "data_interval_end": "2026-12-19T00:00:00Z",
+    "run_after": "2026-12-19T00:00:00Z",
+    "queued_at": "2026-12-19T00:00:00.254913Z",
+    "start_date": "2026-12-19T00:00:00.319524Z",
+    "end_date": "2026-12-19T00:00:12.290261Z"
+  },
+  "run_as_the_api_gave_it": {
+    "dag_run_id": "scheduled__2026-12-19T00:00:00+00:00",
+    "dag_id": "quake_lake",
+    "logical_date": "2026-12-19T00:00:00Z",
+    "queued_at": "2026-12-19T00:00:00.254913Z",
+    "start_date": "2026-12-19T00:00:00.319524Z",
+    "end_date": "2026-12-19T00:00:12.290261Z",
+    "duration": 11.970737,
+    "data_interval_start": "2026-12-19T00:00:00Z",
+    "data_interval_end": "2026-12-19T00:00:00Z",
+    "run_after": "2026-12-19T00:00:00Z",
+    "last_scheduling_decision": "2026-12-19T00:00:12.288419Z",
+    "run_type": "scheduled",
+    "state": "success",
+    "triggered_by": "timetable",
+    "triggering_user_name": null,
+    "conf": {},
+    "note": null,
+    "dag_versions": [
+      {
+        "id": "01a28b79-700e-7443-a29e-8c6c15e09fe3",
+        "version_number": 1,
+        "dag_id": "quake_lake",
+        "bundle_name": "dags-folder",
+        "bundle_version": null,
+        "created_at": "2026-12-18T23:25:21.294595Z",
+        "dag_display_name": "quake_lake",
+        "bundle_url": null
+      }
+    ],
+    "bundle_version": null,
+    "dag_display_name": "quake_lake",
+    "partition_key": null,
+    "partition_date": null,
+    "team_name": null
+  },
+  "lag_seconds": {
+    "due_to_queued": 0.3,
+    "due_to_run_start": 0.3,
+    "due_to_first_task_start": 0.5,
+    "due_to_end": 12.3
+  },
+  "on_time": true,
+  "run_seconds": 12.0,
+  "tasks": {
+    "bmkg": {
+      "state": "success",
+      "try_number": 1,
+      "duration": 0.73
+    },
+    "export_gold": {
+      "state": "success",
+      "try_number": 1,
+      "duration": 0.28
+    },
+    "freshness": {
+      "state": "success",
+      "try_number": 1,
+      "duration": 1.66
+    },
+    "gold": {
+      "state": "success",
+      "try_number": 1,
+      "duration": 3.93
+    },
+    "latest_only": {
+      "state": "success",
+      "try_number": 1,
+      "duration": 2.14
+    },
+    "silver": {
+      "state": "success",
+      "try_number": 1,
+      "duration": 0.72
+    },
+    "usgs": {
+      "state": "success",
+      "try_number": 1,
+      "duration": 3.47
+    }
+  },
+  "tries": {
+    "bmkg": [
+      {
+        "try_number": 1,
+        "state": "success",
+        "start_date": "2026-12-19T00:00:03.235348Z",
+        "end_date": "2026-12-19T00:00:03.965044Z",
+        "duration": 0.73
+      }
+    ],
+    "export_gold": [
+      {
+        "try_number": 1,
+        "state": "success",
+        "start_date": "2026-12-19T00:00:10.447521Z",
+        "end_date": "2026-12-19T00:00:10.724663Z",
+        "duration": 0.28
+      }
+    ],
+    "freshness": [
+      {
+        "try_number": 1,
+        "state": "success",
+        "start_date": "2026-12-19T00:00:10.447516Z",
+        "end_date": "2026-12-19T00:00:12.104303Z",
+        "duration": 1.66
+      }
+    ],
+    "gold": [
+      {
+        "try_number": 1,
+        "state": "success",
+        "start_date": "2026-12-19T00:00:05.989176Z",
+        "end_date": "2026-12-19T00:00:09.919870Z",
+        "duration": 3.93
+      }
+    ],
+    "latest_only": [
+      {
+        "try_number": 1,
+        "state": "success",
+        "start_date": "2026-12-19T00:00:00.472057Z",
+        "end_date": "2026-12-19T00:00:02.614183Z",
+        "duration": 2.14
+      }
+    ],
+    "silver": [
+      {
+        "try_number": 1,
+        "state": "success",
+        "start_date": "2026-12-19T00:00:04.325110Z",
+        "end_date": "2026-12-19T00:00:05.043542Z",
+        "duration": 0.72
+      }
+    ],
+    "usgs": [
+      {
+        "try_number": 1,
+        "state": "success",
+        "start_date": "2026-12-19T00:00:00.471394Z",
+        "end_date": "2026-12-19T00:00:03.945539Z",
+        "duration": 3.47
+      }
+    ]
+  },
+  "gold_rows": {
+    "agg_daily_activity": 127,
+    "agg_daily_activity_local": 314,
+    "agg_province_magnitude": 48,
+    "dim_province": 38,
+    "fct_earthquakes": 144,
+    "province_regions": 38,
+    "usgs_place_regions": 24,
+    "in_indonesia": 114
+  },
+  "alerts_received": [],
+  "alert_log_lines_in_scheduler": 0,
+  "runs_after": 1,
+  "dag_after_the_run": {
+    "is_paused": false,
+    "timetable_summary": "0 0 * * *",
+    "timetable_description": "At 00:00",
+    "next_dagrun_logical_date": "2026-12-20T00:00:00Z",
+    "next_dagrun_data_interval_start": "2026-12-20T00:00:00Z",
+    "next_dagrun_data_interval_end": "2026-12-20T00:00:00Z",
+    "next_dagrun_run_after": "2026-12-20T00:00:00Z"
+  }
+}
