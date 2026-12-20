@@ -177,7 +177,15 @@ def test_it_stops_past_the_memory_limits_and_keeps_the_sample(
 
 
 @pytest.mark.parametrize(
-    "project", ["quake-lake", "other-s12ae", "quake-lake-S12AE", "quake-lake-"]
+    "project",
+    [
+        "quake-lake",
+        "other-s12ae",
+        "quake-lake-S12AE",
+        "quake-lake-",
+        "quake-lake-_s12ae",
+        "quake-lake-s12ae!",
+    ],
 )
 def test_only_a_project_of_its_own_is_accepted(
     monkeypatch: pytest.MonkeyPatch, project: str
@@ -263,6 +271,67 @@ def test_an_unreachable_ntp_server_is_recorded_not_fatal(monkeypatch: pytest.Mon
 
     monkeypatch.setattr(m.subprocess, "run", missing)
     assert "FileNotFoundError" in m.ntp_offset()["error"]
+
+    def hangs(cmd: list[str], **kwargs: object) -> None:
+        assert kwargs["timeout"] == 60
+        raise m.subprocess.TimeoutExpired(cmd, 60)
+
+    monkeypatch.setattr(m.subprocess, "run", hangs)
+    assert "TimeoutExpired" in m.ntp_offset()["error"]
+
+
+S12AE = json.loads((m.ROOT / "docs/results/airflow-due-s12ae.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("reading", ["at_start", "at_end"])
+def test_s12ae_s_w32tm_lines_give_its_recorded_offsets(
+    monkeypatch: pytest.MonkeyPatch, reading: str
+) -> None:
+    recorded = S12AE["ntp"][reading]  # at_start's median is its last sample, not its first
+    fake_w32tm(monkeypatch, "\n".join(recorded["raw_lines"]), 0)
+    got = m.ntp_offset()
+    for key in ("raw_lines", "delays_seconds", "offsets_seconds", "offset_seconds"):
+        assert got[key] == recorded[key]
+
+
+def test_s12ae_s_readings_give_its_recorded_true_utc() -> None:
+    assert m.true_utc(S12AE, datetime(2026, 12, 20, tzinfo=UTC)) == S12AE["true_utc"]
+
+
+def exact_report(queued: str) -> dict:
+    """Readings whose bound is exactly 0.5 s in binary (0.25 from NTP, 0.25 from docker exec)."""
+    clock = {"container_minus_pc_seconds": 0.0, "exec_round_trip_seconds": 0.5}
+    ntp = {"offset_seconds": 0.0, "delays_seconds": [0.5]}
+    return {
+        "run": fake_run(queued),
+        "clocks": {"at_up": clock, "at_end": clock},
+        "ntp": {"at_start": ntp, "at_end": ntp},
+    }
+
+
+@pytest.mark.parametrize(
+    ("queued", "on_time"),
+    [
+        ("2026-12-18T23:59:59.5Z", True),  # lag + bound == 0: not shown to be early
+        ("2026-12-19T00:00:59.5Z", True),  # lag + bound == 60
+        ("2026-12-19T00:01:00.5Z", None),  # lag - bound == 60: not shown late, may be
+    ],
+)
+def test_the_rule_s_edges_are_the_plan_s(queued: str, on_time: bool | None) -> None:
+    got = m.true_utc(exact_report(queued), DUE)
+    assert got["error_bound_seconds"] == 0.5
+    assert got["on_time"] is on_time
+
+
+def test_the_container_clock_is_read_against_the_middle_of_the_exec(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pc = iter([1797724822.25, 1797724822.5])
+    monkeypatch.setattr(m.time, "time", lambda: next(pc))
+    monkeypatch.setattr(m, "scheduler", lambda *args: "1797724822.4876543")
+    got = m.clock_offset()
+    assert got["container_minus_pc_seconds"] == 0.1127  # 4 places: the bound is in ms
+    assert got["exec_round_trip_seconds"] == 0.25
 
 
 def report_for(queued: str, pc_behind: tuple[float, float]) -> dict:
