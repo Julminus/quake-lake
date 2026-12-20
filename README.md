@@ -588,7 +588,8 @@ API; nothing was triggered by hand. The alert webhook pointed at the test stub's
 Each ran once: this shows the scheduler creates and runs the due run by itself on this stack
 (a catch-up run at the unpause); a run firing at its own 00:00 UTC, or on later days, was not
 observed here (one at 00:00 UTC by the scheduler's clock was observed on 2026-12-19:
-[Airflow at its due time](#airflow-at-its-due-time-2026-12-19)).
+[Airflow at its due time](#airflow-at-its-due-time-2026-12-19); and one on true UTC on
+2026-12-20: [on true UTC](#airflow-at-its-due-time-on-true-utc-2026-12-20)).
 
 | Task | Plain run: try, seconds | MinIO stopped at the start: tries, seconds |
 |---|---|---|
@@ -684,6 +685,78 @@ USGS, the alert webhook on the test stub. Nothing was triggered by hand.
   the JSON's first sample is 6 s later), 30 s before the plan's window
   (06:25 to 06:50); its own lead checks (5 minutes to 3 hours before the due time, the
   unpause at least 2 minutes before it) passed, and the unpause came 34.5 minutes early.
+
+### Airflow at its due time, on true UTC (2026-12-20)
+
+S12ac again, a day later, with the PC's clock resynced and the true-UTC check done by the
+script ([`airflow-due-s12ae.json`](docs/results/airflow-due-s12ae.json),
+`scripts/measure_due.py` as of `1a67d43`; the question, the formula and the on-time rule
+were written down before the run in [`docs/plan-s12ae.md`](docs/plan-s12ae.md)). Same set-up
+as S12ac: a fresh compose project (`quake-lake-s12ae`), start date 2026-12-20, the DAG
+paused at creation and unpaused through the REST API at about 23:24:25 UTC on the 19th (by
+the container's clock, 35.6 minutes before the due time), live BMKG and USGS, the alert
+webhook on the test stub, nothing triggered by hand. New: the PC's offset to
+time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the end.
+
+| From the due time, 00:00:00 UTC on 2026-12-20 by the scheduler's clock | Seconds (Airflow's timestamps) |
+|---|---|
+| Queued (`queued_at` 00:00:00.643) | 0.6 |
+| Run started | 0.7 |
+| First task started (`latest_only` and `usgs`) | 0.9 |
+| Run ended, `success` (the run itself 13.7 s) | 14.4 |
+
+- **On time on true UTC, by the plan's rule:** the run was queued **0.50 s after true
+  00:00 UTC, ± 0.17 s** (so between 0.33 and 0.67 s; `true_utc.on_time` true: `run_after`
+  is the due time, and the lag plus its bound is between 0 and 60 s). The run is
+  `scheduled__2026-12-20T00:00:00+00:00`, run type `scheduled`, triggered by `timetable`, its
+  logical date, run-after and data interval all 00:00 UTC on the 20th. On S12ac's own rule
+  (the scheduler's clock) it was on time too: queued 0.6 s after `run_after` (0.643 s).
+  The script's checks after saving passed: exactly one run, none queued before the due time
+  (and the poll every 5 s before it saw none, with no poll errors). The DAG's next run is
+  due at 00:00 UTC on the 21st.
+- **How the 0.50 s is made** (the plan's formula): the scheduler's lag 0.643 s, plus the
+  PC's offset to NTP, -0.025 s (the midpoint of the start and end medians, -0.0285 and
+  -0.0212 s: the PC was 0.02 to 0.03 s *ahead* of true UTC), minus the container's clock
+  against the PC's, +0.117 s (the midpoint of +0.101 s at `up` and +0.133 s at the end).
+  So the scheduler's clock ran about 0.14 s ahead of true UTC, and the true lag is that much
+  shorter than the scheduler's. The ± 0.17 s is half the NTP offset's change between its
+  readings (0.004 s), half the largest NTP round trip (0.019 s of 0.010), half the
+  container offset's change (0.016 s) and half the largest `docker exec` round trip (0.29 s
+  of 0.143), summed; the `docker exec` round trip is almost all of it.
+- **Two nights side by side:** S12ac queued its run 0.3 s after 00:00 by the scheduler's
+  clock, but that clock was about 102 s behind true UTC (read by hand after the run), so
+  on true UTC it was about 102 s late. S12ae, with the PC's clock within 0.03 s of NTP,
+  queued it 0.6 s after by the scheduler's clock and 0.50 s after on true UTC. Both
+  scheduler lags are under a second; the difference between the nights is the host clock.
+- **Tasks**, all on try 1: `latest_only` 2.31 s, `usgs` 3.74, `bmkg` 0.76, `silver` 1.20,
+  `gold` 4.58, `export_gold` 0.27, `freshness` 1.76. Gold after it (a fresh lake holding
+  only what this run fetched): 88 earthquakes (69 Indonesian), 38 provinces, 128
+  daily-activity rows, 34 province and magnitude rows. Alerts: 0 POSTs and 0 callback lines
+  in the scheduler's log.
+- **Cost:** `docker compose up -d --wait` 21.2 s. Windows' commit charge was at most
+  33.57 GB and used RAM 22.78 GB in the script's 36 samples, 23:23:59 to 23:59:51 UTC by
+  the PC's clock (at most one a minute, so none inside the 14 s run). Most of it was not
+  Docker: with Docker and WSL shut down, commit was 26.2 GB at 06:23 and 27.2 GB at 07:01
+  WIB (read by hand, not in the JSON). Each container's peak
+  from the unpause on (`docker stats`): the scheduler 768.4 MiB, the API server 290.5, the
+  DAG processor 200.0, the other four 283.2 together.
+- **A first attempt stopped on memory.** The script was first started at 06:21:04 WIB by
+  the PC clock (the log file's creation time) and stopped itself right after `docker
+  compose build`, before `up`: commit charge 37.37 GB, past its 36 GB limit (RAM 26.99 GB,
+  just under 27; 29.98 and 19.52 GB before the build). Its partial file, with its two NTP
+  readings (the PC 0.030 and 0.029 s ahead), is kept outside the repo, not as a result.
+  Docker Desktop was then quit and WSL shut down, which freed the 9.6 GB the WSL VM still
+  held after the build, Docker was restarted (commit 29.9 GB; both read by hand), and the same command was run
+  again at 06:23:52 WIB, inside the plan's 06:20 to 06:50 window, with the limits
+  unchanged; the images were already built by the first attempt, so its build came from
+  the cache. The plan says nothing about a retry; this is the run reported above.
+- **What two runs show:** on this stack and this PC, Airflow 3.4.1's scheduler queued the
+  `@daily` run within a second of its due time on both nights, and when the host clock was
+  right (S12ae) that was within a second of true 00:00 UTC too. It does not show a
+  long-lived stack's day-to-day runs (each stack was up for one run and then removed with
+  `down -v`), a rate of misses, a slower or busier machine, a failure for good under the
+  scheduler, or that the Windows Time service keeps the PC right over days. The true-UTC
+  check rests on one NTP server read twice, 36.5 minutes apart, bracketing the run.
 
 ### Terraform (planned, not applied)
 
@@ -1742,9 +1815,12 @@ AI agents. The results that most need a person:
   migrate`, `airflow tasks test`, the async engine, the API server's health), by one manual
   run made to fail for the alert check (deadline edited to 30 s, silver on a missing
   bucket), by two scheduled runs on 2026-12-16, both catch-up runs the scheduler made when
-  the DAG was unpaused, and by one run it made at its due time, 00:00 UTC on 2026-12-19, on a
-  stack that had been up for 35 minutes (queued 0.3 s after it by the scheduler's clock,
-  which, like the PC's, was about 102 s behind true UTC; one night, one run). A long-lived stack's day-to-day runs are still unobserved. The failure path in CI
+  the DAG was unpaused, and by two runs it made at their due time, 00:00 UTC on 2026-12-19
+  and 2026-12-20, each on a fresh stack that had been up for about 35 minutes (two nights,
+  two runs): the first queued 0.3 s after it by the scheduler's clock, which, like the
+  PC's, was about 102 s behind true UTC; the second, with the PC's clock resynced, 0.6 s
+  after by the scheduler's clock and 0.50 ± 0.17 s after true 00:00 UTC, on time by the
+  rule written before it. A long-lived stack's day-to-day runs are still unobserved. The failure path in CI
   runs under `airflow dags test`, in one process, without the scheduler and executor; a
   failure for good under them was only seen in the manual alert check. (Done: failures and
   the deadline alert posted to a chat webhook, 2026-12-13;
@@ -1754,7 +1830,8 @@ AI agents. The results that most need a person:
   path in CI, USGS answering 503 through the DAG's 2 retries to the alert, with the stub
   made to fail on request, 2026-12-15; two runs the scheduler made itself, one with a retry
   after MinIO was stopped, 2026-12-16; one run made at its due time (by the scheduler's clock) by a stack
-  already up, 2026-12-19.)
+  already up, 2026-12-19; one made at its due time on true UTC, checked against NTP by the
+  script, 2026-12-20.)
 - **Gold, later:** which events count as in Indonesia: the rule is left as it was until the
   owner chooses one of the measured alternatives (see the province section). (Done: local days per time zone, 2026-12-11; the marts as
   Parquet, locally and to S3 or MinIO, and Glue tables over them in `infra/`, 2026-12-12.)
