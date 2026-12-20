@@ -107,7 +107,8 @@ incremental path:
   20 December (the M4.9 above and an M4.6 264 km W of Tual), and one is a BMKG-only M3.8
   30 km E of Morowali. No new BMKG event matched a USGS one (54 folded, unchanged).
 - **The 9 revisions are USGS's own:** 8 earthquakes of 6 November to 13 December moved
-  2.5 to 22.2 km (one 179 km WSW of Gorontalo also 30 km shallower), three of them with a
+  2.5 to 22.2 km and changed depth by 0.5 to 30 km (seven shallower; the most, one now
+  174 km W of Gorontalo, from 186 to 156 km), three of them with a
   new magnitude: 12 December's near Tobelo M5.4 to M5.5, a deep one east of Katobu M4.4 to
   M4.5, and 12 December's near Bukid (Philippines, so not counted as Indonesian) M4.9 (mb)
   to M5.0 (mww). None crossed M5 among Indonesian earthquakes, so M5 and up stayed at 2,192.
