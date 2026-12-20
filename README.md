@@ -84,6 +84,40 @@ project.
   province polygons (since 2026-12-13, [Silver](#silver)) put Maluku Utara (4,230), Maluku (3,949)
   and Nusa Tenggara Timur (1,610) first.
 
+### The local lake, refreshed on 2026-12-21
+
+The same script a day later again (22:02 UTC on 2026-12-20, 05:02 WIB on the 21st;
+[`refresh-s12ag.json`](docs/results/refresh-s12ag.json)); `silver --incremental` took the
+incremental path:
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 0.8 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.2 s | 1 object: 70 events added, revised or deleted since 13 December |
+| Silver | `quake-lake silver --incremental` | 1.0 s | read 8 of 185 objects (239 records), rewrote 5 of 144 months → 26,966 events |
+| Gold | `dbt build` | 3.6 s | 64 of 64 passed; 6 new earthquakes, 9 revised, 0 removed |
+| Export | `quake-lake export-gold` | 0.3 s | 5 marts |
+
+- **The lake now:** 26,965 earthquakes in gold (was 26,959), 20,776 of them Indonesian (was
+  20,770; 2,192 of M5 and up, 150 of M6 and up, both unchanged), the newest at 08:16 UTC on
+  2026-12-20 (USGS's M4.9 146 km WSW of Ternate). Bronze went from 181 to 185 objects
+  (28,277 records).
+- **All 6 new earthquakes are Indonesian;** 3 are late USGS entries (30 November near Agats,
+  10 December near Abepura, 12 December near Tobelo, M4.2 to M4.5), 2 are USGS's of
+  20 December (the M4.9 above and an M4.6 264 km W of Tual), and one is a BMKG-only M3.8
+  30 km E of Morowali. No new BMKG event matched a USGS one (54 folded, unchanged).
+- **The 9 revisions are USGS's own:** 8 earthquakes of 6 November to 13 December moved
+  2.5 to 22.2 km (one 179 km WSW of Gorontalo also 30 km shallower), three of them with a
+  new magnitude: 12 December's near Tobelo M5.4 to M5.5, a deep one east of Katobu M4.4 to
+  M4.5, and 12 December's near Bukid (Philippines, so not counted as Indonesian) M4.9 (mb)
+  to M5.0 (mww). None crossed M5 among Indonesian earthquakes, so M5 and up stayed at 2,192.
+  The ninth, 19 December's Masohi M5.7, changed only its update time.
+- **Incremental equals full:** a full rebuild of the same bronze into another folder (2.0 s)
+  gave the same 146 files byte for byte (the state too) and 0 rows either way with DuckDB
+  `EXCEPT ALL`. Single runs, each time including the process's start-up; dbt's own timer
+  said 1.19 s of the 3.6 s. Nothing else heavy was running (Windows reported 3% CPU load
+  just before the run, read by hand; the JSON doesn't record load).
+
 ### The local lake, refreshed on 2026-12-20
 
 The same script a day later (21:24 UTC on 2026-12-19, 04:24 WIB on the 20th;
@@ -98,7 +132,7 @@ incremental path:
 | Gold | `dbt build` | 3.8 s | 64 of 64 passed; 6 new earthquakes, 4 revised, 0 removed |
 | Export | `quake-lake export-gold` | 0.3 s | 5 marts |
 
-- **The lake now:** 26,959 earthquakes in gold (was 26,953), 20,770 of them Indonesian (was
+- **The lake after it:** 26,959 earthquakes in gold (was 26,953), 20,770 of them Indonesian (was
   20,765; 2,192 of M5 and up, was 2,190; 150 of M6 and up, unchanged), the newest at 06:03 UTC
   on 2026-12-19. Bronze went from 177 to 181 objects (28,176 records).
 - **5 of the 6 new earthquakes are Indonesian;** the sixth, an M4.0 50 km ESE of Mangili
