@@ -707,7 +707,7 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
 | Run ended, `success` (the run itself 13.7 s) | 14.4 |
 
 - **On time on true UTC, by the plan's rule:** the run was queued **0.50 s after true
-  00:00 UTC, ± 0.17 s** (so between 0.33 and 0.67 s under the plan's assumptions: each
+  00:00 UTC, ± 0.17 s** (so between 0.33 and 0.67 s under these assumptions (the plan states the first for the NTP offset; the container's term needs it too): each
   offset moved one way between its readings, time.google.com is right, and `queued_at` and
   `docker exec date` read the same VM clock; `true_utc.on_time` true: `run_after`
   is the due time, and the lag plus its bound is between 0 and 60 s). The run is
@@ -725,13 +725,13 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
   shorter than the scheduler's. The ± 0.17 s is the sum of four halves: of the NTP
   offset's change between its readings (0.004 s), of the largest NTP round trip (0.010 s,
   half of 0.019), of the container offset's change (0.016 s) and of the largest `docker
-  exec` round trip (0.143 s, half of 0.286); 0.172 s unrounded. The `docker exec` round trip
+  exec` round trip (0.143 s, half of 0.286); 0.172 s in the JSON (unrounded: 0.0036 + 0.0095 + 0.0161 + 0.1430). The `docker exec` round trip
   is most of it (0.14 of 0.17 s).
 - **Two nights side by side:** S12ac queued its run 0.3 s after 00:00 by the scheduler's
   clock, but that clock was about 102 s behind true UTC (read by hand after the run), so
   on true UTC it was about 102 s late. S12ae, with the PC's clock within 0.03 s of NTP,
   queued it 0.6 s after by the scheduler's clock and 0.50 s after on true UTC. Both
-  scheduler lags are under a second (0.3 and 0.6 s); the ~101 s difference in true-UTC lag
+  scheduler lags are under a second (0.3 and 0.6 s); the ~102 s difference in true-UTC lag (102.06 s by the plan's formula against 0.50 s)
   between the nights is the host clock.
 - **Tasks**, all on try 1: `latest_only` 2.31 s, `usgs` 3.74, `bmkg` 0.76, `silver` 1.20,
   `gold` 4.58, `export_gold` 0.27, `freshness` 1.76. Gold after it (a fresh lake holding
@@ -756,7 +756,7 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
   hand from the console; its first NTP reading is 2 s later), inside the plan's 06:20 to
   06:50 window, with the limits unchanged. The images were already built by the first
   attempt, so the build came from the cache: the JSON leaves it at most about 5 s (from the
-  sample after `down -v`, 23:23:59 UTC, to `up` starting 21.2 s before the 23:24:24.8
+  sample after `down -v`, 23:23:59 UTC, to `up` starting at least 21.2 s before the 23:24:24.8
   reading at `up`). The plan says nothing about a retry; this is the run reported above.
 - **What two runs show:** on this stack and this PC, Airflow 3.4.1's scheduler queued the
   `@daily` run within a second of its due time by its own clock on both nights, and when the host clock was
