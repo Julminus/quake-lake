@@ -694,7 +694,8 @@ script ([`airflow-due-s12ae.json`](docs/results/airflow-due-s12ae.json),
 were written down before the run in [`docs/plan-s12ae.md`](docs/plan-s12ae.md)). Same set-up
 as S12ac: a fresh compose project (`quake-lake-s12ae`), start date 2026-12-20, the DAG
 paused at creation and unpaused through the REST API at about 23:24:25 UTC on the 19th (by
-the container's clock, 35.6 minutes before the due time), live BMKG and USGS, the alert
+the container's clock, estimated as the PC's clock plus the offset read at `up`; 35.6
+minutes before the due time), live BMKG and USGS, the alert
 webhook on the test stub, nothing triggered by hand. New: the PC's offset to
 time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the end.
 
@@ -706,7 +707,9 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
 | Run ended, `success` (the run itself 13.7 s) | 14.4 |
 
 - **On time on true UTC, by the plan's rule:** the run was queued **0.50 s after true
-  00:00 UTC, ± 0.17 s** (so between 0.33 and 0.67 s; `true_utc.on_time` true: `run_after`
+  00:00 UTC, ± 0.17 s** (so between 0.33 and 0.67 s under the plan's assumptions: each
+  offset moved one way between its readings, time.google.com is right, and `queued_at` and
+  `docker exec date` read the same VM clock; `true_utc.on_time` true: `run_after`
   is the due time, and the lag plus its bound is between 0 and 60 s). The run is
   `scheduled__2026-12-20T00:00:00+00:00`, run type `scheduled`, triggered by `timetable`, its
   logical date, run-after and data interval all 00:00 UTC on the 20th. On S12ac's own rule
@@ -719,15 +722,17 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
   -0.0212 s: the PC was 0.02 to 0.03 s *ahead* of true UTC), minus the container's clock
   against the PC's, +0.117 s (the midpoint of +0.101 s at `up` and +0.133 s at the end).
   So the scheduler's clock ran about 0.14 s ahead of true UTC, and the true lag is that much
-  shorter than the scheduler's. The ± 0.17 s is half the NTP offset's change between its
-  readings (0.004 s), half the largest NTP round trip (0.019 s of 0.010), half the
-  container offset's change (0.016 s) and half the largest `docker exec` round trip (0.29 s
-  of 0.143), summed; the `docker exec` round trip is almost all of it.
+  shorter than the scheduler's. The ± 0.17 s is the sum of four halves: of the NTP
+  offset's change between its readings (0.004 s), of the largest NTP round trip (0.010 s,
+  half of 0.019), of the container offset's change (0.016 s) and of the largest `docker
+  exec` round trip (0.143 s, half of 0.286); 0.172 s unrounded. The `docker exec` round trip
+  is most of it (0.14 of 0.17 s).
 - **Two nights side by side:** S12ac queued its run 0.3 s after 00:00 by the scheduler's
   clock, but that clock was about 102 s behind true UTC (read by hand after the run), so
   on true UTC it was about 102 s late. S12ae, with the PC's clock within 0.03 s of NTP,
   queued it 0.6 s after by the scheduler's clock and 0.50 s after on true UTC. Both
-  scheduler lags are under a second; the difference between the nights is the host clock.
+  scheduler lags are under a second (0.3 and 0.6 s); the ~101 s difference in true-UTC lag
+  between the nights is the host clock.
 - **Tasks**, all on try 1: `latest_only` 2.31 s, `usgs` 3.74, `bmkg` 0.76, `silver` 1.20,
   `gold` 4.58, `export_gold` 0.27, `freshness` 1.76. Gold after it (a fresh lake holding
   only what this run fetched): 88 earthquakes (69 Indonesian), 38 provinces, 128
@@ -746,17 +751,21 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
   just under 27; 29.98 and 19.52 GB before the build). Its partial file, with its two NTP
   readings (the PC 0.030 and 0.029 s ahead), is kept outside the repo, not as a result.
   Docker Desktop was then quit and WSL shut down, which freed the 9.6 GB the WSL VM still
-  held after the build, Docker was restarted (commit 29.9 GB; both read by hand), and the same command was run
-  again at 06:23:52 WIB, inside the plan's 06:20 to 06:50 window, with the limits
-  unchanged; the images were already built by the first attempt, so its build came from
-  the cache. The plan says nothing about a retry; this is the run reported above.
+  held after the build, Docker was restarted (commit 29.9 GB; the 9.6 and 29.9 GB both
+  read by hand), and the same command was run again at 06:23:52 WIB (the PC clock, read by
+  hand from the console; its first NTP reading is 2 s later), inside the plan's 06:20 to
+  06:50 window, with the limits unchanged. The images were already built by the first
+  attempt, so the build came from the cache: the JSON leaves it at most about 5 s (from the
+  sample after `down -v`, 23:23:59 UTC, to `up` starting 21.2 s before the 23:24:24.8
+  reading at `up`). The plan says nothing about a retry; this is the run reported above.
 - **What two runs show:** on this stack and this PC, Airflow 3.4.1's scheduler queued the
-  `@daily` run within a second of its due time on both nights, and when the host clock was
+  `@daily` run within a second of its due time by its own clock on both nights, and when the host clock was
   right (S12ae) that was within a second of true 00:00 UTC too. It does not show a
   long-lived stack's day-to-day runs (each stack was up for one run and then removed with
   `down -v`), a rate of misses, a slower or busier machine, a failure for good under the
   scheduler, or that the Windows Time service keeps the PC right over days. The true-UTC
-  check rests on one NTP server read twice, 36.5 minutes apart, bracketing the run.
+  check rests on one NTP server read twice, 36.5 minutes apart, bracketing the run; a jump
+  and return of the clock between the readings would not be seen.
 
 ### Terraform (planned, not applied)
 
