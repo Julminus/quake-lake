@@ -1192,20 +1192,30 @@ deletes MinIO's data, Airflow's database and gold.
 
 ### Upgrading a gold built before 2026-12-13
 
-The province polygons added an `offshore` column to `fct_earthquakes`, which fails on a
-schema change, so a gold built before them fails its next incremental `dbt build` until one
-full refresh. Locally, once (then `make gold` as before):
+The province polygons added an `offshore` column to silver and to `fct_earthquakes`, which
+fails on a schema change, so a lake built before them fails its next `dbt build` until silver
+is rebuilt and gold gets one full refresh. Locally, once (then `make gold` as before; checked
+on 2026-12-21 on a lake built with v0.1.0):
 
 ```bash
+uv run quake-lake silver
 uv run dbt build --full-refresh --project-dir transform --profiles-dir transform
 ```
 
-In the Airflow stack, after `docker compose up -d --build` (the new image), rebuild the gold
-volume once (not run here):
+In the Airflow stack, start with `docker compose up -d --wait --build` (without `--build` the
+old image runs under the new DAG), then rebuild silver on MinIO and the gold volume once (not
+run here). If the refresh reports a lock, a DAG run is using gold: run it again.
 
 ```bash
+docker compose run --rm -w /app --entrypoint /app/.venv/bin/quake-lake airflow-cli silver
 docker compose run --rm -w /app --entrypoint /app/.venv/bin/dbt airflow-cli build --full-refresh
 ```
+
+Before 2026-12-12 the daily fetch missed most of USGS's
+[later changes](#usgss-late-events-and-revisions). To pick them up, run `quake-lake usgs --days
+N` once before rebuilding silver, with N reaching back to the backfill: `uv run quake-lake usgs
+--days N` locally, or the stack's first command above with `usgs --days N` in place of
+`silver` (not run there either).
 
 `make test` runs the offline tests (recorded responses, no network).
 
