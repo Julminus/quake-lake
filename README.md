@@ -1,17 +1,21 @@
 # quake-lake
 
-Earthquakes in and around Indonesia since 2015 (USGS's catalogue for a box around Indonesia,
-M3.0 to M7.8 so far and mostly M4+, plus BMKG's latest-events feeds, polled on each run) in a
-medallion data lake: the raw feeds land in a bronze layer on S3 (or MinIO, or a local
-folder), become one typed, deduplicated Parquet table in silver, and are modelled with dbt
-and DuckDB into gold marts that a Streamlit dashboard reads; an Airflow DAG schedules
-the pipeline once a day (its scheduler has made the run at its due time, but no stack has yet
-been left running it day to day: [What's next](#whats-next)). Everything runs on one machine:
-`docker compose up` starts MinIO and Airflow and runs the pipeline; without Docker, bronze
-and silver go to a folder and gold to a DuckDB file. The AWS deployment in [`infra/`](infra/) (S3, a scheduled Lambda, Glue and
-Athena) is Terraform that plans and passes its offline tests but has not been applied to an
-AWS account ([What's next](#whats-next)). Claude Code wrote the code, the tests and this
-README ([How this was built](#how-this-was-built)).
+A medallion data lake of earthquakes in and around Indonesia since 2015: raw feeds in
+**bronze** (S3, MinIO or a local folder) → one typed, deduplicated Parquet table in
+**silver** → **gold** marts modelled with dbt and DuckDB → a Streamlit dashboard, scheduled
+once a day by an Airflow DAG. The feeds are USGS's catalogue for a box around Indonesia
+(M3.0 to M7.8 so far, mostly M4+) and BMKG's latest-events feeds, polled on each run.
+Everything runs on one machine: `docker compose up` starts MinIO and Airflow and runs the
+pipeline; without Docker, bronze and silver go to a folder and gold to a DuckDB file.
+
+**Not done yet** ([What's next](#whats-next)): Airflow's scheduler has made the daily run
+at its due time (on two nights, on a stack kept up for the test), but no stack has yet been
+left running it day to day; and the AWS deployment in
+[`infra/`](infra/) (S3, a scheduled Lambda, Glue and Athena) is Terraform that plans and
+passes its offline tests but has not been applied to an AWS account.
+
+Claude Code wrote the code, the tests and this README
+([How this was built](#how-this-was-built)).
 
 [![CI](https://github.com/Julminus/quake-lake/actions/workflows/ci.yml/badge.svg)](https://github.com/Julminus/quake-lake/actions/workflows/ci.yml)
 ![Python 3.11 | 3.12 | 3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
