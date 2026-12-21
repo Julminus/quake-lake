@@ -13,7 +13,9 @@ from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-USER_AGENT = "quake-lake/0.1 (+https://github.com/Julminus/quake-lake)"
+from quake_lake import __version__
+
+USER_AGENT = f"quake-lake/{__version__} (+https://github.com/Julminus/quake-lake)"
 # USGS sends a month of GeoJSON about 7 times smaller gzipped (measured: 2018's 12 months
 # fetched 3 times, 4.7 MB plain vs 0.7 MB). urllib doesn't decode it itself; _decoded() does.
 HEADERS = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
