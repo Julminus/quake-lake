@@ -774,6 +774,38 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
 
 Newest first. Each entry is one refresh of the local lake, with its own counts and checks.
 
+#### The local lake, refreshed on 2026-12-22
+
+The same script a day later again (18:29 UTC on 2026-12-21, 01:29 WIB on the 22nd;
+[`refresh-s12ah.json`](docs/results/refresh-s12ah.json)); `silver --incremental` took the
+incremental path:
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 0.8 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.0 s | 1 object: 100 events added, revised or deleted since 14 December |
+| Silver | `quake-lake silver --incremental` | 1.1 s | read 8 of 189 objects (232 records), rewrote 5 of 144 months → 26,969 events |
+| Gold | `dbt build` | 4.5 s | 64 of 64 passed; 3 new earthquakes, 36 revised, 0 removed |
+| Export | `quake-lake export-gold` | 0.3 s | 5 marts |
+
+- **The lake now:** 26,968 earthquakes in gold (was 26,965), 20,779 of them Indonesian (was
+  20,776; 2,192 of M5 and up, 150 of M6 and up, both unchanged), the newest at 22:33 UTC on
+  2026-12-20 (USGS's M4.4 in the Banda Sea, 199 km deep). Bronze went from 185 to 189 objects
+  (28,408 records).
+- **All 3 new earthquakes are Indonesian and USGS's:** the newest above, and 2 late entries
+  (30 September near Ende, M4.4, and 27 November near Ruteng, M4.3). BMKG's lists brought no
+  new earthquake, and no new match with a USGS one (54 folded, unchanged).
+- **34 of the 36 revisions changed only the update time:** in USGS's raw records too, nothing
+  else differs. 33 are earthquakes of 24 to 30 September and one is the M7.8 near Ende of
+  14 August. The other 2 changed the earthquake itself: 24 September's M4.6 near Tobelo moved
+  2.4 km, and 27 November's, 150 km WNW of Tobelo, went from M4.6 to M4.7, moved 5.4 km and
+  got 8.9 km shallower (42.5 to 33.6 km). None crossed M5.
+- **Incremental equals full:** a full rebuild of the same bronze into another folder (2.3 s)
+  gave the same 146 files byte for byte (the state too) and 0 rows either way with DuckDB
+  `EXCEPT ALL`. Single runs, each time including the process's start-up; dbt's own timer
+  said 1.17 s of the 4.5 s. The PC was not idle (Windows reported 34% CPU load just before
+  the run, read by hand; the JSON doesn't record load).
+
 #### The local lake, refreshed on 2026-12-21
 
 The same script a day later again (22:02 UTC on 2026-12-20, 05:02 WIB on the 21st;
@@ -788,7 +820,7 @@ incremental path:
 | Gold | `dbt build` | 3.6 s | 64 of 64 passed; 6 new earthquakes, 9 revised, 0 removed |
 | Export | `quake-lake export-gold` | 0.3 s | 5 marts |
 
-- **The lake now:** 26,965 earthquakes in gold (was 26,959), 20,776 of them Indonesian (was
+- **The lake after it:** 26,965 earthquakes in gold (was 26,959), 20,776 of them Indonesian (was
   20,770; 2,192 of M5 and up, 150 of M6 and up, both unchanged), the newest at 08:16 UTC on
   2026-12-20 (USGS's M4.9 146 km WSW of Ternate). Bronze went from 181 to 185 objects
   (28,277 records).
