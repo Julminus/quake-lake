@@ -793,8 +793,8 @@ incremental path:
   on 2026-12-24 (USGS's M5.3 76 km SSE of Pondaguitan, Philippines, 115 km deep; not
   Indonesian). The newest Indonesian one is about 15 minutes older: USGS's M5.2 78 km WSW of
   Tuapejat (Mentawai). Bronze went from 189 to 193 objects (28,525 records).
-- **18 new earthquakes, 15 of them Indonesian:** 14 from USGS and 4 from BMKG alone (M2.9 to
-  M4.2, on 22 and 23 December). 5 of USGS's are late entries, older than the last refresh's
+- **18 new earthquakes, 15 of them Indonesian:** of all 18, 14 came from USGS and 4 from BMKG
+  alone (M2.9 to M4.2, on 22 and 23 December). 5 of USGS's are late entries, older than the last refresh's
   newest: 18 November near Ruteng (M5.1), 27 November ENE of Lospalos (M4.2, not Indonesian),
   2 December NE of Bitung (M4.4), 7 December near Ruteng (M4.5) and 10 December NW of Tobelo
   (M4.4). The 3 new Indonesian M5+ are the 18 November one, 22 December's M5.0 SW of Bandar
