@@ -774,6 +774,50 @@ time.google.com (`w32tm /stripchart`, 3 samples) read at the start and at the en
 
 Newest first. Each entry is one refresh of the local lake, with its own counts and checks.
 
+#### The local lake, refreshed on 2026-12-25
+
+The same script three days later (18:18 UTC on 2026-12-24, 01:18 WIB on the 25th;
+[`refresh-s12ai.json`](docs/results/refresh-s12ai.json)); `silver --incremental` took the
+incremental path:
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 0.9 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.5 s | 1 object: 86 events added, revised or deleted since 17 December |
+| Silver | `quake-lake silver --incremental` | 1.9 s | read 8 of 193 objects (248 records), rewrote 4 of 144 months → 26,986 events |
+| Gold | `dbt build` | 6.4 s | 64 of 64 passed; 18 new earthquakes, 8 revised, 1 removed |
+| Export | `quake-lake export-gold` | 0.4 s | 5 marts |
+
+- **The lake now:** 26,985 earthquakes in gold (was 26,968), 20,793 of them Indonesian (was
+  20,779; 2,195 of M5 and up, was 2,192; 150 of M6 and up, unchanged), the newest at 14:37 UTC
+  on 2026-12-24 (USGS's M5.3 76 km SSE of Pondaguitan, Philippines, 115 km deep; not
+  Indonesian). The newest Indonesian one is about 15 minutes older: USGS's M5.2 78 km WSW of
+  Tuapejat (Mentawai). Bronze went from 189 to 193 objects (28,525 records).
+- **18 new earthquakes, 15 of them Indonesian:** 14 from USGS and 4 from BMKG alone (M2.9 to
+  M4.2, on 22 and 23 December). 5 of USGS's are late entries, older than the last refresh's
+  newest: 18 November near Ruteng (M5.1), 27 November ENE of Lospalos (M4.2, not Indonesian),
+  2 December NE of Bitung (M4.4), 7 December near Ruteng (M4.5) and 10 December NW of Tobelo
+  (M4.4). The 3 new Indonesian M5+ are the 18 November one, 22 December's M5.0 SW of Bandar
+  Lampung and the M5.2 near Tuapejat.
+- **The 1 removal is a new match, not a lost earthquake:** BMKG's M4.5 47 km N of Ruteng at
+  14:51:13 UTC on 7 December had been in gold on its own; USGS's late entry for the same
+  second and magnitude now absorbs it. BMKG events folded into a USGS one: 54 → 58 (that one,
+  and the same-day matches for the M5.0 near Bandar Lampung, the M5.2 near Tuapejat and the
+  M5.3 in the Philippines).
+- **8 revisions, all USGS's own:** 7 moved the epicentre 2.4 to 8.4 km; of those, 8 December's
+  M4.6 SE of Gorontalo became M4.7 and 15.6 km shallower (159.5 to 143.9 km), 28 November's
+  near Ambon got 19.2 km deeper (90.6 to 109.8 km), and 2 (that one and 14 December's near
+  Maumere) now lie just off the coast (3.1 and 1.5 km) instead of inside their province. The
+  8th, 18 December's M5.9 SSW of Ende, changed only its update time in gold; USGS's raw record
+  also gained a felt report (`felt` 2 to 3, `sig` 536 to 537), fields gold doesn't keep. No
+  province changed, and none crossed M5.
+- **Incremental equals full:** a full rebuild of the same bronze into another folder (5.4 s)
+  gave the same 146 files byte for byte (the state too) and 0 rows either way with DuckDB
+  `EXCEPT ALL`. Single runs, each time including the process's start-up; dbt's own timer
+  said 2.48 s of the 6.4 s. The PC was not idle (Windows reported 17% CPU load just before
+  the run, read by hand; the JSON doesn't record load), and every step took longer than
+  three days before.
+
 #### The local lake, refreshed on 2026-12-22
 
 The same script a day later again (18:29 UTC on 2026-12-21, 01:29 WIB on the 22nd;
@@ -788,7 +832,7 @@ incremental path:
 | Gold | `dbt build` | 4.5 s | 64 of 64 passed; 3 new earthquakes, 36 revised, 0 removed |
 | Export | `quake-lake export-gold` | 0.3 s | 5 marts |
 
-- **The lake now:** 26,968 earthquakes in gold (was 26,965), 20,779 of them Indonesian (was
+- **The lake after it:** 26,968 earthquakes in gold (was 26,965), 20,779 of them Indonesian (was
   20,776; 2,192 of M5 and up, 150 of M6 and up, both unchanged), the newest at 22:33 UTC on
   2026-12-20 (USGS's M4.4 in the Banda Sea, 199 km deep). Bronze went from 185 to 189 objects
   (28,408 records).
