@@ -816,7 +816,8 @@ incremental path:
   `EXCEPT ALL`. Single runs, each time including the process's start-up; dbt's own timer
   said 2.48 s of the 6.4 s. The PC was not idle (Windows reported 17% CPU load just before
   the run, read by hand; the JSON doesn't record load), and every step took longer than
-  three days before.
+  three days before. This run was on a different machine: a laptop (Ryzen 9 5900HX, 16 GB)
+  instead of the desktop every earlier entry was timed on, so its times don't compare with theirs.
 
 #### The local lake, refreshed on 2026-12-22
 
