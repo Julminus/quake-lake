@@ -141,7 +141,8 @@ Bronze's layout, silver's columns, the gold models, the DAG and the AWS diagram:
 Needs [uv](https://docs.astral.sh/uv/) and GNU make; Docker for MinIO. On Windows, clone into a
 folder whose path is under about 110 characters, or enable long paths: dbt's `metricflow`
 dependency puts a module 145 characters deep in `.venv`, and past Windows' 260-character limit
-`dbt build` fails with `No module named 'metricflow_semantic_interfaces...'`.
+`dbt build` fails with `No module named 'metricflow_semantic_interfaces...'`. Run the commands in
+Git Bash: Windows PowerShell 5.1 doesn't accept `&&`.
 
 ```bash
 git clone https://github.com/Julminus/quake-lake && cd quake-lake
@@ -174,7 +175,8 @@ http://127.0.0.1:8502); `docker compose down` stops it, and `docker compose down
 deletes MinIO's data, Airflow's database and gold.
 
 `make test` runs the offline tests (recorded responses, no network). `make infra-check` and
-`make plan` check and plan the AWS deployment with no AWS account; nothing is created.
+`make plan` check and plan the AWS deployment with no AWS account, and nothing is created; they need
+Terraform, and `make infra-check` tflint too ([install links](docs/operations.md#the-aws-deployment-planned)).
 
 Upgrading an older lake, MinIO without Airflow, the environment variables and planning against AWS:
 [running it](docs/operations.md).
