@@ -85,7 +85,8 @@
   no state to keep. A bronze without one valid record is refused rather than rebuilt from:
   a mistyped URI, or a folder of error pages, would otherwise delete every partition. A
   bronze that has lost most of its objects is not caught: silver mirrors whatever bronze
-  holds. A month a rebuild leaves empty is deleted, so an event whose origin time
+  holds. A local bronze folder that can't be read fails the run (until 2026-12-26 it was
+  skipped without a word, and its events left silver). A month a rebuild leaves empty is deleted, so an event whose origin time
   moves across a month boundary isn't left in two files. The cost is reading every bronze
   object each time: 147 objects take under a second locally, but an hourly BMKG schedule adds
   about 26,000 small objects a year, which on S3 means as many GET requests per run.
