@@ -101,7 +101,7 @@ testpaths = ["tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config"]
 xfail_strict = true
 markers = [
-    "minio: needs a running MinIO server (opt-in: QUAKE_LAKE_MINIO=1, see the README)",
+    "minio: needs a running MinIO server (opt-in: QUAKE_LAKE_MINIO=1, see docs/operations.md)",
 ]
 
 [tool.coverage.run]

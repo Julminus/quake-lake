@@ -5,7 +5,7 @@ sources:
       - name: events
         description: >
           One row per event: USGS's, or BMKG's for an event USGS doesn't list. Typed,
-          validated and deduplicated in silver (see the README's column table).
+          validated and deduplicated in silver (see the column table in docs/how-it-works.md).
         config:
           meta:
             # rstrip: the CLI drops a trailing "/" too; on S3, silver//events/ is another prefix.

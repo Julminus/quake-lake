@@ -177,7 +177,7 @@ def _gold(path: str) -> dict:
                 " join dim_province using (province_code) group by 1 order by 2 desc, 1",
             )
         ),
-        # The busiest UTC day (README, Gold: the M7.4 in the northern Molucca Sea).
+        # The busiest UTC day (docs/gold.md: the M7.4 in the northern Molucca Sea).
         "indonesian_on_2026_04_02_by_province": dict(
             _query(
                 path,

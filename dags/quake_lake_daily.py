@@ -47,12 +47,13 @@ with DAG(
     # Silver is rebuilt from all of bronze and gold is one DuckDB file: one run at a time.
     # Airflow counts a backfill's runs against the backfill's own limit, not this one (10
     # from the CLI or REST API unless --max-active-runs sets it), so a backfill can overlap
-    # a scheduled or manual run, and its own runs each other (see the README).
+    # a scheduled or manual run, and its own runs each other
+    # (see docs/design-decisions.md).
     max_active_runs=1,
     default_args={
         "retries": 2,
         "retry_delay": timedelta(minutes=2),
-        # A stalled USGS can hold one request for 11 minutes (see the README).
+        # A stalled USGS can hold one request for 11 minutes (docs/design-decisions.md).
         "execution_timeout": timedelta(minutes=30),
         # Once a task has used up its retries: a log line, and QUAKE_LAKE_ALERT_WEBHOOK if set.
         "on_failure_callback": task_failed,

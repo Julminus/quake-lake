@@ -10,7 +10,7 @@ terraform {
       version = "~> 2.8"
     }
   }
-  # State stays local (plan only, see the README). For a real deployment, keep it in a
+  # State stays local (plan only, see docs/design-decisions.md). For a real deployment, keep it in a
   # versioned S3 bucket of its own: backend "s3" { bucket = "...", key = "quake-lake.tfstate" }.
 }
 
