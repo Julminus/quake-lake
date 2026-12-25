@@ -818,6 +818,10 @@ incremental path:
   the run, read by hand; the JSON doesn't record load), and every step took longer than
   three days before. This run was on a different machine: a laptop (Ryzen 9 5900HX, 16 GB)
   instead of the desktop every earlier entry was timed on, so its times don't compare with theirs.
+  Re-timed the same morning on the same bronze with the laptop quiet (about 8% CPU): a full
+  rebuild from the CLI took 4.45 to 4.57 s (3 runs, same files as the lake's silver), in-process
+  3.31 to 3.42 s (3 runs, julminus.dev's export script), and dbt's own timer 1.89 s (gold
+  unchanged, 0 rows different). So most of the slowdown is the laptop, the rest the load.
 
 #### The local lake, refreshed on 2026-12-22
 
