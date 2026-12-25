@@ -104,7 +104,8 @@ request (`scripts/measure_late_usgs.py`,
   covers, far below USGS's 20,000-event limit. The November lake plus that one request gave
   the same events in the same versions (`updated`) as a refetch of November and December,
   for every event from November on, and newer versions of 115 older events plus 11 older
-  events the refetch, which only went back to 1 November, didn't have.
+  events the refetch, which only went back to 1 November, didn't have. The local lake was
+  missing those changes until 2026-12-26 ([refresh log](refresh-log.md)).
 
 ## Events USGS deletes or moves out of the box
 

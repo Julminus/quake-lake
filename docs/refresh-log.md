@@ -4,6 +4,49 @@
 
 Newest first. Each entry is one refresh of the local lake, with its own counts and checks.
 
+## The local lake, refreshed on 2026-12-26, and a gap closed
+
+A bug hunt that night found the lake short of USGS's changes from 20 November to 5 December
+to events from before November. Until 12 December the daily fetch asked by origin time; that
+day's catch-up refetched events from 1 November on, and the first fetch by update time reached
+back to 5 December. So the totals in every entry below are short by up to 6 earthquakes, 2 of
+them Indonesian; no M5+ or M6+ count was affected. One fetch reaching back 37 days,
+`quake-lake usgs --days 37` (1 object, 517 events, 1.7 s), closed the gap. Then the same script ran as usual (18:15 UTC on 2026-12-25, 01:15 WIB on the 26th;
+[`refresh-s12aj.json`](results/refresh-s12aj.json), whose "before" counts already include that
+object but no silver or gold built from it):
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 1.1 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.6 s | 1 object: 89 events added, revised or deleted since 18 December |
+| Silver | `quake-lake silver --incremental` | 2.8 s | read 9 of 198 objects (754 records), rewrote 7 of 144 months → 26,995 events |
+| Gold | `dbt build` | 10.3 s | 64 of 64 passed; 9 new earthquakes, 113 revised, 0 removed |
+| Export | `quake-lake export-gold` | 0.7 s | 5 marts |
+
+- **The lake now:** 26,994 earthquakes in gold (was 26,985), 20,797 of them Indonesian (was
+  20,793; 2,195 of M5 and up, 150 of M6 and up, both unchanged). The newest is still 24
+  December's M5.3 off Pondaguitan, Philippines: neither USGS nor BMKG listed a newer one in the
+  box. Bronze went from 193 to 198 objects (29,162 records).
+- **From the gap: 6 earthquakes and 108 revisions.** The 6 are of 29 to 31 October, M4.0 to M4.6;
+  2 are Indonesian (M4.2 40 km SW of Cilacap, M4.0 133 km NE of Tobelo). In gold, 89 of the 108
+  revisions changed only the update time (one also changed `felt` and `sig` in USGS's raw record);
+  the other 19 moved the epicentre by 0.1 to 48 km, 8 of them with a new magnitude. The largest
+  change: 27 October's SSE of Tabiauan went from 10 to 539 km deep and from M4.5 to M4.3. None
+  crossed M5, and the one whose place changed country in USGS's text
+  ("Banda Sea" to "281 km SSE of Ambon, Indonesia") already counted as Indonesian.
+- **From the usual 7 days: 3 earthquakes and 5 revisions.** All 3 are late entries, older than the
+  last refresh's newest; 2 are Indonesian: 15 October's M4.4 13 km N of Pelabuhanratu and 24
+  December's M4.4 108 km ENE of Nabire. The third is 15 December's M4.2 near Lamitan,
+  Philippines. In gold, 3 of the 5 revisions changed only the update time (USGS's raw records also
+  changed `felt` and `sig`, which gold doesn't keep). The other 2 moved: 18 November's NNE of
+  Ruteng by 5.6 km, now 28.8 km shallower (38.8 to 10.0 km), and 15 December's NW of Tobelo by
+  8.9 km, now 15.9 km deeper (78.9 to 94.8 km).
+- **Incremental equals full:** a full rebuild of the same bronze into another folder (7.4 s)
+  gave the same 146 files byte for byte (the state too) and 0 rows either way with DuckDB
+  `EXCEPT ALL`. Single runs on the laptop, each time including the process's start-up, with
+  other work running (Windows reported 31% CPU load just before, read by hand; the JSON
+  doesn't record load), so every step was slower than the day before.
+
 ## The local lake, refreshed on 2026-12-25
 
 The same script three days later (18:18 UTC on 2026-12-24, 01:18 WIB on the 25th;
@@ -18,7 +61,7 @@ incremental path:
 | Gold | `dbt build` | 6.4 s | 64 of 64 passed; 18 new earthquakes, 8 revised, 1 removed |
 | Export | `quake-lake export-gold` | 0.4 s | 5 marts |
 
-- **The lake now:** 26,985 earthquakes in gold (was 26,968), 20,793 of them Indonesian (was
+- **The lake after it:** 26,985 earthquakes in gold (was 26,968), 20,793 of them Indonesian (was
   20,779; 2,195 of M5 and up, was 2,192; 150 of M6 and up, unchanged), the newest at 14:37 UTC
   on 2026-12-24 (USGS's M5.3 76 km SSE of Pondaguitan, Philippines, 115 km deep; not
   Indonesian). The newest Indonesian one is about 15 minutes older: USGS's M5.2 78 km WSW of
