@@ -1,7 +1,7 @@
 """Measure a full USGS backfill and describe what landed in bronze (needs the network).
 
 Runs the same per-month ingest the CLI runs, times every request, then reads
-the objects back from storage and counts what is in them. The README's
+the objects back from storage and counts what is in them. docs/bronze.md's
 backfill numbers come from the JSON this writes.
 
     uv run python scripts/measure_backfill.py \\
