@@ -32,7 +32,7 @@ Claude Code wrote the code, the tests and this README
 |---|---|---|
 | Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](docs/end-to-end.md) |
 | Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](docs/end-to-end.md) |
-| A manual run of the daily DAG (2026-11-24, the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](docs/airflow.md) |
+| A manual run of the daily DAG (2026-11-24, on Airflow 3.3.2 and with the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](docs/airflow.md) |
 | Tests | 432 offline tests (414 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](docs/tests.md) |
 
 ## Results
@@ -42,8 +42,9 @@ provinces), gold (dbt models, tests and an incremental fact table), the dashboar
 Airflow DAG that runs the pipeline daily are built and measured. Measured on this PC
 (Windows 11, Docker Desktop, a home connection in Indonesia): the whole pipeline end to end
 on 2026-11-26, and each layer on the day it was built, 2026-11-20 (bronze), 2026-11-21
-(silver), 2026-11-22 (gold), 2026-11-24 (Airflow) and 2026-11-25 (Terraform), all UTC. So
-the layers' counts are a few days older than the end-to-end run's. Where each number comes
+(silver), 2026-11-22 (gold), 2026-11-24 (Airflow) and 2026-11-25 (Terraform), all UTC. The
+[by-layer table](#by-layer) below is mostly later work, from 12 to 25 December, so its counts
+are higher than the end-to-end run's; the detail pages have both. Where each number comes
 from, and how to re-run it, is in [`docs/results/`](docs/results/README.md).
 
 ### End to end, from an empty folder
@@ -129,7 +130,7 @@ flowchart LR
   same files from saved state and the newest days.
 - **Gold** is a dbt project ([`transform/`](transform/)) on DuckDB: an incremental fact table, a
   province dimension and three aggregates, all five also exported as Parquet.
-- **The Airflow** 3.4 DAG schedules the same commands daily at 00:00 UTC, with retries, a deadline
+- **Airflow** 3.4 runs the DAG, which schedules the same commands daily at 00:00 UTC, with retries, a deadline
   alert and an optional chat webhook ([`dags/quake_lake_daily.py`](dags/quake_lake_daily.py)).
 
 Bronze's layout, silver's columns, the gold models, the DAG and the AWS diagram:
@@ -207,8 +208,9 @@ The ones that shape the pipeline most. The rest, with the limits of each, are in
 - **The dashboard opens gold read-only and closes it at once,** because DuckDB lets one process write
   a file or others read it, not both.
 - **CI runs the whole DAG with no network,** once on recorded answers and once with USGS failing, in
-  the Airflow image.
-- **The Lambda may write bronze and nothing else,** and the plan has an alarm for a scheduled run that
+  the Airflow image. Only `freshness` is marked done instead of run there, because the recordings are
+  weeks old.
+- **The Lambda may write bronze and its own logs, nothing else,** and the plan has an alarm for a scheduled run that
   never happens, not only for one that fails.
 
 ## Limits
@@ -249,9 +251,11 @@ The ones that shape the pipeline most. The rest, with the limits of each, are in
 ## How this was built
 
 [Claude Code](https://claude.com/claude-code), Anthropic's coding agent running Claude Opus,
-wrote this repository in six sessions, each one layer of a written plan (the plan is not in
-the repository); a later session added this section. Each session was a headless run started
-at 01:00 by a scheduled task. Every commit these sessions made carries a
+built the six layers of this repository in six sessions, each one layer of a written plan (the
+plan is not in the repository). Each of the six was a headless run started at 01:00 by a
+scheduled task. Later sessions added this section (2026-11-28) and, from 2026-12-11, the
+[work since](docs/whats-next.md): 161 of the 273 commits on `main` by 2026-12-25. Every commit
+the six sessions made carries a
 `Co-Authored-By: Claude Opus 5.5` trailer and was made under the repository owner's git
 identity. Dates are UTC+7, as in the commit history. The commits and CI runs can be checked
 here; the review rounds and the local checks come from the build log, which isn't public.
@@ -284,7 +288,7 @@ AI agents. The results that most need a person:
   emulated on a PC and the cost is an estimate ([`aws-cost-estimate.md`](docs/aws-cost-estimate.md)).
 - **What counts as an Indonesian earthquake.** The rule (Indonesian unless USGS's place names
   another country) is a default chosen in S9 and still open; its measured limit is under
-  "The country list is a seed, not code" in the design decisions.
+  "The country list is a seed, not code" in the [design decisions](docs/design-decisions.md#gold).
 - **The provinces.** Each event's province was measured against OCHA's and OpenStreetMap's
   polygons (on land, 99.6% agree with OpenStreetMap's since the polygons of 2026-12-13;
   at sea the reference is itself a nearest-province rule, [Silver](docs/silver.md)), not

@@ -1,4 +1,4 @@
-# Measured results (S7 2026-11-20, S8 2026-11-21, S9 2026-11-22, S10 2026-11-23, S11 2026-11-25, S12 2026-11-26)
+# Measured results (S7 2026-11-20, S8 2026-11-21, S9 2026-11-22, S10 2026-11-23 and 24, S11 2026-11-25, S12 2026-11-26)
 
 Everything was measured on one PC: Windows 11, Ryzen 7 9800X3D, a home connection in
 Indonesia, Docker 29.9.3 (except `refresh-s12ai.json`: a laptop, Ryzen 9 5900HX, 16 GB).

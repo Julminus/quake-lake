@@ -31,7 +31,7 @@ N` once before rebuilding silver, with N reaching back to the backfill: `uv run 
 
 ## The AWS deployment, planned
 
-**The AWS deployment, planned**, with [Terraform](https://developer.hashicorp.com/terraform/install)
+It needs [Terraform](https://developer.hashicorp.com/terraform/install)
 (tested with 1.17; `infra/` asks for 1.9 or later) and
 [tflint](https://github.com/terraform-linters/tflint); no AWS account is needed and nothing
 is created. The first run downloads the AWS provider (about 800 MB unpacked, in
@@ -79,7 +79,7 @@ relative to it, and the folder `$GOLD_DB` goes in must exist.
 
 ## MinIO
 
-**With MinIO instead of a local folder:** `make minio` starts it on 127.0.0.1:9000 and creates
+To use MinIO instead of a local folder, `make minio` starts it on 127.0.0.1:9000 and creates
 the `lake` bucket, then `make minio-run` runs the BMKG, USGS and silver steps (gold on MinIO runs in the Airflow stack) in a container, writing to
 `s3://lake/bronze` and `s3://lake/silver`. The console is at http://127.0.0.1:9001 (user `quakelake`, password
 `quakelake-local`, or your own from `.env`; see `.env.example`). To run the MinIO storage

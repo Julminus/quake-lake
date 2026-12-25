@@ -6,7 +6,7 @@ Measured on one PC (Windows 11, Docker Desktop, a home connection in Indonesia) 
 (UTC) unless a bullet gives another date. The raw files, and how to re-run each measurement, are in
 [`docs/results/`](results/README.md).
 
-From empty volumes, with the images built (`scripts/measure_airflow.py`; measured before the
+From empty volumes, on Airflow 3.3.2, with the images built (`scripts/measure_airflow.py`; measured before the
 dashboard joined the stack on 2026-12-12, so without its container):
 
 - **`docker compose up -d --wait` takes 19.6 s**, and the DAG's four runs from 21 to 24

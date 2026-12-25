@@ -2,6 +2,8 @@
 
 [Back to the README](../README.md), which has the diagram of the whole pipeline.
 
+## Bronze
+
 Bronze layout, one `ingest_date` (UTC) per run:
 
 ```
@@ -29,6 +31,8 @@ bronze/
 
 - **Storage** is one URI: a folder, or `s3://bucket/prefix`. S3 goes through plain boto3, so
   MinIO is selected with the standard `AWS_ENDPOINT_URL_S3` variable, not a code path of its own.
+## Silver
+
 - **`quake-lake silver`** rebuilds silver (`$SILVER_URI`, else `lake/silver`) from every
   bronze object; `quake-lake silver --incremental` writes the same files from the state the
   last run left and only the bronze objects of the days since
@@ -53,6 +57,8 @@ silver/
 | `province_code`, `province`, `province_km` | string, string, double | ISO 3166-2 code and name of the province whose polygon holds the epicentre, else of the nearest province; `province_km` is 0 inside it, else the distance to its nearest boundary vertex |
 | `offshore` | boolean | outside every province polygon: at sea, or on another country's land (Mindanao, Timor-Leste) |
 | `bronze_key` | string | the bronze object the row came from |
+
+## Gold
 
 - **`make gold`** (`dbt build` on the project in [`transform/`](../transform/)) reads silver in
   place and builds gold into a DuckDB file, `$GOLD_DB`, else `lake/gold.duckdb`:
@@ -108,6 +114,8 @@ fails, that mart and the ones after it are still the last build's on S3 (or miss
 first export), so re-run the export. The DAG
 still exports to the gold volume, where the dashboard reads.
 
+## Dashboard
+
 - **`make dashboard`** (`streamlit run src/quake_lake/dashboard.py`) serves the dashboard on
   http://127.0.0.1:8501. It reads `fct_earthquakes` joined to `dim_province` from `$GOLD_DB`
   (else `lake/gold.duckdb`), or, with `$GOLD_PARQUET` set to a folder (`lake/gold_parquet`), from
@@ -119,6 +127,8 @@ still exports to the gold volume, where the dashboard reads.
   whether to include the earthquakes USGS places in another country (off by default, as in
   the marts). Streamlit and pydeck are the `dashboard` extra (in the dev group, so `uv sync`
   installs them); `.streamlit/config.toml` keeps it on 127.0.0.1 with no telemetry.
+
+## Airflow
 
 - **`docker compose up -d --wait`** (or `make airflow`) starts MinIO, Postgres and Airflow
   3.4 (LocalExecutor: an API server, a scheduler that runs the tasks, a DAG processor). The
@@ -155,6 +165,8 @@ flowchart LR
   exported `fct_earthquakes.parquet` in the gold volume. CI builds the image, renders the page in
   it (no export yet: the missing-gold message, not an error) and checks Streamlit's health
   endpoint.
+
+## AWS (planned, never applied)
 
 - **[`infra/`](../infra/)** is the AWS version, in Terraform (planned, never applied): the
   Lambda handler polls BMKG every hour and USGS every day into a bronze bucket; silver is

@@ -15,7 +15,7 @@ Measured on one PC (Windows 11, Docker Desktop, a home connection in Indonesia) 
   S11 with 33, re-recorded 2026-12-13). The plan is byte-identical from Windows and from
   Linux (CI's plan step), down to the hash of the Lambda's 174,395-byte zip.
 - **About 63 cents a month as deployed** ($0.626 in the first month, $0.628 in the twelfth),
-  from AWS's own price list for Singapore with no free tier applied; 60 cents of it are the
+  from AWS's own price list for Singapore (fetched 2026-12-13) with no free tier applied; 60 cents of it are the
   four alarms' six metrics, which CloudWatch's first 10 alarm metrics in an account make
   free (3 cents without them). A daily silver rebuild
   from a PC and 300 Athena queries a month bring it to $1.19 and $1.76 ($1.11 and $1.40
