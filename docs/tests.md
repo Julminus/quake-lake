@@ -2,9 +2,9 @@
 
 [Back to the README](../README.md).
 
-- **432 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 414 of them run, in about
-  40 s (one run on 2026-12-20 WIB, S12af; 41 s with 405 before S12ae; 38 s with 399 earlier that night; 36 s with 386 on 2026-12-19 WIB, S12ac; 34 s with 370 earlier that night; 37 s with 364 on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
+- **434 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 416 of them run, in about
+  40 s (with 414, one run on 2026-12-20 WIB, S12af; 41 s with 405 before S12ae; 38 s with 399 earlier that night; 36 s with 386 on 2026-12-19 WIB, S12ac; 34 s with 370 earlier that night; 37 s with 364 on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
   are for the sources' addresses (`QUAKE_LAKE_USGS_URL`, `QUAKE_LAKE_BMKG_URL`): set, blank,
@@ -54,10 +54,10 @@
   without a trailing `/` reads the folder the CLI writes), and one of those also checks the dashboard's province and month counts against the aggregate marts. 9 check `infra/` from
   Python (the Glue table matches silver's schema; the cost estimate reads the right numbers,
   alarms included, from the Terraform); the gold tables' columns are checked against what the export writes in
-  the dbt test that builds gold from the recorded feeds. 15 test the dashboard, 13 of them by running it headless with
+  the dbt test that builds gold from the recorded feeds. 16 test the dashboard, 14 of them by running it headless with
   Streamlit's `AppTest` on a small gold: the filters, read back from the metrics, the
   table, the map's points (one exactly: position, radius, colour, tooltip) and both charts'
-  data; a one-year gold; events with no magnitude, no province or no place; a rebuilt,
+  data (the month chart's quiet months at either end of the selected years too); a one-year gold; events with no magnitude, no province or no place; a rebuilt,
   missing or empty gold; the same page from the exported Parquet, a re-export, and a missing export
   (5 s in all). `scripts/mutate_dashboard.py` plants 33 bugs in the
   dashboard one at a time: 32 fail a test; the one left is the cache's size limit, which

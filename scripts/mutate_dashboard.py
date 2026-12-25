@@ -28,7 +28,9 @@ MUTATIONS: dict[str, list[tuple[str, str]]] = {
         (MAP_START, "        shown, kept = quakes, shown\n" + MAP_START),
         (MAP_END, "        shown = kept\n" + MAP_END),
     ],
-    "the month chart ignores the filters": [("monthly(shown)", "monthly(quakes)")],
+    "the month chart ignores the filters": [
+        ("monthly(shown, in_years)", "monthly(quakes, quakes)")
+    ],
     "the magnitude chart ignores the filters": [("magnitudes(shown)", "magnitudes(quakes)")],
     "minimum magnitude: >= becomes >": [("magnitude >= min_mag", "magnitude > min_mag")],
     "the abroad toggle is ignored": [("if not abroad:", "if False:")],
@@ -72,7 +74,7 @@ MUTATIONS: dict[str, list[tuple[str, str]]] = {
     ],
     "a year slider for a one-year gold": [("if first < last:", "if True:")],
     "the largest of no magnitudes": [("if shown.magnitude.notna().any():", "if True:")],
-    "a cache that never sees a rebuild": [("Path(path).stat().st_mtime_ns", "0")],
+    "a cache that never sees a rebuild": [("f.stat().st_mtime_ns for f", "0 for f")],
     "a cache that keeps every version": [(", max_entries=1)", ")")],
 }
 
