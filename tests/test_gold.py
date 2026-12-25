@@ -180,7 +180,7 @@ def test_gold_builds_from_the_recorded_feeds(lake):
             " using (province_code) group by province",
         )
     )
-    months = dashboard.monthly(ours)
+    months = dashboard.monthly(ours, ours)
     assert {(m.date(), n) for m, n in months.itertuples(index=False)} == set(
         query(
             lake,

@@ -162,6 +162,18 @@ def test_the_filters_drive_every_number(gold):
     assert at.info[0].value == "No earthquake matches these filters."
 
 
+def test_the_month_chart_covers_the_selected_years_not_only_the_matches(gold):
+    at = app()
+
+    at.sidebar.slider[1].set_value(7.0).run()  # only a, in the first month
+    months = chart(at, 0)
+    assert (len(months), months.earthquakes.sum()) == (23, 1)
+
+    at.sidebar.slider[1].set_value(5.0).run()
+    at.sidebar.slider[0].set_value((2019, 2019)).run()  # only c: one point draws no line
+    assert chart(at, 0).earthquakes.tolist() == [0, 0, 1]
+
+
 def test_no_magnitude_among_the_filtered_is_a_question_mark(gold):
     at = app()
 
@@ -254,7 +266,7 @@ def test_a_quiet_month_is_a_zero():
         {"event_id": ["a", "b"], "origin_time_utc": [datetime(2019, 1, 5), datetime(2019, 3, 1)]}
     )
 
-    got = dashboard.monthly(quakes)
+    got = dashboard.monthly(quakes, quakes)
 
     assert got.earthquakes.tolist() == [1, 0, 1]
     assert got.month.tolist() == [pd.Timestamp(f"2019-0{m}-01") for m in (1, 2, 3)]

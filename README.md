@@ -33,7 +33,7 @@ Claude Code wrote the code, the tests and this README
 | Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](docs/end-to-end.md) |
 | Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](docs/end-to-end.md) |
 | A manual run of the daily DAG (2026-11-24, on Airflow 3.3.2 and with the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](docs/airflow.md) |
-| Tests | 432 offline tests (414 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](docs/tests.md) |
+| Tests | 434 offline tests (416 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](docs/tests.md) |
 
 ## Results
 
@@ -81,8 +81,8 @@ What those steps check, and what the dashboard shows: [end to end](docs/end-to-e
 
 ### Tests
 
-**432 offline tests** (recorded responses and small built records) at 100% branch
-coverage of the Python package (CI fails below 90%). On Windows 414 of them run; the other 18
+**434 offline tests** (recorded responses and small built records) at 100% branch
+coverage of the Python package (CI fails below 90%). On Windows 416 of them run; the other 18
 need Airflow, MinIO or Linux, and CI runs them. `dbt build` runs 52 data tests and 2 unit
 tests of its own. To see that the checks have teeth, two scripts plant bugs one at a time: 96
 of 97 in `infra/` and 32 of 33 in the dashboard fail a test. What each group covers, and the two

@@ -106,8 +106,15 @@ class S3Storage:
 
 def _walk(root: Path, folder: str) -> Iterator[tuple[str, list[str], list[str]]]:
     """``os.walk`` under ``root/folder``, its folders relative to ``root`` with "/"."""
-    for top, dirs, names in os.walk(root / folder):
+    for top, dirs, names in os.walk(root / folder, onerror=_unless_missing):
         yield Path(top).relative_to(root).as_posix(), dirs, names
+
+
+def _unless_missing(e: OSError) -> None:
+    """A missing folder holds no keys; os.walk would skip one it can't read just as quietly,
+    and silver would be rebuilt without its objects."""
+    if not isinstance(e, FileNotFoundError):
+        raise e
 
 
 def open_storage(uri: str) -> Storage:

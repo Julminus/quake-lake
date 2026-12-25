@@ -5,6 +5,7 @@ import os
 import sys
 import threading
 import uuid
+from pathlib import Path
 
 import boto3
 import pytest
@@ -94,6 +95,23 @@ def test_local_list_skips_leftover_temp_files_and_missing_root(tmp_path):
     (tmp_path / "k").mkdir()
     (tmp_path / "k" / ".x.json.123.tmp").write_bytes(b"half")  # a crash mid-write
     assert LocalStorage(tmp_path).list() == []
+
+
+def test_local_list_fails_on_a_folder_it_cannot_read(tmp_path, monkeypatch):
+    # os.walk skips such a folder without a word: silver rebuilt without its objects.
+    s = LocalStorage(tmp_path)
+    s.put("source=usgs/a/k.json", b"{}")
+    s.put("source=usgs/b/k.json", b"{}")
+    scandir = os.scandir
+
+    def denied(path):
+        if Path(path).name == "a":
+            raise PermissionError(13, "Permission denied", str(path))
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", denied)
+    with pytest.raises(PermissionError):
+        s.list("source=usgs/")
 
 
 @pytest.fixture

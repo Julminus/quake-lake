@@ -82,9 +82,11 @@ def leaderboard(quakes: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def monthly(quakes: pd.DataFrame) -> pd.DataFrame:
-    """Earthquakes per UTC month, a quiet month as 0."""
-    counts = quakes.set_index("origin_time_utc").resample("MS").size()
+def monthly(quakes: pd.DataFrame, span: pd.DataFrame) -> pd.DataFrame:
+    """Earthquakes per UTC month, a quiet month as 0, from ``span``'s first month to its last."""
+    times = span.origin_time_utc
+    months = pd.period_range(times.min(), times.max(), freq="M").to_timestamp()
+    counts = quakes.set_index("origin_time_utc").resample("MS").size().reindex(months, fill_value=0)
     return counts.rename_axis("month").reset_index(name="earthquakes")
 
 
@@ -131,7 +133,8 @@ def main() -> None:
             "country for about a quarter of the earthquakes in its box around Indonesia.",
         )
 
-    shown = quakes[quakes.origin_time_utc.dt.year.between(*years)]
+    in_years = quakes[quakes.origin_time_utc.dt.year.between(*years)]
+    shown = in_years
     if min_mag > lowest:  # at the lowest, keep the few with no magnitude too
         shown = shown[shown.magnitude >= min_mag]
     if not abroad:
@@ -219,7 +222,12 @@ def main() -> None:
     with left:
         st.subheader("Per month")
         st.line_chart(
-            monthly(shown), x="month", y="earthquakes", color=SERIES, x_label="", y_label=""
+            monthly(shown, in_years),
+            x="month",
+            y="earthquakes",
+            color=SERIES,
+            x_label="",
+            y_label="",
         )
         st.caption("Earthquakes per UTC month.")
     with right:
