@@ -11,6 +11,20 @@
   on S3 (its `minio` target
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
+- **The live pipeline on GitHub Actions, later:** a schedule. `.github/workflows/live-pipeline.yml`
+  runs on demand (and on a pull request that changes it), so it shows that the pipeline works on a
+  machine other than the author's, not that it runs day to day. Each run starts from an empty lake
+  and keeps nothing, so it builds no history and BMKG's feeds are still only polled when somebody
+  runs something. (Done, 2026-12-26 UTC: the workflow and `scripts/live_run.py`, which runs the
+  daily DAG's commands on the last 30 days' changes. [The first run](https://github.com/Julminus/quake-lake/actions/runs/51993879535),
+  whose log GitHub deletes in time: 411 events from USGS (106 from the window, 305 older ones
+  revised or added late, none deleted) and 31 BMKG records → 421 earthquakes, 319 of them counted
+  as Indonesian; 0 quarantined, 52 of 52 data tests and 2 of 2 unit tests passed, the newest event
+  16.2 hours old; 14 s for the pipeline, 27 s for the job with uv's cache warm. USGS's count
+  endpoint, asked separately after the run, gave the same 106. The failures were forced on a PC
+  and not on the runner: each source answering 503, BMKG 403, USGS a page that isn't JSON, either
+  one no events, both refusing the connection, both timing out, a failing dbt test and stale
+  data. Each made the script exit 1 and name the step.)
 - **Airflow, later:** the compose stack on 3.4.1 is exercised by the `airflow` job (`db
   migrate`, `airflow tasks test`, the async engine, the API server's health), by one manual
   run made to fail for the alert check (deadline edited to 30 s, silver on a missing

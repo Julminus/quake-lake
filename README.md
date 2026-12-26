@@ -8,6 +8,10 @@ once a day by an Airflow DAG. The feeds are USGS's catalogue for a box around In
 Everything runs on one machine: `docker compose up` starts MinIO and Airflow and runs the
 pipeline; without Docker, bronze and silver go to a folder and gold to a DuckDB file.
 
+The same commands also run on a GitHub-hosted runner, on demand and not daily: the
+[Live pipeline](https://github.com/Julminus/quake-lake/actions/workflows/live-pipeline.yml)
+workflow takes the last 30 days' changes from the live feeds to tested gold and writes a summary.
+
 **Not done yet** ([What's next](#whats-next)): Airflow's scheduler has made the daily run
 at its due time (on two nights, on a stack kept up for the test), but no stack has yet been
 left running it day to day; and the AWS deployment in
@@ -77,6 +81,7 @@ What those steps check, and what the dashboard shows: [end to end](docs/end-to-e
 | **Provinces** | On land, 99.6% of 4,115 events agree with OpenStreetMap's boundaries (98.0% before the polygons) | At sea, where 85% of the events are, "nearest province" is a convention, not a border ([silver](docs/silver.md)) |
 | **What counts as Indonesian** | 20,740 of 26,919 earthquakes (77%) on the gold of 2026-12-13 | The rule reads the country in USGS's place name, and is still open: the closest polygon rule by Cohen's kappa (0.25; within 100 km of a province) agrees with it for 76.2%, no better than calling every event Indonesian (77%) ([gold](docs/gold.md)) |
 | **Airflow at its due time** | On 2026-12-20 the scheduler queued the daily run 0.50 ± 0.17 s after true 00:00 UTC | Two nights, one run each. The night before, the PC's clock was about 102 s behind, and so was the run. Neither stack was left running day to day ([Airflow](docs/airflow.md#airflow-at-its-due-time-on-true-utc-2026-12-20)) |
+| **A live run off this PC** (2026-12-26) | On a GitHub-hosted runner, 411 events from USGS and 31 BMKG records became 421 earthquakes; 52 of 52 dbt data tests passed; the job took 27 s | [One run](https://github.com/Julminus/quake-lake/actions/runs/51993879535), started by its pull request, of 30 days of changes and not the whole history. USGS's count endpoint gave the same 106 events for the window. It runs on demand, has no schedule and keeps nothing ([what's next](docs/whats-next.md)) |
 | **AWS, planned only** | Terraform plans 43 resources; about 63 cents a month as deployed | Never applied: the cost is an estimate from AWS's price list, the Lambda's timings are emulated on a PC ([Terraform](docs/terraform.md), [cost](docs/aws-cost-estimate.md)) |
 
 ### Tests
@@ -227,7 +232,7 @@ The ones that shape the pipeline most. The rest, with the limits of each, are in
   a day.
 - **Splitting a USGS query past its 20,000-event limit was only tested offline,** on recorded and
   stand-in answers; no week here has come near the limit.
-- **The timings are from one PC** (the last refresh from a laptop), and many are single runs. The
+- **The timings are from one PC** (the last refresh from a laptop, the live run from a GitHub runner), and many are single runs. The
   detail pages say which, and what else was running.
 - **The stack is for one machine:** no login, bound to 127.0.0.1. It is not a deployment.
 
@@ -301,6 +306,7 @@ AI agents. The results that most need a person:
 - **Gold in BigQuery and Looker Studio** (not built; there's no Google Cloud account here).
 - **AWS, later:** an apply, then the Lambda's real duration and memory and a month's bill measured; a
   remote state backend; the gold export on a schedule; dbt reading silver on S3.
+- **The live pipeline on GitHub Actions, later:** a schedule (today it runs only on demand).
 - **Airflow, later:** a stack left running day to day, and a failure for good under the scheduler
   (only seen in a manual alert check so far).
 - **Gold, later:** the owner's choice of which events count as in Indonesia.
