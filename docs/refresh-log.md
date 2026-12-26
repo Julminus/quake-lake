@@ -4,6 +4,33 @@
 
 Newest first. Each entry is one refresh of the local lake, with its own counts and checks.
 
+## The local lake, refreshed on 2026-12-27, and checked against USGS
+
+The same script a day later (19:37 UTC on 2026-12-26, 02:37 WIB on the 27th;
+[`refresh-s12al.json`](results/refresh-s12al.json)), on a laptop with little else running (4% CPU
+load just before, read by hand):
+
+| Step | Command | Time | In → out |
+|---|---|---|---|
+| Bronze | `quake-lake bmkg` | 0.9 s | 3 objects, 31 records |
+| Bronze | `quake-lake usgs` | 1.4 s | 1 object: 89 events added, revised or deleted since 19 December |
+| Silver | `quake-lake silver --incremental` | 1.4 s | read 9 of 202 objects (757 records), rewrote 8 of 144 months → 26,999 events |
+| Gold | `dbt build` | 5.6 s | 64 of 64 passed; 4 new earthquakes, 4 revised, 0 removed |
+| Export | `quake-lake export-gold` | 0.4 s | 5 marts |
+
+- **The lake now:** 26,998 earthquakes in gold (was 26,994), 20,800 of them Indonesian (was 20,797;
+  2,196 of M5 and up, was 2,195; 150 of M6 and up, unchanged). Bronze went from 198 to 202 objects
+  (29,282 records).
+- **The 4 new ones:** 25 December's M5.5 199 km N of Palu, which BMKG's feed also listed; M4.3 288 km
+  WSW of Tual the same day; a late entry, 2 December's M4.1 150 km NE of Palu; and the newest, M4.1
+  127 km NNE of Lospalos at 02:47 UTC on 26 December, which USGS places in Timor Leste.
+- **The 4 revisions:** 3 changed only the update time in gold, the 2018 Palu M7.5 among them. The
+  fourth, 5 December's M4.7 east of Lospalos, moved by about 17 km.
+- **Incremental equals full:** a full rebuild of the same bronze (4.2 s) gave the same 146 files byte
+  for byte and 0 rows either way.
+- **Checked against USGS right after:** `quake-lake reconcile` found the same 26,970 USGS events on
+  both sides, with nothing missed and nothing newer (14.0 s; [how it works](bronze.md#silver-checked-against-usgs)).
+
 ## The local lake, refreshed on 2026-12-26, and a gap closed
 
 A bug hunt that night found the lake short of USGS's changes from 20 November to 5 December
