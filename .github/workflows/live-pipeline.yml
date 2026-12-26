@@ -5,7 +5,7 @@ name: Live pipeline
 on:
   workflow_dispatch:
   pull_request:
-    paths: [.github/workflows/live-pipeline.yml]
+    paths: [.github/workflows/live-pipeline.yml, scripts/live_run.py]
 
 permissions:
   contents: read

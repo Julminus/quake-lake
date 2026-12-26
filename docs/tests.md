@@ -2,8 +2,8 @@
 
 [Back to the README](../README.md).
 
-- **434 offline tests** (recorded responses and small built records) at 100% branch
-  coverage of the Python package (CI fails below 90%). On Windows 416 of them run, in about
+- **436 offline tests** (recorded responses and small built records) at 100% branch
+  coverage of the Python package (CI fails below 90%). On Windows 418 of them run, in about
   40 s (with 414, one run on 2026-12-20 WIB, S12af; 41 s with 405 before S12ae; 38 s with 399 earlier that night; 36 s with 386 on 2026-12-19 WIB, S12ac; 34 s with 370 earlier that night; 37 s with 364 on 2026-12-17 WIB; 41 s with 362 that night; 38 s with 356 on the night of 2026-12-15; 37 s with 352 that evening; 39 s with 348 earlier that evening; 36 s with 347 that morning; 36 s with 343 earlier that night; 34 s with 342 on 2026-12-14; 25 s with 276 on 2026-12-13; 48 s with coverage, 312 tests, on 2026-12-14); the other 18 are the 14 that test the
   Airflow DAG and need Airflow, which CI runs inside its image, 3 that need MinIO
   (`QUAKE_LAKE_MINIO=1`, run by CI), and one concurrency test that runs on Linux only. 37
@@ -15,7 +15,7 @@
   still fetched),
   and the CLI fetching from `tests/stub_sources.py` over real HTTP; one more checks the stub
   failing a source on request (503: 4 attempts, no waits, the other source still fetched)
-  and taking an alert on `/alert`. 23 are for redirects
+  and taking an alert on `/alert`. 2 are for `scripts/live_run.py`: a source that is down or sends no events fails the run and is named. 23 are for redirects
   (https to https, http to https, and http on this machine to http on it followed; https to http, HTTP or ftp refused at once, also
   as the second hop; plain http on this machine to http on another, to a user@ address, to an address whose port doesn't parse (4 forms), or to ftp, refused; an address that doesn't parse at all refused, 4 forms and each of the 5 redirect codes). 7
   are for a query over USGS's 20,000-event limit: the recorded 400 is the one split on, a

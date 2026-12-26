@@ -12,7 +12,7 @@
   is MinIO-only). (Done: alarms on the function's errors and throttles and on each
   schedule's missed runs, with an SNS topic, 2026-12-13.)
 - **The live pipeline on GitHub Actions, later:** a schedule. `.github/workflows/live-pipeline.yml`
-  runs on demand (and on a pull request that changes it), so it shows that the pipeline works on a
+  runs on demand (and on a pull request that changes it or its script), so it shows that the pipeline works on a
   machine other than the author's, not that it runs day to day. Each run starts from an empty lake
   and keeps nothing, so it builds no history and BMKG's feeds are still only polled when somebody
   runs something. (Done, 2026-12-26 UTC: the workflow and `scripts/live_run.py`, which runs the
