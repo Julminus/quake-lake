@@ -37,7 +37,7 @@ Claude Code wrote the code, the tests and this README
 | Empty folder to tested gold, whole history (2026-11-26) | **150.3 s**: 26,837 raw records → 26,816 events → 26,815 earthquakes (20,654 Indonesian; the screenshot is the later lake of 14 December) | [End to end](docs/end-to-end.md) |
 | Data quality on that run | 13 typed fields and 8 value checks on every record, **0 quarantined**; 43 of 43 dbt tests passed | [End to end](docs/end-to-end.md) |
 | A manual run of the daily DAG (2026-11-24, on Airflow 3.3.2 and with the older fetch), rebuilding silver and gold from all of bronze | **11.9 s**. Then, after 9 runs, Airflow's incrementally built gold matched a one-shot local rebuild row for row (26,798 earthquakes); the check caught a float-ordering bug | [Airflow](docs/airflow.md) |
-| Tests | 436 offline tests (418 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](docs/tests.md) |
+| Tests | 447 offline tests (429 run on Windows, the other 18 in CI) at 100% branch coverage of the Python package | [Tests](docs/tests.md) |
 
 ## Results
 
@@ -77,6 +77,7 @@ What those steps check, and what the dashboard shows: [end to end](docs/end-to-e
 |---|---|---|
 | **The local lake today** (refreshed 2026-12-26) | 26,994 earthquakes, 20,797 of them counted as Indonesian; 64 of 64 `dbt build` nodes passed | An incremental silver build gave the same 146 files, byte for byte, as a full rebuild. This refresh ran on a laptop, so its times don't compare with the desktop's ([refresh log](docs/refresh-log.md)) |
 | **Late data, found and fixed** | USGS changed 302 events in the 22 days after the backfill; **248 (82%) last changed more than 7 days after their origin time**, which the daily fetch, then by origin time, could not see | It has asked by update time since 2026-12-12: at least 50 to 176 events a week. The one-off catch-up at the switch left a gap: 6 earthquakes and 108 revisions that USGS made between 20 November and 5 December, to events from before November, were missing until 2026-12-26 ([refresh log](docs/refresh-log.md)). An event USGS moves out of the box would still keep its last version in it (none moved in a year) ([bronze](docs/bronze.md#usgss-late-events-and-revisions)) |
+| **Silver checked against USGS** (2026-12-26 UTC) | `quake-lake reconcile`: 26,966 USGS events in silver, 26,970 at USGS, nothing missed; the 8 differences are changes USGS made after the last fetch. 3 requests, 13.6 s | On a copy of the lake without the fetch that closed the gap above, it lists that gap: 6 missing and 108 revised. It is run by hand, not by the DAG, and checks only USGS's events, not BMKG's or gold ([bronze](docs/bronze.md#silver-checked-against-usgs)) |
 | **Incremental silver** | 0.28 s against 1.56 s for a full rebuild on the lake of 13 December; 0.57 s against 6.0 s with a year of polling added; same files each time | Medians of 7, with a model job running on the same PC. The added year is simulated from copies of real objects, so it measures reading and listing, not a growing silver. Not measured on S3 ([silver](docs/silver.md)) |
 | **Provinces** | On land, 99.6% of 4,115 events agree with OpenStreetMap's boundaries (98.0% before the polygons) | At sea, where 85% of the events are, "nearest province" is a convention, not a border ([silver](docs/silver.md)) |
 | **What counts as Indonesian** | 20,740 of 26,919 earthquakes (77%) on the gold of 2026-12-13 | The rule reads the country in USGS's place name, and is still open: the closest polygon rule by Cohen's kappa (0.25; within 100 km of a province) agrees with it for 76.2%, no better than calling every event Indonesian (77%) ([gold](docs/gold.md)) |
@@ -86,8 +87,8 @@ What those steps check, and what the dashboard shows: [end to end](docs/end-to-e
 
 ### Tests
 
-**436 offline tests** (recorded responses and small built records) at 100% branch
-coverage of the Python package (CI fails below 90%). On Windows 418 of them run; the other 18
+**447 offline tests** (recorded responses and small built records) at 100% branch
+coverage of the Python package (CI fails below 90%). On Windows 429 of them run; the other 18
 need Airflow, MinIO or Linux, and CI runs them. `dbt build` runs 52 data tests and 2 unit
 tests of its own. To see that the checks have teeth, two scripts plant bugs one at a time: 96
 of 97 in `infra/` and 32 of 33 in the dashboard fail a test. What each group covers, and the two
@@ -231,7 +232,8 @@ The ones that shape the pipeline most. The rest, with the limits of each, are in
 - **BMKG's feeds forget.** One poll a day sees every felt event only while no more than 15 happen in
   a day.
 - **Splitting a USGS query past its 20,000-event limit was only tested offline,** on recorded and
-  stand-in answers; no week here has come near the limit.
+  stand-in answers; no week here has come near the limit. `quake-lake reconcile` does split
+  live, but it stores nothing.
 - **The timings are from one PC** (the last refresh from a laptop, the live run from a GitHub runner), and many are single runs. The
   detail pages say which, and what else was running.
 - **The stack is for one machine:** no login, bound to 127.0.0.1. It is not a deployment.

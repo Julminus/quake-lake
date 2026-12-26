@@ -1,12 +1,15 @@
-"""quake-lake: fetch Indonesian earthquake data into bronze, and build silver from it."""
+"""quake-lake: fetch Indonesian earthquake data into bronze, build silver from it, and check
+silver against USGS."""
 
 from __future__ import annotations
 
 import argparse
 import os
+import shlex
 import sys
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -38,6 +41,8 @@ DEFAULT_GOLD = "lake/gold.duckdb"
 DEFAULT_GOLD_PARQUET = "lake/gold_parquet"
 
 
+SHOWN = 20  # differences `reconcile` lists before it only counts them
+
 ERRORS = (FetchError, IngestError, ValueError, OSError, BotoCoreError, ClientError)
 
 
@@ -48,6 +53,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     started = time.perf_counter()
     if args.command == "silver":
         return _silver(args, started)
+    if args.command == "reconcile":
+        return _reconcile(args, now, started)
     if args.command == "export-gold":
         return _export_gold(args, started)
     try:
@@ -139,6 +146,46 @@ def _silver(args: argparse.Namespace, started: float) -> int:
     return 0
 
 
+def _reconcile(args: argparse.Namespace, now: datetime, started: float) -> int:
+    from quake_lake.reconcile import reconcile  # pandas and pyarrow, as for silver
+
+    try:
+        r = reconcile(open_storage(args.bronze), open_storage(args.silver), now=now)
+    except ERRORS as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"compared silver's {r.lake_events:,} USGS events with the {r.usgs_events:,} USGS has")
+    if r.refused:
+        print(f"not compared: {_count(r.refused, 'USGS record')} that silver's checks refuse")
+    print(
+        f"{_count(len(r.newer), 'change')} USGS made since the last fetch "
+        f"({r.last_fetch:%Y-%m-%d %H:%M} UTC): normal, the next daily fetch brings them"
+    )
+    for d in r.missed[:SHOWN]:
+        changed = f"changed {d.changed:%Y-%m-%d %H:%M}" if d.changed else "not in its answer"
+        print(
+            f"  {d.kind}  {d.event_id}  {d.time:%Y-%m-%d %H:%M}  M{d.magnitude}  {d.place}", end=""
+        )
+        print(f"  ({changed})")
+    if len(r.missed) > SHOWN:
+        print(f"  ... and {len(r.missed) - SHOWN:,} more")
+    kinds = Counter(d.kind for d in r.missed)
+    seconds = time.perf_counter() - started
+    if not r.missed:
+        print(f"complete: silver has every change up to then, checked in {seconds:.1f} s")
+        return 0
+    print(f"INCOMPLETE: {', '.join(f'{n:,} {k}' for k, n in kinds.items())}, in {seconds:.1f} s")
+    if days := r.days(now):
+        bronze, silver = shlex.quote(args.bronze), shlex.quote(args.silver)
+        print(
+            f"to close it: quake-lake usgs --days {days} --bronze {bronze} && "
+            f"quake-lake silver --incremental --bronze {bronze} --silver {silver}"
+        )
+    if kinds["gone"]:
+        print("no command removes a gone event: USGS may have moved it out of the box")
+    return 1
+
+
 def _export_gold(args: argparse.Namespace, started: float) -> int:
     import duckdb  # only this command needs it
 
@@ -209,18 +256,19 @@ def _parser() -> argparse.ArgumentParser:
 
     sub.add_parser("bmkg", parents=[bronze], help="snapshot BMKG's three latest-quake feeds")
 
+    silver_root = argparse.ArgumentParser(add_help=False)
+    silver_root.add_argument(
+        "--silver",
+        default=os.environ.get("SILVER_URI", DEFAULT_SILVER),
+        help="silver root (default: $SILVER_URI, else %(default)s)",
+    )
     silver = sub.add_parser(
         "silver",
-        parents=[bronze],
+        parents=[bronze, silver_root],
         help="rebuild the silver layer (typed Parquet) from all of bronze",
         description="Reads every bronze object, validates and deduplicates the events, and "
         "rewrites events/year=/month=/part-0.parquet, quarantine/events.jsonl and "
         "state/records.parquet.",
-    )
-    silver.add_argument(
-        "--silver",
-        default=os.environ.get("SILVER_URI", DEFAULT_SILVER),
-        help="silver root (default: $SILVER_URI, else %(default)s)",
     )
     silver.add_argument(
         "--incremental",
@@ -229,6 +277,16 @@ def _parser() -> argparse.ArgumentParser:
         "and the state every run writes (state/records.parquet); the same files as a full "
         "rebuild, which it falls back to when the state is missing, from other code or "
         "another bronze, or no longer matches bronze; the counts printed are this run's",
+    )
+    sub.add_parser(
+        "reconcile",
+        parents=[bronze, silver_root],
+        help="compare silver with USGS's whole catalogue; writes nothing",
+        description="Asks USGS for every event in the box since "
+        f"{HISTORY_START.date()} (about 3 requests) and lists those silver is missing, holds in "
+        "an older version, or still holds though USGS deleted or dropped them. Changes made "
+        f"since the last fetch, and within the {DEFAULT_DAYS} days the next daily one looks "
+        "back, are counted apart. Exits 0 when nothing else differs, 1 when something does.",
     )
     export = sub.add_parser(
         "export-gold",

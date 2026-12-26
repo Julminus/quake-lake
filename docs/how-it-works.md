@@ -20,6 +20,8 @@ bronze/
   time, month by month (`--since 2015-01-01 [--until ...]`). **`quake-lake bmkg`**
   snapshots the three feeds. Both
   print each object as it lands, so a failure part-way shows what reached bronze.
+- **`quake-lake reconcile`** compares silver with USGS's whole catalogue, writes nothing, and exits
+  1 with the command to run when a change was missed ([how](bronze.md#silver-checked-against-usgs)).
 - **`quake_lake.handler.lambda_handler`** reads `BRONZE_URI` and an optional event
   `{"sources": ["usgs", "bmkg"], "days": 7}`. It polls BMKG's three feeds first, one at a time,
   then USGS. If one feed or source fails, the rest still write their snapshots, and then the

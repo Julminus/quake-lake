@@ -1,0 +1,1096 @@
+{
+  "measured_at": "2026-12-26T19:25:20+00:00",
+  "requests": [
+    {
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2015-01-01T00%3A00%3A00&endtime=2026-12-26T19%3A25%3A20&updatedafter=2015-01-01T00%3A00%3A00&includedeleted=true&minlatitude=-12&maxlatitude=7&minlongitude=94&maxlongitude=142&orderby=time-asc",
+      "bytes": null,
+      "seconds": 2.9
+    },
+    {
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2015-01-01T00%3A00%3A00&endtime=2020-12-28T21%3A42%3A40&updatedafter=2015-01-01T00%3A00%3A00&includedeleted=true&minlatitude=-12&maxlatitude=7&minlongitude=94&maxlongitude=142&orderby=time-asc",
+      "bytes": 9232207,
+      "seconds": 4.6
+    },
+    {
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2020-12-28T21%3A42%3A40&endtime=2026-12-26T19%3A25%3A20&updatedafter=2015-01-01T00%3A00%3A00&includedeleted=true&minlatitude=-12&maxlatitude=7&minlongitude=94&maxlongitude=142&orderby=time-asc",
+      "bytes": 9881384,
+      "seconds": 4.6
+    }
+  ],
+  "seconds": 13.6,
+  "lake": {
+    "missed_by_kind": {},
+    "newer_by_kind": {
+      "revised": 4,
+      "missing": 4
+    },
+    "days_to_close": null,
+    "usgs_events": 26970,
+    "lake_events": 26966,
+    "last_fetch": "2026-12-25 18:15:58+00:00",
+    "missed": [],
+    "newer": [
+      {
+        "kind": "revised",
+        "event_id": "us1000h3p4",
+        "time": "2018-09-28 10:02:45.250000+00:00",
+        "magnitude": 7.5,
+        "place": "72 km N of Palu, Indonesia",
+        "changed": "2026-12-26 07:56:04.609000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000sasz",
+        "time": "2026-02-22 16:57:46.738000+00:00",
+        "magnitude": 7.1,
+        "place": "57 km NNW of Kota Belud, Malaysia",
+        "changed": "2026-12-26 07:33:22.725000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000srb1",
+        "time": "2026-06-07 23:37:41.970000+00:00",
+        "magnitude": 7.8,
+        "place": "25 km SW of Kablalan, Philippines",
+        "changed": "2026-12-26 07:26:44.554000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us6000uh8d",
+        "time": "2026-12-02 09:47:34.191000+00:00",
+        "magnitude": 4.1,
+        "place": "150 km NE of Palu, Indonesia",
+        "changed": "2026-12-26 16:09:34.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000ufuw",
+        "time": "2026-12-05 03:36:38.342000+00:00",
+        "magnitude": 4.7,
+        "place": "248 km E of Lospalos, Timor Leste",
+        "changed": "2026-12-26 01:05:24.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000u8je",
+        "time": "2026-12-25 20:19:18.161000+00:00",
+        "magnitude": 4.3,
+        "place": "288 km WSW of Tual, Indonesia",
+        "changed": "2026-12-25 20:58:05.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000u8jv",
+        "time": "2026-12-25 21:52:23.612000+00:00",
+        "magnitude": 5.5,
+        "place": "199 km N of Palu, Indonesia",
+        "changed": "2026-12-26 00:00:43.386000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000u8l8",
+        "time": "2026-12-26 02:47:11.850000+00:00",
+        "magnitude": 4.1,
+        "place": "127 km NNE of Lospalos, Timor Leste",
+        "changed": "2026-12-26 03:32:48.040000+00:00"
+      }
+    ],
+    "refused": 0
+  },
+  "copy_without": "updated_20261118T181554Z_20261225T181554Z.json",
+  "copy": {
+    "missed_by_kind": {
+      "missing": 6,
+      "revised": 108
+    },
+    "newer_by_kind": {
+      "revised": 4,
+      "missing": 4
+    },
+    "days_to_close": 37,
+    "usgs_events": 26970,
+    "lake_events": 26960,
+    "last_fetch": "2026-12-25 18:15:58+00:00",
+    "missed": [
+      {
+        "kind": "missing",
+        "event_id": "us7000ttyi",
+        "time": "2026-10-29 11:13:51.186000+00:00",
+        "magnitude": 4.6,
+        "place": "74 km ESE of Sarangani, Philippines",
+        "changed": "2026-11-24 12:25:27.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000twlq",
+        "time": "2026-10-30 06:40:17.561000+00:00",
+        "magnitude": 4.2,
+        "place": "59 km SSW of Sarangani, Philippines",
+        "changed": "2026-11-26 07:51:18.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000twm9",
+        "time": "2026-10-30 18:53:02.800000+00:00",
+        "magnitude": 4.4,
+        "place": "125 km SSE of Sarangani, Philippines",
+        "changed": "2026-11-23 17:10:32.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000twmb",
+        "time": "2026-10-30 20:17:54.840000+00:00",
+        "magnitude": 4.2,
+        "place": "40 km SW of Cilacap, Indonesia",
+        "changed": "2026-11-26 18:16:49.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000twmc",
+        "time": "2026-10-30 20:20:30.156000+00:00",
+        "magnitude": 4.1,
+        "place": "202 km NE of Lospalos, Timor Leste",
+        "changed": "2026-11-26 17:42:37.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000tx63",
+        "time": "2026-10-31 17:47:58.102000+00:00",
+        "magnitude": 4.0,
+        "place": "133 km NE of Tobelo, Indonesia",
+        "changed": "2026-11-23 17:38:25.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000t8ec",
+        "time": "2026-06-26 11:34:41.463000+00:00",
+        "magnitude": 6.5,
+        "place": "44 km SW of Balangonan, Philippines",
+        "changed": "2026-11-26 03:01:06.191000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgc2",
+        "time": "2026-09-03 14:05:36.504000+00:00",
+        "magnitude": 4.2,
+        "place": "128 km SE of Pondaguitan, Philippines",
+        "changed": "2026-11-28 20:44:04.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tdzn",
+        "time": "2026-09-03 14:15:55.333000+00:00",
+        "magnitude": 4.4,
+        "place": "106 km NNE of Tobelo, Indonesia",
+        "changed": "2026-11-28 20:43:51.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgc5",
+        "time": "2026-09-03 16:04:36.057000+00:00",
+        "magnitude": 4.3,
+        "place": "96 km NNE of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:04.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000te51",
+        "time": "2026-09-03 21:00:10.139000+00:00",
+        "magnitude": 4.8,
+        "place": "56 km N of Ende, Indonesia",
+        "changed": "2026-11-28 20:43:53.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000te55",
+        "time": "2026-09-03 21:05:16.621000+00:00",
+        "magnitude": 4.9,
+        "place": "105 km W of Gorontalo, Indonesia",
+        "changed": "2026-11-28 20:43:53.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000te82",
+        "time": "2026-09-04 05:04:53.856000+00:00",
+        "magnitude": 5.2,
+        "place": "30 km SSE of Cilacap, Indonesia",
+        "changed": "2026-11-28 20:43:54.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgcz",
+        "time": "2026-09-04 07:56:33.614000+00:00",
+        "magnitude": 4.1,
+        "place": "223 km NW of Tobelo, Indonesia",
+        "changed": "2026-11-28 20:44:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgd0",
+        "time": "2026-09-04 08:11:51.174000+00:00",
+        "magnitude": 4.4,
+        "place": "7 km WNW of Kalbay, Philippines",
+        "changed": "2026-11-28 20:44:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000teck",
+        "time": "2026-09-04 16:24:40.634000+00:00",
+        "magnitude": 5.1,
+        "place": "23 km WSW of Padangsidempuan, Indonesia",
+        "changed": "2026-11-28 20:43:55.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tefr",
+        "time": "2026-09-04 23:17:48.037000+00:00",
+        "magnitude": 4.5,
+        "place": "49 km NE of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:43:56.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgm0",
+        "time": "2026-09-05 02:32:10.242000+00:00",
+        "magnitude": 4.4,
+        "place": "75 km NNW of Sinabang, Indonesia",
+        "changed": "2026-11-28 20:44:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgm2",
+        "time": "2026-09-05 03:37:49.005000+00:00",
+        "magnitude": 4.5,
+        "place": "85 km NW of Sinabang, Indonesia",
+        "changed": "2026-11-28 20:44:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tehs",
+        "time": "2026-09-05 06:34:53.259000+00:00",
+        "magnitude": 4.5,
+        "place": "78 km S of Gorontalo, Indonesia",
+        "changed": "2026-11-28 20:43:56.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgm7",
+        "time": "2026-09-05 09:09:28.746000+00:00",
+        "magnitude": 4.2,
+        "place": "62 km NE of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000teim",
+        "time": "2026-09-05 09:14:20.961000+00:00",
+        "magnitude": 4.5,
+        "place": "79 km SW of Blangpidie, Indonesia",
+        "changed": "2026-11-28 20:43:57.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000teiy",
+        "time": "2026-09-05 10:59:17.893000+00:00",
+        "magnitude": 4.9,
+        "place": "63 km WSW of Pagar Alam, Indonesia",
+        "changed": "2026-11-28 20:43:57.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000teja",
+        "time": "2026-09-05 12:35:00.376000+00:00",
+        "magnitude": 4.5,
+        "place": "59 km NNE of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:43:57.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgmd",
+        "time": "2026-09-05 13:21:13.610000+00:00",
+        "magnitude": 4.0,
+        "place": "60 km NNE of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tejg",
+        "time": "2026-09-05 14:06:06.990000+00:00",
+        "magnitude": 5.2,
+        "place": "79 km SSW of Sibolga, Indonesia",
+        "changed": "2026-11-28 20:43:57.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgmg",
+        "time": "2026-09-05 15:15:03.073000+00:00",
+        "magnitude": 4.5,
+        "place": "80 km W of Tobelo, Indonesia",
+        "changed": "2026-11-28 20:44:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgmi",
+        "time": "2026-09-05 16:31:35.787000+00:00",
+        "magnitude": 4.4,
+        "place": "33 km E of Labuan Bajo, Indonesia",
+        "changed": "2026-11-28 20:44:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgmj",
+        "time": "2026-09-05 16:55:48.127000+00:00",
+        "magnitude": 4.0,
+        "place": "18 km E of Labuan Bajo, Indonesia",
+        "changed": "2026-11-28 20:44:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tel7",
+        "time": "2026-09-05 22:33:50.664000+00:00",
+        "magnitude": 4.1,
+        "place": "180 km N of Tobelo, Indonesia",
+        "changed": "2026-11-28 20:43:57.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ten5",
+        "time": "2026-09-06 06:06:02.409000+00:00",
+        "magnitude": 4.4,
+        "place": "36 km NNE of Labuan Bajo, Indonesia",
+        "changed": "2026-11-28 20:43:57.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tena",
+        "time": "2026-09-06 06:41:21.423000+00:00",
+        "magnitude": 4.6,
+        "place": "85 km NNE of Luwuk, Indonesia",
+        "changed": "2026-11-28 20:43:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000teph",
+        "time": "2026-09-06 11:15:47.641000+00:00",
+        "magnitude": 4.5,
+        "place": "103 km NNW of Pante Makasar, Timor Leste",
+        "changed": "2026-11-28 20:43:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ter3",
+        "time": "2026-09-06 17:19:46.099000+00:00",
+        "magnitude": 4.2,
+        "place": "229 km NE of Lospalos, Timor Leste",
+        "changed": "2026-11-28 20:43:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thec",
+        "time": "2026-09-07 00:56:51.088000+00:00",
+        "magnitude": 4.3,
+        "place": "41 km NE of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tetc",
+        "time": "2026-09-07 02:48:35.460000+00:00",
+        "magnitude": 4.4,
+        "place": "129 km S of Dampit, Indonesia",
+        "changed": "2026-11-28 20:43:59.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tevh",
+        "time": "2026-09-07 10:40:03.597000+00:00",
+        "magnitude": 4.3,
+        "place": "48 km NE of Labuan Bajo, Indonesia",
+        "changed": "2026-11-28 20:43:59.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thek",
+        "time": "2026-09-07 12:50:38.116000+00:00",
+        "magnitude": 4.3,
+        "place": "36 km E of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tew3",
+        "time": "2026-09-07 13:33:39.928000+00:00",
+        "magnitude": 4.3,
+        "place": "94 km NE of Tobelo, Indonesia",
+        "changed": "2026-11-28 20:44:00.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thm3",
+        "time": "2026-09-08 01:28:47.332000+00:00",
+        "magnitude": 4.5,
+        "place": "65 km NNE of Labuan Bajo, Indonesia",
+        "changed": "2026-11-28 20:44:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tfr8",
+        "time": "2026-09-08 04:40:28.006000+00:00",
+        "magnitude": 5.2,
+        "place": "51 km N of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:00.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thmj",
+        "time": "2026-09-08 13:00:50.043000+00:00",
+        "magnitude": 4.1,
+        "place": "56 km NE of Labuan Bajo, Indonesia",
+        "changed": "2026-11-28 20:44:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tfum",
+        "time": "2026-09-08 15:36:34.690000+00:00",
+        "magnitude": 5.3,
+        "place": "114 km NNE of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:01.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tfxd",
+        "time": "2026-09-08 21:42:22.401000+00:00",
+        "magnitude": 4.6,
+        "place": "47 km N of Ruteng, Indonesia",
+        "changed": "2026-11-28 20:44:01.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tfyn",
+        "time": "2026-09-09 00:23:20.524000+00:00",
+        "magnitude": 4.4,
+        "place": "107 km SSW of Pagar Alam, Indonesia",
+        "changed": "2026-11-28 20:44:02.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tfyw",
+        "time": "2026-09-09 01:04:28.107000+00:00",
+        "magnitude": 4.1,
+        "place": "72 km SE of Tambolaka, Indonesia",
+        "changed": "2026-11-28 20:44:02.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tg06",
+        "time": "2026-09-09 07:07:02.446000+00:00",
+        "magnitude": 5.0,
+        "place": "162 km SSW of Sarangani, Philippines",
+        "changed": "2026-11-28 20:44:02.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tg0i",
+        "time": "2026-09-09 07:54:27.789000+00:00",
+        "magnitude": 4.3,
+        "place": "Banda Sea",
+        "changed": "2026-11-28 20:44:02.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tg1l",
+        "time": "2026-09-09 11:12:15.206000+00:00",
+        "magnitude": 4.5,
+        "place": "63 km N of Naisano Dua, Indonesia",
+        "changed": "2026-11-28 20:44:03.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thui",
+        "time": "2026-09-09 17:45:51.768000+00:00",
+        "magnitude": 4.6,
+        "place": "60 km NW of Pante Makasar, Timor Leste",
+        "changed": "2026-11-28 20:44:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thun",
+        "time": "2026-09-09 19:29:15.706000+00:00",
+        "magnitude": 4.0,
+        "place": "197 km WNW of Abepura, Indonesia",
+        "changed": "2026-11-28 20:44:08.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thvh",
+        "time": "2026-09-10 07:27:14.276000+00:00",
+        "magnitude": 4.3,
+        "place": "179 km WNW of Manado, Indonesia",
+        "changed": "2026-12-04 17:21:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thvj",
+        "time": "2026-09-10 08:41:54.283000+00:00",
+        "magnitude": 4.3,
+        "place": "60 km ENE of Ruteng, Indonesia",
+        "changed": "2026-12-04 17:21:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thvi",
+        "time": "2026-09-10 08:51:32.698000+00:00",
+        "magnitude": 4.2,
+        "place": "92 km SE of Modisi, Indonesia",
+        "changed": "2026-12-04 17:21:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thvn",
+        "time": "2026-09-10 11:17:54.412000+00:00",
+        "magnitude": 4.4,
+        "place": "106 km NNE of Tobelo, Indonesia",
+        "changed": "2026-12-04 17:21:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thvr",
+        "time": "2026-09-10 13:41:19.357000+00:00",
+        "magnitude": 4.2,
+        "place": "111 km NNE of Tobelo, Indonesia",
+        "changed": "2026-12-04 17:21:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgf2",
+        "time": "2026-09-10 18:44:40.016000+00:00",
+        "magnitude": 5.0,
+        "place": "86 km E of Lospalos, Timor Leste",
+        "changed": "2026-12-04 17:21:58.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti2r",
+        "time": "2026-09-11 00:36:28.341000+00:00",
+        "magnitude": 4.4,
+        "place": "134 km ESE of Pondaguitan, Philippines",
+        "changed": "2026-12-04 17:21:59.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgi9",
+        "time": "2026-09-11 00:53:47.067000+00:00",
+        "magnitude": 4.5,
+        "place": "53 km NNE of Palu, Indonesia",
+        "changed": "2026-12-04 17:21:59.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti2v",
+        "time": "2026-09-11 04:09:40.299000+00:00",
+        "magnitude": 4.4,
+        "place": "5 km WNW of Kalbay, Philippines",
+        "changed": "2026-12-04 17:21:59.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti2z",
+        "time": "2026-09-11 06:48:38.290000+00:00",
+        "magnitude": 4.4,
+        "place": "114 km NE of Ruteng, Indonesia",
+        "changed": "2026-12-04 17:21:59.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgk0",
+        "time": "2026-09-11 07:24:10.695000+00:00",
+        "magnitude": 4.3,
+        "place": "107 km SE of Gorontalo, Indonesia",
+        "changed": "2026-12-04 17:21:59.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgl2",
+        "time": "2026-09-11 11:56:23.642000+00:00",
+        "magnitude": 5.9,
+        "place": "256 km NE of Lospalos, Timor Leste",
+        "changed": "2026-12-04 17:22:00.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti3h",
+        "time": "2026-09-11 19:43:02.539000+00:00",
+        "magnitude": 4.4,
+        "place": "22 km NNE of Wonosobo, Indonesia",
+        "changed": "2026-12-04 17:22:00.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgrk",
+        "time": "2026-09-11 21:23:55.838000+00:00",
+        "magnitude": 6.5,
+        "place": "121 km NNE of Teluknaga, Indonesia",
+        "changed": "2026-12-04 17:22:00.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgwe",
+        "time": "2026-09-12 03:34:57.277000+00:00",
+        "magnitude": 4.4,
+        "place": "43 km NNE of Ruteng, Indonesia",
+        "changed": "2026-12-04 17:22:01.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti3t",
+        "time": "2026-09-12 03:37:07.182000+00:00",
+        "magnitude": 4.4,
+        "place": "153 km NNW of Tobelo, Indonesia",
+        "changed": "2026-12-04 17:22:01.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgx2",
+        "time": "2026-09-12 05:08:23.749000+00:00",
+        "magnitude": 4.7,
+        "place": "93 km WNW of Ternate, Indonesia",
+        "changed": "2026-12-04 17:22:01.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tgxg",
+        "time": "2026-09-12 06:14:28.651000+00:00",
+        "magnitude": 4.8,
+        "place": "244 km W of Tual, Indonesia",
+        "changed": "2026-12-04 17:22:01.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti3z",
+        "time": "2026-09-12 11:48:11.112000+00:00",
+        "magnitude": 4.1,
+        "place": "91 km NNW of Maumere, Indonesia",
+        "changed": "2026-12-04 17:22:02.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti42",
+        "time": "2026-09-12 12:45:06.821000+00:00",
+        "magnitude": 4.4,
+        "place": "96 km ESE of Pondaguitan, Philippines",
+        "changed": "2026-12-04 17:22:02.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti4e",
+        "time": "2026-09-12 21:35:46.049000+00:00",
+        "magnitude": 4.1,
+        "place": "28 km ENE of Sibolga, Indonesia",
+        "changed": "2026-12-04 17:22:03.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000th35",
+        "time": "2026-09-13 03:14:42.043000+00:00",
+        "magnitude": 4.5,
+        "place": "44 km NNW of Ende, Indonesia",
+        "changed": "2026-12-04 17:22:04.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ti9y",
+        "time": "2026-09-13 10:06:50.985000+00:00",
+        "magnitude": 4.2,
+        "place": "83 km S of Pelabuhanratu, Indonesia",
+        "changed": "2026-12-04 17:22:04.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tia2",
+        "time": "2026-09-13 12:32:48.802000+00:00",
+        "magnitude": 4.4,
+        "place": "45 km WSW of Sarangani, Philippines",
+        "changed": "2026-12-04 17:22:04.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000th8u",
+        "time": "2026-09-13 22:40:01.463000+00:00",
+        "magnitude": 5.0,
+        "place": "50 km NE of Labuan Bajo, Indonesia",
+        "changed": "2026-12-04 17:22:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000th9i",
+        "time": "2026-09-14 00:53:47.074000+00:00",
+        "magnitude": 4.5,
+        "place": "55 km NNW of Ruteng, Indonesia",
+        "changed": "2026-12-04 17:22:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000th9m",
+        "time": "2026-09-14 01:42:08.793000+00:00",
+        "magnitude": 4.8,
+        "place": "122 km S of Dampit, Indonesia",
+        "changed": "2026-12-04 17:22:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thc4",
+        "time": "2026-09-14 09:24:44.143000+00:00",
+        "magnitude": 4.2,
+        "place": "149 km N of Ruteng, Indonesia",
+        "changed": "2026-12-04 17:22:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thc6",
+        "time": "2026-09-14 09:27:38.055000+00:00",
+        "magnitude": 5.3,
+        "place": "210 km SSW of Pelabuhanratu, Indonesia",
+        "changed": "2026-12-04 17:22:05.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thcs",
+        "time": "2026-09-14 10:58:03.188000+00:00",
+        "magnitude": 5.6,
+        "place": "79 km NNE of Tobelo, Indonesia",
+        "changed": "2026-12-04 17:22:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thfc",
+        "time": "2026-09-14 17:29:26.753000+00:00",
+        "magnitude": 4.0,
+        "place": "184 km SSE of Baubau, Indonesia",
+        "changed": "2026-12-04 17:22:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thfh",
+        "time": "2026-09-14 17:55:15.372000+00:00",
+        "magnitude": 4.6,
+        "place": "154 km SSE of Labuha, Indonesia",
+        "changed": "2026-12-04 17:22:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ticf",
+        "time": "2026-09-14 21:17:25.272000+00:00",
+        "magnitude": 4.5,
+        "place": "226 km NW of Tobelo, Indonesia",
+        "changed": "2026-12-04 17:22:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thi2",
+        "time": "2026-09-14 23:09:49.986000+00:00",
+        "magnitude": 4.4,
+        "place": "217 km SSW of Pelabuhanratu, Indonesia",
+        "changed": "2026-12-04 17:22:06.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thjr",
+        "time": "2026-09-15 06:07:53.383000+00:00",
+        "magnitude": 4.8,
+        "place": "289 km WSW of Tual, Indonesia",
+        "changed": "2026-12-04 17:22:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thk8",
+        "time": "2026-09-15 07:53:38.901000+00:00",
+        "magnitude": 4.6,
+        "place": "124 km NNW of Tobelo, Indonesia",
+        "changed": "2026-12-04 17:22:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thlq",
+        "time": "2026-09-15 14:16:10.973000+00:00",
+        "magnitude": 4.4,
+        "place": "255 km E of Lospalos, Timor Leste",
+        "changed": "2026-12-04 17:22:08.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thn3",
+        "time": "2026-09-15 16:12:46.881000+00:00",
+        "magnitude": 4.5,
+        "place": "58 km SSW of Bengkulu, Indonesia",
+        "changed": "2026-12-04 17:22:08.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000thp0",
+        "time": "2026-09-15 18:26:33.124000+00:00",
+        "magnitude": 4.3,
+        "place": "50 km N of Ruteng, Indonesia",
+        "changed": "2026-12-04 17:22:08.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000tww5",
+        "time": "2026-09-16 00:34:47.234000+00:00",
+        "magnitude": 4.4,
+        "place": "Kepulauan Babar, Indonesia",
+        "changed": "2026-12-04 17:22:09.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000tww3",
+        "time": "2026-09-16 00:39:47.845000+00:00",
+        "magnitude": 4.0,
+        "place": "91 km N of Payakumbuh, Indonesia",
+        "changed": "2026-12-04 17:22:09.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000tww7",
+        "time": "2026-09-16 05:29:32.571000+00:00",
+        "magnitude": 4.4,
+        "place": "69 km W of Tobelo, Indonesia",
+        "changed": "2026-12-04 17:22:09.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tht6",
+        "time": "2026-09-16 09:37:19.079000+00:00",
+        "magnitude": 4.4,
+        "place": "222 km NE of Lospalos, Timor Leste",
+        "changed": "2026-12-04 17:22:10.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000twwe",
+        "time": "2026-09-16 12:28:47.790000+00:00",
+        "magnitude": 4.3,
+        "place": "130 km WSW of Abepura, Indonesia",
+        "changed": "2026-12-04 17:22:10.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000twwm",
+        "time": "2026-09-16 18:35:26.343000+00:00",
+        "magnitude": 4.3,
+        "place": "70 km ESE of Santiago, Philippines",
+        "changed": "2026-12-04 17:22:10.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000tzwb",
+        "time": "2026-10-06 12:40:22.700000+00:00",
+        "magnitude": 4.4,
+        "place": "49 km W of Tambolaka, Indonesia",
+        "changed": "2026-11-29 15:20:55.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000u1zj",
+        "time": "2026-10-13 06:42:30.797000+00:00",
+        "magnitude": 4.5,
+        "place": "54 km WSW of Tambolaka, Indonesia",
+        "changed": "2026-11-22 16:07:24.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000u45x",
+        "time": "2026-10-14 07:02:45.659000+00:00",
+        "magnitude": 4.4,
+        "place": "32 km SW of Sarangani, Philippines",
+        "changed": "2026-11-23 14:19:01.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000u2s5",
+        "time": "2026-10-16 17:47:34.803000+00:00",
+        "magnitude": 4.3,
+        "place": "296 km ENE of Lospalos, Timor Leste",
+        "changed": "2026-11-29 15:11:43.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tuca",
+        "time": "2026-10-22 18:40:09.129000+00:00",
+        "magnitude": 4.0,
+        "place": "77 km NNW of Ternate, Indonesia",
+        "changed": "2026-11-30 17:59:21.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tuce",
+        "time": "2026-10-22 19:09:22.826000+00:00",
+        "magnitude": 4.3,
+        "place": "126 km WNW of Ternate, Indonesia",
+        "changed": "2026-11-30 18:02:04.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000u475",
+        "time": "2026-10-22 20:08:16.482000+00:00",
+        "magnitude": 4.9,
+        "place": "167 km SE of Bitung, Indonesia",
+        "changed": "2026-11-30 18:05:54.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000u477",
+        "time": "2026-10-22 20:11:41.259000+00:00",
+        "magnitude": 4.7,
+        "place": "157 km ESE of Modisi, Indonesia",
+        "changed": "2026-11-30 18:07:19.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tw1k",
+        "time": "2026-10-26 06:43:16.297000+00:00",
+        "magnitude": 4.5,
+        "place": "96 km SE of Pondaguitan, Philippines",
+        "changed": "2026-11-30 13:25:13.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ttgf",
+        "time": "2026-10-27 14:44:04.878000+00:00",
+        "magnitude": 5.3,
+        "place": "126 km S of Pundong, Indonesia",
+        "changed": "2026-11-28 16:15:07.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tw9s",
+        "time": "2026-10-27 15:24:42.334000+00:00",
+        "magnitude": 4.2,
+        "place": "127 km S of Wonosari, Indonesia",
+        "changed": "2026-11-28 16:09:41.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tw9w",
+        "time": "2026-10-27 16:14:45.798000+00:00",
+        "magnitude": 4.3,
+        "place": "277 km SSE of Tabiauan, Philippines",
+        "changed": "2026-11-28 16:04:56.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ttkk",
+        "time": "2026-10-27 23:43:53.465000+00:00",
+        "magnitude": 5.1,
+        "place": "8 km NW of Nuing, Philippines",
+        "changed": "2026-11-25 02:07:46.880000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ttlc",
+        "time": "2026-10-28 01:11:57.455000+00:00",
+        "magnitude": 5.0,
+        "place": "6 km S of Pangyan, Philippines",
+        "changed": "2026-11-28 05:35:45.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tttl",
+        "time": "2026-10-28 19:56:47.972000+00:00",
+        "magnitude": 5.3,
+        "place": "163 km WNW of Tobelo, Indonesia",
+        "changed": "2026-11-21 19:21:09.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000ttw5",
+        "time": "2026-10-29 03:26:41.929000+00:00",
+        "magnitude": 5.7,
+        "place": "91 km NE of Kiunga, Papua New Guinea",
+        "changed": "2026-11-26 02:16:01.190000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tu3u",
+        "time": "2026-10-29 20:32:11.504000+00:00",
+        "magnitude": 5.2,
+        "place": "130 km N of Tual, Indonesia",
+        "changed": "2026-12-03 14:34:16.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000tuiw",
+        "time": "2026-10-31 13:10:05.024000+00:00",
+        "magnitude": 4.3,
+        "place": "281 km SSE of Ambon, Indonesia",
+        "changed": "2026-12-04 22:51:12.040000+00:00"
+      }
+    ],
+    "newer": [
+      {
+        "kind": "revised",
+        "event_id": "us1000h3p4",
+        "time": "2018-09-28 10:02:45.250000+00:00",
+        "magnitude": 7.5,
+        "place": "72 km N of Palu, Indonesia",
+        "changed": "2026-12-26 07:56:04.609000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000sasz",
+        "time": "2026-02-22 16:57:46.738000+00:00",
+        "magnitude": 7.1,
+        "place": "57 km NNW of Kota Belud, Malaysia",
+        "changed": "2026-12-26 07:33:22.725000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us7000srb1",
+        "time": "2026-06-07 23:37:41.970000+00:00",
+        "magnitude": 7.8,
+        "place": "25 km SW of Kablalan, Philippines",
+        "changed": "2026-12-26 07:26:44.554000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us6000uh8d",
+        "time": "2026-12-02 09:47:34.191000+00:00",
+        "magnitude": 4.1,
+        "place": "150 km NE of Palu, Indonesia",
+        "changed": "2026-12-26 16:09:34.040000+00:00"
+      },
+      {
+        "kind": "revised",
+        "event_id": "us6000ufuw",
+        "time": "2026-12-05 03:36:38.342000+00:00",
+        "magnitude": 4.7,
+        "place": "248 km E of Lospalos, Timor Leste",
+        "changed": "2026-12-26 01:05:24.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000u8je",
+        "time": "2026-12-25 20:19:18.161000+00:00",
+        "magnitude": 4.3,
+        "place": "288 km WSW of Tual, Indonesia",
+        "changed": "2026-12-25 20:58:05.040000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000u8jv",
+        "time": "2026-12-25 21:52:23.612000+00:00",
+        "magnitude": 5.5,
+        "place": "199 km N of Palu, Indonesia",
+        "changed": "2026-12-26 00:00:43.386000+00:00"
+      },
+      {
+        "kind": "missing",
+        "event_id": "us7000u8l8",
+        "time": "2026-12-26 02:47:11.850000+00:00",
+        "magnitude": 4.1,
+        "place": "127 km NNE of Lospalos, Timor Leste",
+        "changed": "2026-12-26 03:32:48.040000+00:00"
+      }
+    ],
+    "refused": 0
+  }
+}
