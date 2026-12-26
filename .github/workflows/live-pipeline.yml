@@ -1,0 +1,27 @@
+name: Live pipeline
+
+# The real pipeline on live data, on demand: BMKG and USGS to bronze, silver, gold and dbt's
+# tests, on a runner that is thrown away afterwards. Nothing is kept but the log and the summary.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/live-pipeline.yml, scripts/live_run.py]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-pipeline
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --no-dev
+      - name: BMKG and USGS (the last 30 days' changes) to tested gold
+        run: uv run --no-sync python scripts/live_run.py --lake "$RUNNER_TEMP/lake" --days 30
