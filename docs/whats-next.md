@@ -60,6 +60,10 @@
   wider box for the update-time query, if one ever does. (Done, 2026-12-14: a set source
   address must be https unless it is this machine, is checked once per run, and a redirect
   from https to http is refused.)
+- **Reconcile, later:** run `quake-lake reconcile` on a schedule (weekly would do), so a gap raises
+  an alert instead of waiting for somebody to look. (Done, 2026-12-27: the command itself, checked
+  on the real lake and on a copy with the old gap put back
+  ([bronze](bronze.md#silver-checked-against-usgs)).)
 - **Done, 2026-12-14:** a query over USGS's 20,000-event limit is split by origin time.
   Only tested on recorded answers, since no week here has come near the limit; the CLI's
   event total counts an event that sits exactly on a cut twice (silver keeps one). Its

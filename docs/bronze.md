@@ -134,3 +134,37 @@ local lake read-only (`scripts/measure_usgs_deletions.py`,
   (26,896 USGS events). So no event in the lake has been revised out of the box, to within
   3 degrees of it, in the last year, and November's 70 events had none dropped in three weeks (above). Silver doesn't
   look for them: one that moved would keep its last version in the box.
+
+## Silver checked against USGS
+
+"Incremental equals full" compares two builds of the same bronze, so it passed for two weeks
+while the lake was short of 6 earthquakes and 108 revisions that no fetch had brought in
+([refresh log](refresh-log.md)). `quake-lake reconcile` compares silver with the source. It
+sends the daily fetch's own query with the look-back set to 2015, deleted events included:
+one request USGS refuses as over its limit, then two halves. It writes nothing.
+
+| It lists | Meaning |
+|---|---|
+| `missing` | USGS has the event, silver doesn't |
+| `revised` | USGS's `updated` is newer than silver's |
+| `deleted` | USGS deleted it, silver still has it |
+| `gone` | silver has it, USGS's answer has it neither live nor deleted (it may have moved out of the box) |
+
+- **Missed or only late.** A change is normal lag when USGS made it after the lake's last USGS
+  fetch (the newest time in bronze's file names) and in the last 7 days, which the next daily
+  fetch asks for. Lag is counted, not listed. Any older change is missed: the command lists the
+  first 20, prints the `quake-lake usgs --days N && quake-lake silver --incremental` that brings
+  them in, and exits 1. A `gone` event has no date, so it always counts as missed, and no
+  command removes it. Gold still needs its `dbt build` after that.
+- **What isn't compared:** BMKG's own events, and records silver's checks would refuse (counted).
+  An event whose preferred id changed is matched through USGS's `ids`.
+- **The lake on 2026-12-26 (19:25 UTC): complete.** 26,966 USGS events in silver, 26,970 at USGS,
+  0 missed; 4 new events and 4 revisions were all made after the last fetch (18:15 UTC the day
+  before). 3 requests, 19.1 MB of JSON before gzip, 13.6 s, 12.1 s of it waiting for USGS (a
+  single run on a laptop; [`reconcile-s12ak.json`](results/reconcile-s12ak.json)).
+- **The old gap, replayed: found.** The same answers against a copy of the lake without the
+  37-day object of 2026-12-26 (WIB): 6 missing, 108 revised, changed between 21 November and 4
+  December, and `--days 37` to close it. The 8 late ones stayed apart.
+- **What it can't see:** what changed in a revision (only that `updated` is newer); a wrong value
+  in silver under the right `updated`; BMKG events no poll caught; a gap in gold. It runs when
+  somebody runs it: the DAG doesn't.
